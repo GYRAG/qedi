@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ქედი ტექ — სატესტო ტექნიკის მაღაზია</title>
+<meta name="description" content="სატესტო ტექნიკის მაღაზია AI აგენტების საცდელად: ტელეფონები და ყურსასმენები. ნამდვილი გაყიდვა არ ხდება." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #f4f5f7; --surface: #fff; --ink: #121826; --ink-2: #5d6676; --ink-3: #8a92a2; --line: #e3e6ec; --line-2: #eef0f4;
+    --brand: #1f5eff; --brand-ink: #fff; --brand-soft: #e8efff; --sale: #d93a3a; --ok: #12805c;
+    --radius: 14px; --shadow: 0 8px 30px rgba(18, 24, 38, .08);
+    --head: "ALK Katerina", "Noto Sans Georgian", system-ui, sans-serif;
+    --body: "Noto Sans Georgian", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--body); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  .notice { background: #121826; color: #cfd6e4; font-size: 13px; text-align: center; padding: 7px 12px; }
+  .notice b { color: #fff; font-weight: 600; }
+
+  header.top { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+  .top .wrap { display: flex; align-items: center; gap: 20px; height: 68px; }
+  .logo { display: flex; align-items: center; gap: 10px; font: 700 20px var(--head); text-decoration: none; color: var(--ink); white-space: nowrap; }
+  .logo svg { width: 34px; height: 34px; }
+  .search { flex: 1; position: relative; max-width: 620px; }
+  .search input { width: 100%; height: 44px; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 0 14px 0 42px; }
+  .search input:focus { outline: none; border-color: var(--brand); background: #fff; }
+  .search svg { position: absolute; left: 13px; top: 12px; width: 20px; height: 20px; color: var(--ink-2); }
+  .cart-btn { margin-left: auto; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--brand); color: var(--brand-ink); font-weight: 600; }
+  .cart-btn svg { width: 20px; height: 20px; }
+  .cart-btn .n { background: #fff; color: var(--brand); border-radius: 99px; min-width: 22px; padding: 0 6px; font-size: 13px; text-align: center; }
+
+  .tabs { display: flex; gap: 6px; padding: 18px 0 6px; overflow-x: auto; }
+  .tabs button { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 8px 16px; white-space: nowrap; display: flex; gap: 8px; align-items: center; }
+  .tabs button small { color: var(--ink-3); font-size: 12px; }
+  .tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .tabs button[aria-pressed="true"] small { color: #aab3c5; }
+
+  .layout { display: grid; grid-template-columns: 264px 1fr; gap: 24px; padding: 14px 0 60px; align-items: start; }
+
+  /* ---------- filters ---------- */
+  aside.filters { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); position: sticky; top: 88px; max-height: calc(100vh - 104px); display: flex; flex-direction: column; }
+  .f-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 12px; border-bottom: 1px solid var(--line-2); }
+  .f-head h2 { margin: 0; font: 700 16px var(--head); }
+  .link { border: 0; background: none; color: var(--brand); font-weight: 600; font-size: 13px; padding: 0; }
+  .f-body { overflow-y: auto; padding: 4px 18px 12px; }
+  .f-sec { border-bottom: 1px solid var(--line-2); padding: 12px 0; }
+  .f-sec:last-child { border-bottom: 0; }
+  .f-sec > summary { list-style: none; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; cursor: pointer; padding: 2px 0; }
+  .f-sec > summary::-webkit-details-marker { display: none; }
+  .f-sec > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: rotate(45deg) translate(-2px, -2px); transition: transform .15s; }
+  .f-sec[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+  .f-sec .content { padding-top: 10px; display: grid; gap: 6px; }
+  .opt { display: flex; align-items: center; gap: 10px; padding: 5px 6px; margin: 0 -6px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .opt:hover { background: var(--bg); }
+  .opt input { width: 17px; height: 17px; accent-color: var(--brand); margin: 0; }
+  .opt .cnt { margin-left: auto; color: var(--ink-3); font-size: 12px; }
+  .opt.dim { opacity: .45; }
+  .more { justify-self: start; }
+  .price-in { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+  .price-in label { position: relative; }
+  .price-in input { width: 100%; height: 40px; border: 1px solid var(--line); border-radius: 9px; padding: 0 26px 0 10px; }
+  .price-in input:focus { outline: none; border-color: var(--brand); }
+  .price-in label::after { content: "₾"; position: absolute; right: 10px; top: 9px; color: var(--ink-3); }
+  .price-in span { color: var(--ink-3); }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 11px; font-size: 13px; }
+  .pill[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .sw { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 14px; cursor: pointer; }
+  .sw input { appearance: none; width: 38px; height: 22px; border-radius: 99px; background: #d3d8e1; position: relative; cursor: pointer; flex: none; margin: 0; transition: background .15s; }
+  .sw input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .sw input:checked { background: var(--brand); }
+  .sw input:checked::after { left: 19px; }
+  .hint { color: var(--ink-3); font-size: 13px; margin: 0; }
+  .f-foot { display: none; }
+  .f-close { display: none; border: 0; background: none; font-size: 24px; line-height: 1; padding: 0 2px; color: var(--ink-2); }
+  .f-close { display: none; border: 0; background: none; font-size: 24px; line-height: 1; margin-left: 12px; color: var(--ink-2); }
+
+  /* ---------- results ---------- */
+  .result-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .result-head h1 { font: 700 22px var(--head); margin: 0; }
+  .result-head .count { color: var(--ink-2); font-size: 14px; margin-left: 10px; font-weight: 400; font-family: var(--body); }
+  .sortbox { display: flex; align-items: center; gap: 8px; }
+  .sortbox select { height: 38px; border: 1px solid var(--line); border-radius: 9px; padding: 0 10px; background: #fff; }
+  .filters-btn { display: none; height: 38px; border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 0 12px; gap: 6px; align-items: center; }
+  .active { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; min-height: 0; }
+  .active:empty { display: none; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; background: var(--ink); color: #fff; border: 0; border-radius: 99px; padding: 5px 8px 5px 12px; font-size: 13px; }
+  .tag span { opacity: .7; font-size: 15px; line-height: 1; }
+  .tag.clear { background: none; color: var(--brand); font-weight: 600; padding-left: 4px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 8px; transition: box-shadow .15s, transform .15s; }
+  .card:hover { box-shadow: var(--shadow); transform: translateY(-2px); }
+  .media { aspect-ratio: 1; border-radius: 10px; background: #f6f7f9; display: grid; place-items: center; position: relative; cursor: pointer; border: 0; padding: 0; overflow: hidden; width: 100%; }
+  .media svg { width: 62%; height: 62%; }
+  .media img { width: 86%; height: 86%; object-fit: contain; mix-blend-mode: multiply; }
+  .badge { position: absolute; top: 8px; left: 8px; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 7px; z-index: 1; }
+  .badge.sale { background: var(--sale); color: #fff; }
+  .badge.out { background: #e9ebf0; color: var(--ink-2); }
+  .card .brand { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+  .card .name { font-weight: 500; min-height: 46px; line-height: 1.4; cursor: pointer; background: none; border: 0; padding: 0; text-align: left; }
+  .card .chips { display: flex; gap: 4px; flex-wrap: wrap; min-height: 22px; }
+  .chip { font-size: 11.5px; background: var(--bg); border-radius: 6px; padding: 2px 7px; color: var(--ink-2); }
+  .price { display: flex; align-items: baseline; gap: 8px; margin-top: auto; }
+  .price b { font-size: 19px; }
+  .price s { color: var(--ink-2); font-size: 13px; }
+  .add { border: 0; background: var(--brand-soft); color: var(--brand); font-weight: 600; border-radius: 10px; height: 40px; }
+  .add:hover { background: var(--brand); color: #fff; }
+  .add:disabled { background: #eef0f4; color: #9aa2b1; cursor: default; }
+  .empty { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 40px; text-align: center; color: var(--ink-2); grid-column: 1 / -1; }
+  .empty button { margin-top: 10px; }
+
+  dialog { border: 0; border-radius: 18px; padding: 0; max-width: 900px; width: calc(100% - 32px); box-shadow: 0 30px 80px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(18,24,38,.45); }
+  .pd { display: grid; grid-template-columns: 1fr 1fr; }
+  .pd .media { aspect-ratio: auto; min-height: 400px; border-radius: 0; cursor: default; }
+  .pd .media img { width: 80%; height: 80%; }
+  .pd .media svg { width: 55%; }
+  .credit { position: absolute; bottom: 8px; left: 12px; font-size: 11px; color: var(--ink-3); }
+  .credit a { color: inherit; }
+  .pd .info { padding: 28px; display: flex; flex-direction: column; gap: 12px; }
+  .pd h2 { font: 700 22px var(--head); margin: 0; }
+  .specs { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .specs td { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .specs td:first-child { color: var(--ink-2); width: 45%; }
+  .close { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff; box-shadow: var(--shadow); font-size: 20px; z-index: 2; }
+  .primary { border: 0; background: var(--brand); color: #fff; font-weight: 600; border-radius: 12px; height: 48px; padding: 0 20px; }
+  .primary:disabled { opacity: .5; cursor: default; }
+
+  .drawer { position: fixed; inset: 0 0 0 auto; width: min(420px, 100%); background: var(--surface); box-shadow: -20px 0 60px rgba(0,0,0,.15); transform: translateX(105%); transition: transform .22s ease; z-index: 40; display: flex; flex-direction: column; }
+  .drawer.open { transform: none; }
+  .scrim { position: fixed; inset: 0; background: rgba(18,24,38,.35); z-index: 30; display: none; }
+  .scrim.open { display: block; }
+  .drawer header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+  .drawer header h2 { margin: 0; font: 700 18px var(--head); }
+  .drawer .body { flex: 1; overflow-y: auto; padding: 8px 20px; }
+  .line { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .line .media { width: 56px; height: 56px; aspect-ratio: auto; cursor: default; }
+  .line .t { font-size: 14px; line-height: 1.35; }
+  .qty { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .qty button { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line); background: #fff; }
+  .slots { display: grid; gap: 8px; margin: 14px 0; }
+  .slot { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+  .slot:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+  .slot small { color: var(--ink-2); display: block; }
+  .slot b { margin-left: auto; white-space: nowrap; }
+  .drawer footer { border-top: 1px solid var(--line); padding: 16px 20px; display: grid; gap: 10px; }
+  .sum { display: flex; justify-content: space-between; }
+  .sum.total { font-size: 18px; font-weight: 700; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 12px; z-index: 60; display: none; }
+  .toast.on { display: block; }
+
+  .agents { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 40px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .agents code { background: var(--bg); padding: 2px 8px; border-radius: 6px; }
+  footer.site { color: var(--ink-2); font-size: 13px; padding: 0 0 40px; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    aside.filters { position: fixed; inset: 0 auto 0 0; width: min(360px, 92%); max-height: none; border-radius: 0; z-index: 45; transform: translateX(-105%); transition: transform .22s ease; }
+    aside.filters.open { transform: none; }
+    .f-foot { display: block; padding: 12px 18px; border-top: 1px solid var(--line); }
+    .f-close { display: block; }
+    .f-close { display: inline; }
+    .f-foot .primary { width: 100%; }
+    .filters-btn { display: inline-flex; }
+    .pd { grid-template-columns: 1fr; }
+    .pd .media { min-height: 240px; }
+    .top .wrap { gap: 10px; }
+    .logo span { display: none; }
+    .cart-btn .label { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .card, .drawer, aside.filters, .sw input, .sw input::after { transition: none; } }
+</style>
+</head>
+<body>
+<div class="notice"><b>სატესტო მაღაზია</b> AI აგენტების საცდელად. ნამდვილი გაყიდვა, მიწოდება და გადახდა არ ხდება.</div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="ქედი ტექ — მთავარი">
+      <svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#121826"/><path d="M5 23 11 15l3 4 6-9 4 6 3-2 3 9" fill="none" stroke="#5b8cff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>ქედი ტექ</span>
+    </a>
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="მოძებნე: iPhone, Galaxy Buds, ხმის დახშობა…" autocomplete="off" aria-label="ძებნა" />
+    </label>
+    <button class="cart-btn" id="openCart" aria-label="კალათა">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>
+      <span class="label">კალათა</span><span class="n" id="cartN">0</span>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="tabs" aria-label="კატეგორიები" id="tabs"></nav>
+
+  <div class="layout">
+    <aside class="filters" id="filters" aria-label="ფილტრები">
+      <div class="f-head"><h2>ფილტრები</h2><span><button class="link" id="clearAll" hidden>გასუფთავება</button><button class="f-close" id="closeFilters" aria-label="ფილტრების დახურვა">×</button></span></div>
+      <div class="f-body" id="fbody"></div>
+      <div class="f-foot"><button class="primary" id="showResults">შედეგების ჩვენება</button></div>
+    </aside>
+
+    <section>
+      <div class="result-head">
+        <h1 id="title">ყველა პროდუქტი<span class="count" id="count"></span></h1>
+        <div class="sortbox">
+          <button class="filters-btn" id="openFilters"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>ფილტრები <b id="fcount"></b></button>
+          <label class="sr" for="sort">დალაგება</label>
+          <select id="sort">
+            <option value="">რეკომენდებული</option>
+            <option value="price_asc">ფასი: იაფიდან ძვირისკენ</option>
+            <option value="price_desc">ფასი: ძვირიდან იაფისკენ</option>
+            <option value="discount">ყველაზე დიდი ფასდაკლება</option>
+          </select>
+        </div>
+      </div>
+      <div class="active" id="active" aria-label="არჩეული ფილტრები"></div>
+      <div class="grid" id="grid" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <div class="agents">
+    <div><b>AI აგენტებისთვის.</b> მაღაზია MCP-ით მუშაობს: <code id="mcpUrl">/mcp</code>. ინსტრუმენტები: search_products, get_product, get_delivery_options, create_checkout, place_order, get_order.</div>
+    <a href="/panel.html">სადემო პანელი</a>
+  </div>
+  <footer class="site">პროდუქტების დასახელებები და ფასები აღებულია საქართველოს ტექნიკის მაღაზიების საჯარო განცხადებებიდან (2026 წლის დეკემბერი) და შეიძლება განსხვავდებოდეს. ფოტოები: Wikipedia / Wikimedia Commons (თავისუფალი ლიცენზიებით), სადაც ფოტო არ მოიძებნა, სქემატური სურათია.</footer>
+</main>
+
+<dialog id="pd" aria-labelledby="pdTitle"></dialog>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="კალათა" aria-hidden="true">
+  <header><h2>კალათა</h2><button class="close" style="position:static;box-shadow:none" id="closeCart" aria-label="დახურვა">×</button></header>
+  <div class="body" id="cartBody"></div>
+  <footer id="cartFoot"></footer>
+</aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const lari = (t) => (t / 100).toLocaleString("ka-GE", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " ₾";
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+$("#mcpUrl").textContent = location.origin + "/mcp";
+
+const KIND_KA = { "": "ყველა პროდუქტი", phone: "მობილური ტელეფონები", headphones: "ყურსასმენები" };
+const FORM_KA = { "over-ear": "ყურზე ჩამოსაცმელი", "on-ear": "ყურზე დასადები", earbuds: "უსადენო buds", wired: "სადენიანი" };
+const PRESETS = { "": [[0, 300], [300, 1000], [1000, 2500], [2500, null]], phone: [[0, 500], [500, 1500], [1500, 3000], [3000, null]], headphones: [[0, 150], [150, 400], [400, 800], [800, null]] };
+
+const empty = () => ({ q: "", kind: "", brands: [], min: "", max: "", storage: [], g5: false, forms: [], anc: false, wireless: false, inStock: false, sale: false, sort: "" });
+const F = empty();
+const state = { all: [], cart: JSON.parse(store.get("qt_cart") || "[]"), slots: [], slot: "", showAllBrands: false };
+
+// ---------- photos: free photos from Wikimedia Commons (sent by the shop as p.photo); drawn picture when none ----------
+function photoKey(p) { return p.product_id; }
+function photoFor(p) { return p.photo || null; }
+
+// drawn fallback
+const COLORS = { black: "#1d1f24", midnight: "#1e2433", white: "#eef0f3", silver: "#c9ccd2", blue: "#3e6fd8", navy: "#22345e", "deep blue": "#20355f", teal: "#2a8c8c",
+  green: "#3b7d55", "dark green": "#2a4d3b", sage: "#9bb09a", pink: "#f2b8c8", purple: "#8065c4", violet: "#8a6ad1", lavender: "#b8a6e6", burgundy: "#6e1f33",
+  grey: "#8a8f99", graphite: "#43464d", yellow: "#f1cf3b", turquoise: "#36c2b4", sand: "#d8c3a0", orange: "#e9792f", "cloud blush": "#f0c9c2", titanium: "#8d8a84" };
+function colorOf(name) { const n = (name || "").toLowerCase(); let best = "#5d6676", len = 0; for (const [k, v] of Object.entries(COLORS)) if (n.includes(k) && k.length > len) { best = v; len = k.length; } return best; }
+function drawing(p) {
+  const c = colorOf(p.color || p.name), stroke = c === "#eef0f3" || c === "#c9ccd2" ? "rgba(0,0,0,.35)" : "rgba(0,0,0,.18)", s = p.specs || {};
+  if (p.kind === "phone") {
+    if (s.feature_phone) return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="32" y="10" width="36" height="80" rx="8" fill="${c}" stroke="${stroke}"/><rect x="37" y="17" width="26" height="26" rx="2" fill="#9fb3c8"/><g fill="rgba(255,255,255,.55)">${[0,1,2,3].map(r=>[0,1,2].map(k=>`<rect x="${39+k*8}" y="${50+r*9}" width="6" height="6" rx="1.5"/>`).join("")).join("")}</g></svg>`;
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="27" y="6" width="46" height="88" rx="9" fill="${c}" stroke="${stroke}"/><rect x="30.5" y="9.5" width="39" height="81" rx="6.5" fill="#0d1118"/><rect x="44" y="12.5" width="12" height="3.5" rx="1.75" fill="#000"/></svg>`;
+  }
+  if (s.form === "earbuds") return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="22" y="48" width="56" height="40" rx="16" fill="${c}" stroke="${stroke}"/><path d="M22 62h56" stroke="${stroke}"/><g fill="${c}" stroke="${stroke}"><path d="M33 14c-8 0-12 6-12 12s5 11 11 11h3v16h6V26c0-7-3-12-8-12z"/><path d="M67 14c8 0 12 6 12 12s-5 11-11 11h-3v16h-6V26c0-7 3-12 8-12z"/></g></svg>`;
+  if (s.form === "wired") return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M34 34c0 20 16 18 16 38v18M66 34c0 20-16 18-16 38" fill="none" stroke="${c === "#eef0f3" ? "#c9ccd2" : c}" stroke-width="3"/><ellipse cx="34" cy="26" rx="10" ry="12" fill="${c}" stroke="${stroke}"/><ellipse cx="66" cy="26" rx="10" ry="12" fill="${c}" stroke="${stroke}"/></svg>`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M20 58V48a30 30 0 0 1 60 0v10" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round"/><rect x="11" y="52" width="22" height="34" rx="10" fill="${c}" stroke="${stroke}"/><rect x="67" y="52" width="22" height="34" rx="10" fill="${c}" stroke="${stroke}"/></svg>`;
+}
+function mediaInner(p, big) {
+  const ph = photoFor(p);
+  if (!ph) return drawing(p);
+  return `<img src="${ph.src}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createRange().createContextualFragment(decodeURIComponent('${encodeURIComponent(drawing(p))}')))">` +
+    (big ? `<span class="credit">${ph.note ? esc(ph.note) + " · " : ""}ფოტო: <a href="${ph.page}" target="_blank" rel="noopener">Wikimedia Commons</a></span>` : "");
+}
+function media(p, attrs = "", big = false) { return `<div class="media" data-photo="${esc(photoKey(p))}" data-big="${big ? 1 : 0}" ${attrs}>${mediaInner(p, big)}</div>`; }
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+// ---------- filtering (client-side over the whole catalog) ----------
+function passes(p, skip) {
+  if (F.kind && p.kind !== F.kind) return false;
+  if (F.q) { const hay = norm([p.name, p.brand, p.color, p.kind, ...(p.tags || []), ...Object.entries(p.specs).map(([k, v]) => k + " " + v)].join(" ")); if (!norm(F.q).split(" ").every((w) => hay.includes(w))) return false; }
+  if (skip !== "brand" && F.brands.length && !F.brands.includes(p.brand)) return false;
+  const lo = F.min === "" ? null : Number(F.min) * 100, hi = F.max === "" ? null : Number(F.max) * 100;
+  if (skip !== "price" && lo !== null && p.price_tetri < lo) return false;
+  if (skip !== "price" && hi !== null && p.price_tetri > hi) return false;
+  if (p.kind === "phone" || F.kind === "phone") {
+    if (skip !== "storage" && F.storage.length && !F.storage.includes(p.specs.storage_gb)) return false;
+    if (F.g5 && !p.specs["5g"]) return false;
+  }
+  if (p.kind === "headphones" || F.kind === "headphones") {
+    if (skip !== "form" && F.forms.length && !F.forms.includes(p.specs.form)) return false;
+    if (F.anc && !p.specs.anc) return false;
+    if (F.wireless && !p.specs.wireless) return false;
+  }
+  if (F.kind === "" && (F.storage.length || F.g5) && p.kind !== "phone") return false;
+  if (F.kind === "" && (F.forms.length || F.anc || F.wireless) && p.kind !== "headphones") return false;
+  if (F.inStock && !p.in_stock) return false;
+  if (F.sale && !p.old_price_tetri) return false;
+  return true;
+}
+function results() {
+  let r = state.all.filter((p) => passes(p));
+  const disc = (p) => (p.old_price_tetri ? 1 - p.price_tetri / p.old_price_tetri : 0);
+  if (F.sort === "price_asc") r.sort((a, b) => a.price_tetri - b.price_tetri);
+  else if (F.sort === "price_desc") r.sort((a, b) => b.price_tetri - a.price_tetri);
+  else if (F.sort === "discount") r.sort((a, b) => disc(b) - disc(a));
+  else r.sort((a, b) => Number(b.in_stock) - Number(a.in_stock));
+  return r;
+}
+function countBy(skip, key) { const m = {}; for (const p of state.all) if (passes(p, skip)) { const k = key(p); m[k] = (m[k] || 0) + 1; } return m; }
+
+// ---------- render ----------
+function renderTabs() {
+  const n = (k) => state.all.filter((p) => !k || p.kind === k).length;
+  $("#tabs").innerHTML = ["", "phone", "headphones"].map((k) => `<button data-kind="${k}" aria-pressed="${F.kind === k}">${{ "": "ყველა", phone: "მობილური ტელეფონები", headphones: "ყურსასმენები" }[k]} <small>${n(k)}</small></button>`).join("");
+}
+function renderFilters() {
+  const open = (id) => (store.get("qt_sec_" + id) === "0" ? "" : "open");
+  const brandCounts = countBy("brand", (p) => p.brand);
+  const brands = [...new Set(state.all.filter((p) => !F.kind || p.kind === F.kind).map((p) => p.brand))].sort((a, b) => (brandCounts[b] || 0) - (brandCounts[a] || 0) || a.localeCompare(b));
+  const shown = state.showAllBrands ? brands : brands.slice(0, 6);
+  const opt = (name, value, checked, label, cnt) => `<label class="opt ${cnt === 0 && !checked ? "dim" : ""}"><input type="checkbox" data-f="${name}" value="${esc(value)}" ${checked ? "checked" : ""}/> ${label}<span class="cnt">${cnt ?? ""}</span></label>`;
+  const sec = (id, title, body) => `<details class="f-sec" data-sec="${id}" ${open(id)}><summary>${title}</summary><div class="content">${body}</div></details>`;
+  const presets = PRESETS[F.kind].map(([a, b]) => { const on = String(F.min) === String(a || "") && String(F.max) === String(b ?? ""); return `<button class="pill" data-preset="${a}-${b ?? ""}" aria-pressed="${on}">${b === null ? `${a} ₾+` : a === 0 ? `${b} ₾-მდე` : `${a}–${b} ₾`}</button>`; }).join("");
+  let html = sec("brand", "ბრენდი", shown.map((b) => opt("brands", b, F.brands.includes(b), b, brandCounts[b] || 0)).join("") + (brands.length > 6 ? `<button class="link more" id="moreBrands">${state.showAllBrands ? "ნაკლების ჩვენება" : `ყველას ჩვენება (${brands.length})`}</button>` : ""));
+  html += sec("price", "ფასი", `<div class="price-in"><label><span class="sr">დან</span><input id="min" type="number" min="0" inputmode="numeric" placeholder="დან" value="${F.min}"/></label><span>—</span><label><span class="sr">მდე</span><input id="max" type="number" min="0" inputmode="numeric" placeholder="მდე" value="${F.max}"/></label></div><div class="pills">${presets}</div>`);
+  if (F.kind === "phone") {
+    const sc = countBy("storage", (p) => p.specs.storage_gb);
+    const sizes = [...new Set(state.all.filter((p) => p.kind === "phone" && p.specs.storage_gb).map((p) => p.specs.storage_gb))].sort((a, b) => a - b);
+    html += sec("storage", "შიდა მეხსიერება", sizes.map((s) => opt("storage", s, F.storage.includes(s), s + " GB", sc[s] || 0)).join(""));
+    html += sec("net", "კავშირი", `<label class="sw">მხოლოდ 5G <input type="checkbox" data-t="g5" ${F.g5 ? "checked" : ""}/></label>`);
+  } else if (F.kind === "headphones") {
+    const fc = countBy("form", (p) => p.specs.form);
+    html += sec("form", "ტიპი", Object.entries(FORM_KA).map(([k, v]) => opt("forms", k, F.forms.includes(k), v, fc[k] || 0)).join(""));
+    html += sec("feat", "ფუნქციები", `<label class="sw">ხმის აქტიური დახშობა (ANC) <input type="checkbox" data-t="anc" ${F.anc ? "checked" : ""}/></label><label class="sw">უსადენო <input type="checkbox" data-t="wireless" ${F.wireless ? "checked" : ""}/></label>`);
+  } else {
+    html += `<div class="f-sec"><p class="hint">აირჩიე კატეგორია და გამოჩნდება მეხსიერების, ტიპისა და ხმის დახშობის ფილტრები.</p></div>`;
+  }
+  html += sec("avail", "ხელმისაწვდომობა", `<label class="sw">მხოლოდ მარაგში <input type="checkbox" data-t="inStock" ${F.inStock ? "checked" : ""}/></label><label class="sw">მხოლოდ ფასდაკლებით <input type="checkbox" data-t="sale" ${F.sale ? "checked" : ""}/></label>`);
+  const top = $("#fbody").scrollTop; $("#fbody").innerHTML = html; $("#fbody").scrollTop = top;
+}
+function activeTags() {
+  const t = [];
+  if (F.q) t.push(["q", "", `„${F.q}“`]);
+  F.brands.forEach((b) => t.push(["brands", b, b]));
+  if (F.min !== "" || F.max !== "") t.push(["price", "", F.max === "" ? `${F.min} ₾-დან` : F.min === "" ? `${F.max} ₾-მდე` : `${F.min}–${F.max} ₾`]);
+  F.storage.forEach((s) => t.push(["storage", s, s + " GB"]));
+  if (F.g5) t.push(["g5", "", "5G"]);
+  F.forms.forEach((f) => t.push(["forms", f, FORM_KA[f]]));
+  if (F.anc) t.push(["anc", "", "ANC"]);
+  if (F.wireless) t.push(["wireless", "", "უსადენო"]);
+  if (F.inStock) t.push(["inStock", "", "მარაგში"]);
+  if (F.sale) t.push(["sale", "", "ფასდაკლებით"]);
+  return t;
+}
+function renderActive() {
+  const t = activeTags();
+  $("#active").innerHTML = t.map(([k, v, label]) => `<button class="tag" data-rm="${k}" data-v="${esc(v)}" aria-label="მოხსნა: ${esc(label)}">${esc(label)} <span aria-hidden="true">×</span></button>`).join("") + (t.length > 1 ? `<button class="tag clear" data-clear="1">ყველას მოხსნა</button>` : "");
+  $("#clearAll").hidden = !t.length;
+  $("#fcount").textContent = t.length ? `(${t.length})` : "";
+}
+function renderGrid() {
+  const r = results();
+  $("#title").innerHTML = `${KIND_KA[F.kind]}<span class="count">${r.length} პროდუქტი</span>`;
+  $("#grid").innerHTML = r.length ? r.map((p) => {
+    const sale = p.old_price_tetri ? Math.round((1 - p.price_tetri / p.old_price_tetri) * 100) : 0;
+    const badge = !p.in_stock ? '<span class="badge out">ამოიწურა</span>' : sale ? `<span class="badge sale">−${sale}%</span>` : "";
+    return `<article class="card">
+      <div style="position:relative">${badge}${media(p, `role="button" tabindex="0" data-open="${p.product_id}" aria-label="${esc(p.name)}"`)}</div>
+      <div class="brand">${p.brand}</div>
+      <button class="name" data-open="${p.product_id}">${esc(p.name)}</button>
+      <div class="chips">${chips(p)}</div>
+      <div class="price"><b>${lari(p.price_tetri)}</b>${p.old_price_tetri ? `<s>${lari(p.old_price_tetri)}</s>` : ""}</div>
+      <button class="add" data-add="${p.product_id}" ${p.in_stock ? "" : "disabled"}>${p.in_stock ? "კალათაში დამატება" : "არ არის მარაგში"}</button>
+    </article>`;
+  }).join("") : `<div class="empty">ამ ფილტრებით პროდუქტი ვერ მოიძებნა.<br><button class="link" data-clear="1">ფილტრების გასუფთავება</button></div>`;
+}
+function chips(p) {
+  const s = p.specs || {}, out = [];
+  if (p.kind === "phone") { if (s.ram_gb) out.push(s.ram_gb + " GB RAM"); if (s.storage_gb) out.push(s.storage_gb + " GB"); if (s["5g"]) out.push("5G"); if (s.feature_phone) out.push("ღილაკებიანი"); }
+  else { out.push({ "over-ear": "ყურზე", "on-ear": "ყურზე", earbuds: "Buds", "in-ear": "ყურში", wired: "სადენიანი" }[s.form] || ""); if (s.anc) out.push("ANC"); if (s.gaming) out.push("Gaming"); }
+  return out.filter(Boolean).map((x) => `<span class="chip">${x}</span>`).join("");
+}
+function render() { renderTabs(); renderFilters(); renderActive(); renderGrid(); }
+
+// ---------- product dialog ----------
+function openProduct(id) {
+  const p = state.all.find((x) => x.product_id === id); if (!p) return;
+  const names = { ram_gb: "ოპერატიული მეხსიერება", storage_gb: "შიდა მეხსიერება", "5g": "5G", battery_mah: "ელემენტი", esim_only: "მხოლოდ e-SIM", nfc: "NFC", feature_phone: "ღილაკებიანი",
+    form: "ტიპი", anc: "ხმის აქტიური დახშობა", wireless: "უსადენო", battery_hours: "მუშაობის დრო", gaming: "სათამაშო", open_ear: "ღია ტიპის" };
+  const fmt = (k, v) => v === true ? "კი" : v === false ? "არა" : k === "form" ? FORM_KA[v] || v : k.endsWith("_gb") ? v + " GB" : k === "battery_mah" ? v + " mAh" : k === "battery_hours" ? v + " სთ" : v;
+  const rows = Object.entries(p.specs).filter(([k, v]) => !(k.endsWith("_gb") && !v)).map(([k, v]) => `<tr><td>${names[k] || k}</td><td>${fmt(k, v)}</td></tr>`).join("");
+  $("#pd").innerHTML = `<button class="close" onclick="this.closest('dialog').close()" aria-label="დახურვა">×</button>
+    <div class="pd">${media(p, "", true)}<div class="info">
+      <div style="color:var(--ink-2);font-weight:600">${p.brand}</div><h2 id="pdTitle">${esc(p.name)}</h2>
+      <div class="price"><b style="font-size:26px">${lari(p.price_tetri)}</b>${p.old_price_tetri ? `<s>${lari(p.old_price_tetri)}</s>` : ""}</div>
+      <p style="margin:0;color:var(--ink-2)">${esc(p.description)}</p>
+      <table class="specs"><tr><td>ფერი</td><td>${esc(p.color)}</td></tr>${rows}<tr><td>კოდი</td><td>${p.product_id}</td></tr></table>
+      <div style="font-size:13px;color:var(--ink-2)">მიწოდება: ${state.slots.map((s) => `${s.label} — ${s.fee_tetri ? lari(s.fee_tetri) : "უფასო"}`).join(" · ")}</div>
+      <button class="primary" data-add="${p.product_id}" ${p.in_stock ? "" : "disabled"}>${p.in_stock ? "კალათაში დამატება" : "არ არის მარაგში"}</button>
+    </div></div>`;
+  $("#pd").showModal();
+}
+
+// ---------- cart ----------
+function saveCart() { store.set("qt_cart", JSON.stringify(state.cart)); $("#cartN").textContent = state.cart.reduce((s, l) => s + l.qty, 0); }
+function add(id) {
+  const line = state.cart.find((l) => l.product_id === id);
+  if (line) line.qty = Math.min(10, line.qty + 1); else state.cart.push({ product_id: id, qty: 1 });
+  saveCart(); toast("კალათაში დაემატა");
+}
+async function renderCart() {
+  const info = await fetch("/api/info").then((r) => r.json()); state.slots = info.slots;
+  if (!state.slots.find((s) => s.slot_id === state.slot)) state.slot = (state.slots[0] || {}).slot_id || "";
+  const lines = state.cart.map((l) => ({ ...l, p: state.all.find((x) => x.product_id === l.product_id) })).filter((l) => l.p);
+  if (!lines.length) { $("#cartBody").innerHTML = `<div class="empty" style="margin-top:20px">კალათა ცარიელია.</div>`; $("#cartFoot").innerHTML = ""; return; }
+  $("#cartBody").innerHTML = lines.map((l, i) => `<div class="line">${media(l.p)}
+      <div><div class="t">${esc(l.p.name)}</div><div class="qty"><button data-q="${i}" data-d="-1" aria-label="ნაკლები">−</button><span>${l.qty}</span><button data-q="${i}" data-d="1" aria-label="მეტი">+</button></div></div>
+      <b>${lari(l.p.price_tetri * l.qty)}</b></div>`).join("") +
+    `<h3 style="font-size:14px;margin:18px 0 0">მიწოდება</h3><div class="slots">${state.slots.map((s) => `<label class="slot"><input type="radio" name="slot" value="${s.slot_id}" ${s.slot_id === state.slot ? "checked" : ""}/><span>${s.label}<small>${s.eta}</small></span><b>${s.fee_tetri ? lari(s.fee_tetri) : "უფასო"}</b></label>`).join("")}</div>`;
+  const items = lines.reduce((s, l) => s + l.p.price_tetri * l.qty, 0), fee = (state.slots.find((s) => s.slot_id === state.slot) || { fee_tetri: 0 }).fee_tetri;
+  $("#cartFoot").innerHTML = `<div class="sum"><span>პროდუქტები</span><span>${lari(items)}</span></div><div class="sum"><span>მიწოდება</span><span>${fee ? lari(fee) : "უფასო"}</span></div>
+    <div class="sum total"><span>სულ</span><span>${lari(items + fee)}</span></div><button class="primary" id="checkout">შეკვეთა სატესტო გადახდით</button>
+    <small style="color:var(--ink-2)">ფული არ ჩამოგეჭრება: ეს სატესტო მაღაზიაა.</small>`;
+}
+function openCart(open) { $("#drawer").classList.toggle("open", open); $("#scrim").classList.toggle("open", open || $("#filters").classList.contains("open")); $("#drawer").setAttribute("aria-hidden", String(!open)); if (open) renderCart(); }
+function openFilters(open) { $("#filters").classList.toggle("open", open); $("#scrim").classList.toggle("open", open); }
+async function checkout() {
+  const b = $("#checkout"); b.disabled = true; b.textContent = "ვაფორმებ…";
+  const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ items: state.cart.map(({ product_id, qty }) => ({ product_id, qty })), delivery_slot_id: state.slot }) }).then((r) => r.json());
+  if (r.error) { toast("ვერ გაფორმდა: " + r.error.message); b.disabled = false; b.textContent = "შეკვეთა სატესტო გადახდით"; return; }
+  state.cart = []; saveCart(); openCart(false); toast("შეკვეთა გაფორმდა: " + lari(r.cart.total_tetri));
+}
+let tt; function toast(t) { $("#toast").textContent = t; $("#toast").classList.add("on"); clearTimeout(tt); tt = setTimeout(() => $("#toast").classList.remove("on"), 2600); }
+
+// ---------- events ----------
+function setKind(k) { if (F.kind === k) return; F.kind = k; F.storage = []; F.g5 = false; F.forms = []; F.anc = false; F.wireless = false; F.min = F.max = ""; state.showAllBrands = false;
+  F.brands = F.brands.filter((b) => state.all.some((p) => p.brand === b && (!k || p.kind === k))); render(); }
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-open],[data-add],[data-kind],[data-q],[data-preset],[data-rm],[data-clear],#moreBrands"); if (!el) return;
+  if (el.dataset.add) return add(el.dataset.add);
+  if (el.dataset.open) return openProduct(el.dataset.open);
+  if (el.dataset.kind !== undefined) return setKind(el.dataset.kind);
+  if (el.id === "moreBrands") { state.showAllBrands = !state.showAllBrands; return renderFilters(); }
+  if (el.dataset.preset) { const [a, b] = el.dataset.preset.split("-"); const on = el.getAttribute("aria-pressed") === "true"; F.min = on ? "" : a === "0" ? "" : a; F.max = on ? "" : b; return render(); }
+  if (el.dataset.clear) { const k = F.kind, s = F.sort; Object.assign(F, empty(), { kind: k, sort: s }); $("#q").value = ""; return render(); }
+  if (el.dataset.rm) { const k = el.dataset.rm, v = el.dataset.v;
+    if (k === "price") { F.min = F.max = ""; } else if (k === "q") { F.q = ""; $("#q").value = ""; }
+    else if (Array.isArray(F[k])) F[k] = F[k].filter((x) => String(x) !== v); else F[k] = false;
+    return render(); }
+  if (el.dataset.q) { const l = state.cart[+el.dataset.q]; l.qty += +el.dataset.d; if (l.qty < 1) state.cart.splice(+el.dataset.q, 1); saveCart(); renderCart(); }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches(".media[data-open]")) openProduct(e.target.dataset.open); if (e.key === "Escape") { openCart(false); openFilters(false); } });
+$("#fbody").addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.dataset.f) { const v = t.dataset.f === "storage" ? Number(t.value) : t.value; F[t.dataset.f] = t.checked ? [...F[t.dataset.f], v] : F[t.dataset.f].filter((x) => x !== v); render(); }
+  else if (t.dataset.t) { F[t.dataset.t] = t.checked; render(); }
+});
+$("#fbody").addEventListener("toggle", (e) => { if (e.target.dataset.sec) store.set("qt_sec_" + e.target.dataset.sec, e.target.open ? "1" : "0"); }, true);
+let deb;
+$("#fbody").addEventListener("input", (e) => { if (e.target.id === "min" || e.target.id === "max") { clearTimeout(deb); const id = e.target.id; deb = setTimeout(() => { F[id] = e.target.value; renderActive(); renderGrid(); renderTabs(); document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", "false")); }, 300); } });
+$("#q").addEventListener("input", (e) => { clearTimeout(deb); deb = setTimeout(() => { F.q = e.target.value.trim(); render(); }, 220); });
+$("#sort").addEventListener("change", (e) => { F.sort = e.target.value; renderGrid(); });
+$("#clearAll").onclick = () => { const k = F.kind, s = F.sort; Object.assign(F, empty(), { kind: k, sort: s }); $("#q").value = ""; render(); };
+$("#openFilters").onclick = () => openFilters(true);
+$("#showResults").onclick = () => openFilters(false);
+$("#closeFilters").onclick = () => openFilters(false);
+$("#closeFilters").onclick = () => openFilters(false);
+document.addEventListener("change", (e) => { if (e.target.name === "slot") { state.slot = e.target.value; renderCart(); } });
+$("#cartFoot").addEventListener("click", (e) => { if (e.target.id === "checkout") checkout(); });
+$("#openCart").onclick = () => openCart(true);
+$("#closeCart").onclick = () => openCart(false);
+$("#scrim").onclick = () => { openCart(false); openFilters(false); };
+
+(async () => {
+  const [prods, info] = await Promise.all([fetch("/api/products?limit=100").then((r) => r.json()), fetch("/api/info").then((r) => r.json())]);
+  state.all = prods.results; state.slots = info.slots;
+  state.cart = state.cart.filter((l) => state.all.some((p) => p.product_id === l.product_id));
+  saveCart(); render();
+})();
+</script>
+</body>
+</html>
