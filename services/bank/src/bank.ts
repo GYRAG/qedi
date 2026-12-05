@@ -59,6 +59,7 @@ const RuleInput = z.strictObject({
   customer_id: z.literal(CUSTOMER_ID),
   funding: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("tbc_saved_card"), rec_id: z.string().min(1), masked: z.string().min(1) }),
+    z.strictObject({ kind: z.literal("tbc_account"), account_id: z.string().min(1), masked: z.string().min(1) }),
     z.strictObject({ kind: z.literal("solana_allowance"), owner: z.string().min(1), mint: z.string().min(1) }),
   ]),
   total_budget_tetri: tetri.optional(),
@@ -454,6 +455,8 @@ export function createBank(deps: BankDeps) {
 
   const maskRule = (rule: Rule): Rule => rule.funding.kind === "tbc_saved_card"
     ? { ...rule, funding: { ...rule.funding, rec_id: "…" + rule.funding.rec_id.slice(-4) } }
+    : rule.funding.kind === "tbc_account"
+    ? { ...rule, funding: { ...rule.funding, account_id: "…" + rule.funding.account_id.slice(-4) } }
     : rule;
 
   function listRules() {

@@ -187,3 +187,17 @@ test("rules: budget required, one active key, secret stored only as a hash", () 
   assert.match(bank.listRules()[0].summary, /თვეში 300\.00₾/);
   assert.equal(JSON.stringify(bank.listRules()).includes("rec_test_0000123456"), false); // full rec_id never shown
 });
+
+test("rules: a linked account funds a rule without any card, and its id is never shown in full", () => {
+  const k = makeDeps();
+  const bank = createBank(k.deps);
+  const body = (funding: object) => ({ rule: { ...baseRule, funding }, agent_id: "agent_demo", agent_public_key: k.agentPublicKey });
+  const account = { kind: "tbc_account", account_id: "acct_test_0000987654", masked: "GE•• •••• 7654" };
+  // An account rule takes no card fields, and a card rule no account fields.
+  assert.throws(() => bank.createRule(body({ ...account, rec_id: "rec_test_0000123456" })), { code: "INVALID_RULE" });
+  assert.throws(() => bank.createRule(body({ kind: "tbc_account", masked: "GE•• •••• 7654" })), { code: "INVALID_RULE" });
+  bank.createRule(body(account));
+  const shown = bank.listRules()[0].rule.funding;
+  assert.deepEqual(shown, { kind: "tbc_account", account_id: "…7654", masked: "GE•• •••• 7654" });
+  assert.equal(JSON.stringify(bank.listRules()).includes("acct_test_0000987654"), false);
+});
