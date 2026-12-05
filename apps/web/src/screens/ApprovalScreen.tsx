@@ -5,6 +5,7 @@ import { PasskeyButton, PasskeyFallbackNote } from "../components/Passkey";
 import { BigMoney, Button, Chip, Empty, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, useAction, useLoad, useNow } from "../components/ui";
 import { gel, time } from "../format";
 import { grantHash } from "../hash";
+import { assertionOf, explainConfirmError } from "../passkey";
 import { reasonLabel, shopName, t } from "../strings";
 import { glyphFor, itemCount, type Tone } from "../view";
 
@@ -46,14 +47,15 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
     await action.run(async () => {
       // The passkey covers the grant this screen shows, hashed here, not a hash the server sends.
       if (approve && a.grant.amount_tetri !== a.cart.payload.total_tetri) throw new Error(t.approvals.mismatch);
-      const confirmed = approve ? await passkeys.confirm("approval", await grantHash(a.grant)) : {};
-      if (!confirmed) return; // no passkey routes yet: the button turns into a plain confirm
       let result: Result;
       try {
-        result = resultOf(await api.answerApproval(a.id, { approve, ...confirmed }), limit);
+        // A no needs no passkey: it only declines.
+        const confirmed = approve ? await passkeys.confirm("approval", await grantHash(a.grant)) : { method: "button" as const };
+        if (!confirmed) return; // no passkey routes: the button turns into a plain confirm
+        result = resultOf(await api.answerApproval(a.id, { approve, ...assertionOf(confirmed) }), limit);
       } catch (err) {
         // Answered in another tab, or the cart lapsed meanwhile: the bank refuses a second answer.
-        if (!(err instanceof ApiError && err.code === "ALREADY_ANSWERED")) throw err;
+        if (!(err instanceof ApiError && err.code === "ALREADY_ANSWERED")) throw explainConfirmError(err, passkeys);
         result = { text: t.approvals.alreadyAnswered, tone: "neutral", icon: "clock" };
       }
       setResults((list) => [result, ...list]);
