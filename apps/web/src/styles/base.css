@@ -1,0 +1,46 @@
+/* Fonts: own files in public/fonts, served under private aliases ("Qedi Head", "Qedi Text").
+   The aliases matter: a font named "MS Ring" can already be installed on a machine (it is, on this one, as a Georgian-only
+   system font), and the browser then uses that instead of the file, with no Latin letters. With aliases, a missing file just
+   falls through the stack (tokens.css): Qedi Head / Qedi Text → FiraGO → Noto Sans Georgian → system-ui. */
+@font-face { font-family: "Qedi Head"; src: url("/fonts/alk-katerina.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Qedi Text"; src: url("/fonts/ms-ring.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "FiraGO"; src: url("/fonts/firago-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "FiraGO"; src: url("/fonts/firago-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "FiraGO"; src: url("/fonts/firago-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "FiraGO"; src: url("/fonts/firago-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Noto Sans Georgian"; src: url("/fonts/noto-sans-georgian-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Noto Sans Georgian"; src: url("/fonts/noto-sans-georgian-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Noto Sans Georgian"; src: url("/fonts/noto-sans-georgian-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  font: 400 1rem/var(--lh-body) var(--font-body);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, h4 { font-family: var(--font-head); font-weight: 600; line-height: var(--lh-head); margin: 0; color: var(--ink); }
+h1 { font-size: var(--fs-hero); letter-spacing: -.01em; }
+h2 { font-size: var(--fs-2xl); }
+h3 { font-size: var(--fs-lg); }
+p { margin: 0; }
+a { color: var(--primary-ink); }
+button, input, textarea, select { font: inherit; color: inherit; }
+img, svg { display: block; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--line); padding: .05em .35em; border-radius: 6px; font-size: .9em; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Motion: only where something changes. Reduced motion removes all of it. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}

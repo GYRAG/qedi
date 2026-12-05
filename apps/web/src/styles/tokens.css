@@ -1,0 +1,81 @@
+/* Qedi design tokens. Every color, space, radius and shadow used by the site lives here.
+   Contrast (WCAG AA) was checked: primary buttons use white on --primary; amber is a fill with --ask-on text,
+   and amber text uses --ask-ink; green and red text use --ok and --no, never the bright fills. */
+:root {
+  color-scheme: light;
+
+  /* surfaces + text */
+  --bg: #F5F7FB;
+  --surface: #FFFFFF;
+  --ink: #0E1B33;
+  --ink-2: #5B6B85;
+  --line: #E4E9F2;
+  --line-strong: #CBD5E4;
+
+  /* navy: hero, footer, account card */
+  --navy: #0B2147;
+  --navy-2: #0E5C7A;          /* the only gradient: navy → a touch of teal, on the account card */
+  --navy-ink: #93A4BD;        /* secondary text on navy */
+  --on-navy: #FFFFFF;
+
+  /* primary (actions, focus) */
+  --primary: #0E7C9E;         /* white text 4.8:1 */
+  --primary-hover: #0A6A88;
+  --primary-glow: #1BA3C6;    /* decoration only, never text */
+  --primary-soft: #E3F3F8;
+  --primary-ink: #0A5A73;
+
+  /* ask: "the bank asks you" */
+  --ask: #F59E2B;             /* fill, with --ask-on text 8.0:1 */
+  --ask-on: #0E1B33;
+  --ask-hover: #E8901C;
+  --ask-ink: #8A4B00;         /* amber as text, 6.8:1 on white */
+  --ask-soft: #FDF1DF;
+
+  /* ok: approved / held */
+  --ok: #0E7F4C;              /* white text 5.1:1 */
+  --ok-soft: #E7F6EE;
+
+  /* no: declined / revoked */
+  --no: #B42328;              /* white text 6.5:1 */
+  --no-soft: #FBEAEA;
+
+  /* type */
+  --font-head: "Qedi Head", "FiraGO", "Noto Sans Georgian", system-ui, sans-serif;
+  --font-body: "Qedi Text", "FiraGO", "Noto Sans Georgian", system-ui, sans-serif;
+  --fs-xs: .8rem;
+  --fs-sm: .9rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.75rem;
+  --fs-3xl: 2.25rem;
+  --fs-hero: clamp(2.1rem, 4.4vw, 3rem);
+  --lh-body: 1.6;
+  --lh-head: 1.25;
+
+  /* 8px grid */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+
+  /* radii: control 12, card 20, account card and sheet 28, badge full */
+  --r-sm: 12px;
+  --r-md: 20px;
+  --r-lg: 28px;
+  --r-pill: 999px;
+
+  /* shadows only on raised things */
+  --shadow-raised: 0 12px 32px -12px rgba(11, 33, 71, .28);
+  --shadow-sheet: 0 -12px 48px rgba(11, 33, 71, .22);
+  --shadow-dialog: 0 24px 64px -16px rgba(11, 33, 71, .35);
+
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --container: 1120px;
+  --app-nav-h: 68px;
+}

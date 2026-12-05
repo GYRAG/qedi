@@ -20,7 +20,8 @@ $env:GEMINI_API_KEY = "..."          # ან $env:ANTHROPIC_API_KEY (ფინ�
 npm run demo
 ```
 
-- მომხმარებლის აპი: http://localhost:5173
+- საიტი (ჟიურისთვის): http://localhost:5173
+- მომხმარებლის აპი: http://localhost:5173/app
 - სამი სერვისი ცოცხლად (მაღაზია / ბანკი / აგენტი): http://localhost:4200/dev
 
 Solana: `cd services\seal; npm run address` → მისამართი შეავსე https://faucet.solana.com-ზე.
