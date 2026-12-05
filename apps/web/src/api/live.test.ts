@@ -32,3 +32,39 @@ test("an empty list from the bank stays an empty list", async () => {
   respond(200, []);
   assert.deepEqual(await unlessMissing(liveApi.listCards()), []);
 });
+
+test("the agent chat streams events as they arrive, even with a Georgian letter split across chunks", async () => {
+  const bytes = new TextEncoder().encode(
+    'data: {"type":"step","text":"ვეძებ: „პური“"}\n\n' +
+      'data: {"type":"decision","text":"x","data":{"payment_id":"pay_1","status":"unknown","reasons":[]}}\n\n' +
+      'data: {"type":"done","text":"მზადაა"}\n\n',
+  );
+  let sent: unknown;
+  globalThis.fetch = async (_url, init) => {
+    sent = JSON.parse(String(init?.body));
+    // Cut inside the first Georgian letter's three bytes, then in the middle of the second event.
+    const cuts = [0, 22, 80, bytes.length];
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 1; i < cuts.length; i++) controller.enqueue(bytes.slice(cuts[i - 1], cuts[i]));
+        controller.close();
+      },
+    });
+    return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+  };
+  const events: unknown[] = [];
+  await liveApi.chat("იყიდე პური", (e) => events.push(e));
+  assert.deepEqual(sent, { message: "იყიდე პური" });
+  assert.deepEqual(
+    events.map((e) => (e as { type: string }).type),
+    ["step", "decision", "done"],
+  );
+  assert.equal((events[0] as { text: string }).text, "ვეძებ: „პური“");
+});
+
+test("the agent's refusals before the stream keep their codes", async () => {
+  respond(409, { error: { code: "NO_KEY", message: "The customer app hasn't handed the agent a key yet" } });
+  await assert.rejects(liveApi.chat("hi", () => {}), (err: unknown) => err instanceof ApiError && err.code === "NO_KEY");
+  respond(409, { error: { code: "BUSY", message: "busy" } });
+  await assert.rejects(liveApi.resetChat(), (err: unknown) => err instanceof ApiError && err.code === "BUSY");
+});

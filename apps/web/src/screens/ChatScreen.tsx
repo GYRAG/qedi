@@ -1,0 +1,225 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { api, ApiError, type PaymentView } from "../api";
+import { applyEvent, endTurn, type ChatItem, type ChatTurn } from "../chat";
+import { Button, ErrorText, Icon, Notice, Status, errorText, useAction, useLoad } from "../components/ui";
+import { gel } from "../format";
+import { reasonLabel, shopName, t } from "../strings";
+import { decisionView, paymentStatus } from "../view";
+
+// The transcript lives outside the screen, so it survives switching tabs while the agent works.
+let turns: ChatTurn[] = [];
+let nextId = 1;
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+const setTurns = (change: (list: ChatTurn[]) => ChatTurn[]) => {
+  turns = change(turns);
+  listeners.forEach((listener) => listener());
+};
+
+function chatError(err: unknown): string {
+  if (err instanceof ApiError && err.code === "NO_KEY") return t.chat.noKey;
+  if (err instanceof ApiError && err.code === "BUSY") return t.chat.busy;
+  return errorText(err);
+}
+
+async function send(message: string, onDecision: () => void) {
+  const id = nextId++;
+  const update = (change: (turn: ChatTurn) => ChatTurn) => setTurns((list) => list.map((turn) => (turn.id === id ? change(turn) : turn)));
+  setTurns((list) => [...list, { id, message, items: [], state: "running" }]);
+  try {
+    await api.chat(message, (event) => {
+      update((turn) => applyEvent(turn, event));
+      if (event.type === "decision") onDecision();
+    });
+    update(endTurn);
+  } catch (err) {
+    // Before the stream started (no key, busy): the turn failed. Midway: it was cut off, and a
+    // payment it started may still settle, so it isn't called a failure.
+    update((turn) =>
+      turn.state !== "running"
+        ? turn
+        : turn.items.length
+          ? endTurn(turn)
+          : { ...turn, state: "failed", items: [{ kind: "error", text: chatError(err) }] },
+    );
+  }
+}
+
+/** The customer asks the agent to shop; every step and the bank's decision show as they arrive. */
+export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => void }) {
+  const list = useSyncExternalStore(subscribe, () => turns);
+  const [text, setText] = useState("");
+  const reset = useAction();
+  const running = list.some((turn) => turn.state === "running");
+  // Payments, to show each decision's amount and where it stands now (an unknown one may settle later).
+  const { data: payments } = useLoad(() => (list.length ? api.listPayments() : Promise.resolve([])), tick + list.length);
+  const end = useRef<HTMLDivElement>(null);
+  const shown = list.reduce((n, turn) => n + turn.items.length + 1, 0);
+
+  useEffect(() => {
+    if (shown === 0) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    end.current?.scrollIntoView({ block: "end", behavior: smooth ? "smooth" : "auto" });
+  }, [shown]);
+
+  const submit = () => {
+    const message = text.trim();
+    if (!message || running) return;
+    setText("");
+    void send(message, onChange);
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      submit();
+    }
+  };
+
+  const startOver = () =>
+    reset.run(async () => {
+      try {
+        await api.resetChat();
+      } catch (err) {
+        throw new Error(chatError(err));
+      }
+      setTurns(() => []);
+    });
+
+  return (
+    <div className="narrow chat">
+      {list.length === 0 ? (
+        <div className="chat-intro">
+          <p className="q-hint">{t.chat.intro}</p>
+          <button type="button" className="chat-suggestion" onClick={() => setText(t.chat.suggestion)}>
+            <Icon name="cart" size="sm" />
+            {t.chat.suggestion}
+          </button>
+        </div>
+      ) : (
+        <ol className="chat-log" aria-live="polite">
+          {list.map((turn) => (
+            <Turn key={turn.id} turn={turn} payments={payments ?? []} />
+          ))}
+        </ol>
+      )}
+
+      <div className="chat-compose">
+        <label className="q-field">
+          <span className="sr-only">{t.chat.label}</span>
+          <textarea
+            className="q-input"
+            rows={2}
+            value={text}
+            placeholder={t.chat.placeholder}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKeyDown}
+          />
+        </label>
+        <div className="chat-actions">
+          {list.length > 0 && (
+            <Button tone="quiet" busy={reset.busy} disabled={running} onClick={startOver}>
+              {t.chat.reset}
+            </Button>
+          )}
+          <Button tone="action" icon="send" busy={running} disabled={!text.trim()} onClick={submit}>
+            {t.chat.send}
+          </Button>
+        </div>
+        <ErrorText error={reset.error} />
+      </div>
+      {/* Scrolled to as the transcript grows: past the composer, so it never covers the latest step. */}
+      <div ref={end} />
+    </div>
+  );
+}
+
+function Turn({ turn, payments }: { turn: ChatTurn; payments: PaymentView[] }) {
+  return (
+    <li className="chat-turn">
+      <p className="chat-you">
+        <span className="sr-only">{t.chat.you}: </span>
+        {turn.message}
+      </p>
+      <div className="chat-agent">
+        {turn.items.map((item, i) => (
+          <Item key={i} item={item} payments={payments} />
+        ))}
+        {turn.state === "running" && (
+          <p className="chat-working" role="status">
+            {t.chat.working}
+          </p>
+        )}
+        {turn.state === "cut" && (
+          <Notice tone="review" icon="search">
+            {t.chat.cut}
+          </Notice>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
+  switch (item.kind) {
+    case "step":
+      return <p className="chat-step">{item.text}</p>;
+    case "answer":
+      return (
+        <p className="chat-answer">
+          <span className="sr-only">{t.chat.agent}: </span>
+          {item.text}
+        </p>
+      );
+    case "error":
+      return (
+        <Notice tone="negative" icon="alert">
+          {item.text}
+        </Notice>
+      );
+    case "decision": {
+      const d = item.decision;
+      const view = decisionView(d);
+      const payment = payments.find((p) => p.id === d.payment_id);
+      const now = payment && payment.state !== stateOf(d.status) ? paymentStatus(payment) : undefined;
+      return (
+        <section className="chat-decision" data-tone={view.tone}>
+          <header>
+            <span className="chat-decision-icon">
+              <Icon name={view.icon} />
+            </span>
+            <b>{view.label}</b>
+            {payment && <span className="chat-amount">{gel(payment.amount_tetri)}</span>}
+          </header>
+          {payment?.shop_id && <p className="chat-shop">{shopName(payment.shop_id)}</p>}
+          {view.note && <p>{view.note}</p>}
+          {d.reasons.length > 0 && (
+            <ul className="chat-reasons" aria-label={t.chat.why}>
+              {d.reasons.map((r) => (
+                <li key={r}>{reasonLabel(r)}</li>
+              ))}
+            </ul>
+          )}
+          {now && (
+            <p className="chat-now">
+              {t.chat.now}: <Status status={now} />
+            </p>
+          )}
+          <p className="chat-links">
+            {d.status === "pending_approval" && payment?.state === "pending_approval" && (
+              <a href="#approvals">{t.chat.openApprovals}</a>
+            )}
+            <a href={`#history/${encodeURIComponent(d.payment_id)}`}>{t.chat.openPayment}</a>
+          </p>
+        </section>
+      );
+    }
+  }
+}
+
+/** The payment state a decision implies when it's made, to tell when the payment has moved on since. */
+const stateOf = (status: "approved" | "pending_approval" | "declined" | "unknown") =>
+  status === "approved" ? "held" : status;

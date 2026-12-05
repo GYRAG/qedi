@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type PaymentView } from "../api";
 import { ErrorText, Glyph, Loading, Status, Empty, useLoad } from "../components/ui";
 import { dateTime, gel } from "../format";
@@ -10,10 +10,16 @@ type Filter = "all" | "attention";
 
 type Entry = { kind: "payment"; at: string; payment: PaymentView } | { kind: "key_revoked"; at: string };
 
-export function HistoryScreen({ tick, onChange }: { tick: number; onChange: () => void }) {
+export function HistoryScreen({ tick, onChange, focus }: { tick: number; onChange: () => void; focus?: string }) {
   const { data, error } = useLoad(() => Promise.all([api.listPayments(), api.listRules()]), tick);
   const [filter, setFilter] = useState<Filter>("all");
-  const [openId, setOpenId] = useState<string | undefined>(undefined);
+  const [openId, setOpenId] = useState<string | undefined>(focus);
+  useEffect(() => setOpenId(focus), [focus]);
+  const close = () => {
+    setOpenId(undefined);
+    // Closing a payment opened by a link leaves the plain History address, so going back doesn't reopen it.
+    if (focus) window.history.replaceState(null, "", "#history");
+  };
 
   if (!data) return error ? <ErrorText error={error} /> : <Loading />;
   const [payments, rules] = data;
@@ -78,7 +84,7 @@ export function HistoryScreen({ tick, onChange }: { tick: number; onChange: () =
           ),
       )}
 
-      {open && <PaymentDetail payment={open} onChange={onChange} onClose={() => setOpenId(undefined)} />}
+      {open && <PaymentDetail payment={open} onChange={onChange} onClose={close} />}
       <ErrorText error={error} />
     </div>
   );
