@@ -3,6 +3,7 @@ import Database from "better-sqlite3";
 export type Db = Database.Database;
 
 const SCHEMA = `
+CREATE TABLE IF NOT EXISTS account_connections (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, masked TEXT NOT NULL, linked INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS rules (
   id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, json TEXT NOT NULL,
   rule_hash TEXT NOT NULL, summary TEXT NOT NULL, created_at TEXT NOT NULL
@@ -38,5 +39,6 @@ export function openDb(path: string): Db {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   db.exec(SCHEMA);
+  if (!(db.pragma("table_info(payments)") as { name: string }[]).some(c => c.name === "provider_payment_id")) db.exec("ALTER TABLE payments ADD COLUMN provider_payment_id TEXT");
   return db;
 }

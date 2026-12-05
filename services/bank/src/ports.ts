@@ -1,3 +1,4 @@
+import type { AccountRequest, AccountRecord } from "./accounts/simulator";
 import { randomUUID } from "node:crypto";
 import type { Cart, Category, Product, Rule, Signed } from "@qedi/shared";
 
@@ -13,6 +14,8 @@ export type HoldResult = { outcome: "held"; tbc_pay_id: string } | { outcome: "d
 // reservation and never retries on its own.
 export interface Rail {
   label: "TBC" | "simulator";
+  executeAccount?(p: AccountRequest): Promise<AccountRecord>;
+  inspectAccount?(p: AccountRequest): Promise<AccountRecord>;
   executeHold(p: { payment_id: string; amount_tetri: number; funding: Rule["funding"] }): Promise<HoldResult>;
 }
 

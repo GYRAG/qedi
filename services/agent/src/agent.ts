@@ -25,7 +25,7 @@ export type AgentEvent = { type: "step" | "decision" | "done" | "error"; text: s
 const PASS_THROUGH = new Set(["get_my_limits", "search_products", "create_cart", "get_payment_status"]);
 
 /** Payment states where the money outcome isn't known yet. While one is open, the agent starts no new payment. */
-const UNRESOLVED: ReadonlySet<PaymentState> = new Set(["submitting", "unknown"]);
+const UNRESOLVED: ReadonlySet<PaymentState> = new Set(["submitting", "unknown", "awaiting_bank_confirmation"]);
 
 const PAY_TOOL: ToolDef = {
   name: "pay_for_cart",
@@ -169,7 +169,7 @@ async function runTool(name: string, input: Record<string, unknown>, bank: BankT
       let req = state.payRequests.get(cartId);
       if (!req) { req = signedPaymentRequest(cart, state.signer); state.payRequests.set(cartId, req); }
       const r = await bank.call("request_payment", req as unknown as Record<string, unknown>);
-      if (r.ok && (r.data as Decision).status === "unknown") state.unresolved.add((r.data as Decision).payment_id);
+      if (r.ok && ["unknown", "awaiting_bank_confirmation"].includes((r.data as Decision).status)) state.unresolved.add((r.data as Decision).payment_id);
       return r;
     }
     if (!PASS_THROUGH.has(name)) return { ok: false, error: { code: "UNKNOWN_TOOL", message: `No tool ${name}` } };
@@ -194,6 +194,7 @@ function decisionText(d: Decision): string {
     case "approved": return "ბანკმა გადახდა დაამტკიცა";
     case "pending_approval": return `საჭიროა თქვენი დადასტურება${reasons}`;
     case "declined": return `ბანკმა გადახდა უარყო${reasons}`;
+    case "awaiting_bank_confirmation": return "ელოდება ბანკში დადასტურებას";
     case "unknown": return "გადახდის შედეგი ჯერ უცნობია, ხელახლა არ ვიხდი";
     default: return "ბანკის პასუხი";
   }

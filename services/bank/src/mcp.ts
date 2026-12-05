@@ -54,7 +54,7 @@ function mcpServer(bank: Bank, keyId: string) {
   server.registerTool("get_payment_status", {
     description: "The current state of one of your payments.",
     inputSchema: { payment_id: z.string() },
-  }, ({ payment_id }) => run(() => bank.paymentStatus(keyId, payment_id)));
+  }, ({ payment_id }) => run(() => bank.refreshPaymentStatus(keyId, payment_id)));
   return server;
 }
 

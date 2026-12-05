@@ -1,3 +1,4 @@
+import type { AccountRequest, AccountRecord } from "./accounts/simulator";
 import { randomBytes, type KeyObject } from "node:crypto";
 import { z } from "zod";
 import {
@@ -27,7 +28,7 @@ type PaymentRow = {
   id: string; key_id: string; rule_id: string; idempotency_key: string | null; request_hash: string;
   cart_id: string | null; shop_id: string | null; cart_json: string | null; cart_hash: string | null;
   amount_tetri: number; refunded_tetri: number; period_start: string; state: PaymentState; reasons: string;
-  tbc_pay_id: string | null; created_at: string; updated_at: string;
+  provider_payment_id: string | null; tbc_pay_id: string | null; created_at: string; updated_at: string;
 };
 
 const DAY_MS = 86_400_000;
@@ -35,7 +36,7 @@ const STALE_MS = 5 * 60_000;
 const TBILISI_MS = 4 * 3600_000; // Tbilisi is UTC+4 all year
 const MAX_UNIT_TETRI = 1_000_000_000;
 // States whose amount counts against budgets. Only a definite failure (released, declined) frees budget.
-const COUNTED: PaymentState[] = ["reserved", "submitting", "unknown", "held", "captured", "refunded"];
+const COUNTED: PaymentState[] = ["reserved", "submitting", "unknown", "held", "captured", "refunded", "awaiting_bank_confirmation", "settled"];
 const COUNTED_SQL = COUNTED.map(s => `'${s}'`).join(",");
 
 // Calendar week (from Monday) or month in Tbilisi time, as a UTC ISO string. "" when the rule has no period.
@@ -58,6 +59,7 @@ const RuleInput = z.strictObject({
   id: z.string().regex(/^rule_[\w-]+$/).optional(),
   customer_id: z.literal(CUSTOMER_ID),
   funding: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("bank_account"), account_id: z.string().min(1), masked: z.string().min(1) }),
     z.strictObject({ kind: z.literal("tbc_saved_card"), rec_id: z.string().min(1), masked: z.string().min(1) }),
     z.strictObject({ kind: z.literal("solana_allowance"), owner: z.string().min(1), mint: z.string().min(1) }),
   ]),
@@ -163,15 +165,16 @@ export function createBank(deps: BankDeps) {
     };
     if (p.refunded_tetri) receipt.refunded_tetri = p.refunded_tetri;
     if (p.tbc_pay_id) receipt.tbc_pay_id = p.tbc_pay_id;
+    if (p.provider_payment_id) receipt.provider_payment_id = p.provider_payment_id;
     const signed = sign("qedi/receipt/v1", receipt, "bank", bankPrivateKey);
     db.prepare("INSERT INTO receipts (seq, id, payment_id, signed, at) VALUES (?, ?, ?, ?, ?)")
       .run(seq, receipt.id, p.id, JSON.stringify(signed), receipt.at);
   }
 
-  function transition(p: PaymentRow, to: PaymentState, extra: { reasons?: ReasonCode[]; tbc_pay_id?: string } = {}): PaymentRow {
+  function transition(p: PaymentRow, to: PaymentState, extra: { reasons?: ReasonCode[]; tbc_pay_id?: string; provider_payment_id?: string } = {}): PaymentRow {
     if (!canTransition(p.state, to)) throw new IllegalTransition(p.id, p.state, to);
-    db.prepare("UPDATE payments SET state = ?, reasons = COALESCE(?, reasons), tbc_pay_id = COALESCE(?, tbc_pay_id), updated_at = ? WHERE id = ?")
-      .run(to, extra.reasons ? JSON.stringify(extra.reasons) : null, extra.tbc_pay_id ?? null, iso(), p.id);
+    db.prepare("UPDATE payments SET state = ?, reasons = COALESCE(?, reasons), tbc_pay_id = COALESCE(?, tbc_pay_id), provider_payment_id = COALESCE(?, provider_payment_id), updated_at = ? WHERE id = ?")
+      .run(to, extra.reasons ? JSON.stringify(extra.reasons) : null, extra.tbc_pay_id ?? null, extra.provider_payment_id ?? null, iso(), p.id);
     const next = getPayment(p.id)!;
     writeReceipt(next);
     const fromRail = p.state === "submitting" || p.state === "unknown";
@@ -233,6 +236,7 @@ export function createBank(deps: BankDeps) {
     const t = at.getTime();
     const req = signed.payload;
     if (key.status !== "active") reasons.push("KEY_REVOKED");
+    if (!accountAvailable(rule)) reasons.push("ACCOUNT_UNAVAILABLE");
     if (!(Date.parse(rule.expires_at) > t)) reasons.push("KEY_EXPIRED");
     if (signed.signer !== key.agent_id || req.agent_id !== key.agent_id
       || !verify(signed, "qedi/payment-request/v1", key.agent_public_key)) reasons.push("BAD_AGENT_SIGNATURE");
@@ -271,10 +275,10 @@ export function createBank(deps: BankDeps) {
 
   function decision(p: PaymentRow): Decision {
     const reasons = JSON.parse(p.reasons) as ReasonCode[];
-    const approved = ["held", "captured", "refunded"].includes(p.state) || (p.state === "released" && !!p.tbc_pay_id);
+    const approved = ["held", "captured", "refunded", "settled"].includes(p.state) || (p.state === "released" && !!p.tbc_pay_id);
     const status: Decision["status"] = approved ? "approved"
       : p.state === "declined" || p.state === "released" ? "declined"
-      : p.state === "pending_approval" ? "pending_approval" : "unknown";
+      : p.state === "pending_approval" ? "pending_approval" : p.state === "awaiting_bank_confirmation" ? "awaiting_bank_confirmation" : "unknown";
     return { payment_id: p.id, status, reasons };
   }
 
@@ -285,6 +289,45 @@ export function createBank(deps: BankDeps) {
     const { rule } = ruleOf(key);
     if (!(Date.parse(rule.expires_at) > now().getTime())) throw new BankError(403, "KEY_EXPIRED", "This agent key has expired");
     return { key, rule };
+  }
+
+  function accountAvailable(rule: Rule) {
+    return rule.funding.kind !== "bank_account" || !!db.prepare("SELECT 1 FROM account_connections WHERE id = ? AND customer_id = ? AND linked = 1")
+      .get(rule.funding.account_id, rule.customer_id);
+  }
+
+  function accountRequest(p: PaymentRow): AccountRequest {
+    const { rule } = ruleOf(getKey(p.key_id)!);
+    if (rule.funding.kind !== "bank_account" || !p.shop_id || !p.cart_hash) throw new BankError(400, "INVALID_PAYMENT", "Not an account payment");
+    return { payment_id: p.id, account_id: rule.funding.account_id, amount_tetri: p.amount_tetri, currency: "GEL", shop_id: p.shop_id, cart_hash: p.cart_hash };
+  }
+
+  function applyAccountResult(id: string, result: AccountRecord) {
+    let placed = false;
+    const final = inTx(() => {
+      const p = getPayment(id)!;
+      if (!["submitting", "unknown", "awaiting_bank_confirmation"].includes(p.state)) return p;
+      const expected = accountRequest(p);
+      if (Object.entries(expected).some(([k, v]) => result[k as keyof AccountRequest] !== v)
+        || !/^pay_[\w-]+$/.test(result.provider_payment_id)
+        || (p.provider_payment_id && p.provider_payment_id !== result.provider_payment_id)
+        || !["settled", "awaiting_bank_confirmation", "declined"].includes(result.state)) throw new Error("Account payment evidence mismatch");
+      if (p.state === result.state) return p;
+      placed = result.state === "settled";
+      return transition(p, result.state, { provider_payment_id: result.provider_payment_id, ...(result.state === "declined" ? { reasons: ["PAYMENT_DECLINED"] } : {}) });
+    });
+    if (placed && final.shop_id && final.cart_id) void shops.placeOrder(final.shop_id, final.cart_id, final.id)
+      .catch(() => audit("payment.state", final.id, undefined, { place_order: "failed" }));
+    return final;
+  }
+
+  async function refreshPaymentStatus(keyId: string, paymentId: string) {
+    paymentStatus(keyId, paymentId); // ownership check before any provider read
+    const p = getPayment(paymentId)!;
+    if (ruleOf(getKey(keyId)!).rule.funding.kind === "bank_account" && ["unknown", "awaiting_bank_confirmation"].includes(p.state) && rail.inspectAccount) {
+      try { applyAccountResult(p.id, await rail.inspectAccount(accountRequest(p))); } catch { /* Still unresolved. Keep the reservation; never dispatch again. */ }
+    }
+    return paymentStatus(keyId, paymentId);
   }
 
   // Step 1: idempotency, checks and the reservation, all in one BEGIN IMMEDIATE transaction.
@@ -312,6 +355,7 @@ export function createBank(deps: BankDeps) {
   // Step 2: write "submitting" (re-checking the key), call the rail outside any transaction, record the outcome.
   async function submit(paymentId: string): Promise<PaymentRow> {
     let sending: PaymentRow;
+    let claimed = false;
     try {
       sending = inTx(() => {
         const p = getPayment(paymentId);
@@ -320,6 +364,8 @@ export function createBank(deps: BankDeps) {
         const key = getKey(p.key_id)!;
         if (key.status !== "active") return transition(p, "released", { reasons: ["KEY_REVOKED"] });
         if (!(Date.parse(ruleOf(key).rule.expires_at) > now().getTime())) return transition(p, "released", { reasons: ["KEY_EXPIRED"] });
+        if (!accountAvailable(ruleOf(key).rule)) return transition(p, "released", { reasons: ["ACCOUNT_UNAVAILABLE"] });
+        claimed = true;
         return transition(p, "submitting");
       });
     } catch (err) {
@@ -330,9 +376,18 @@ export function createBank(deps: BankDeps) {
         return p.state === "reserved" ? transition(p, "released", { reasons: ["INTERNAL"] }) : p;
       });
     }
-    if (sending.state !== "submitting") return sending;
+    if (!claimed || sending.state !== "submitting") return sending;
 
     const { rule } = ruleOf(getKey(sending.key_id)!);
+    if (rule.funding.kind === "bank_account") {
+      try {
+        if (!rail.executeAccount) throw new Error("Account rail unavailable");
+        const result = await withTimeout(rail.executeAccount(accountRequest(sending)), railTimeoutMs);
+        return applyAccountResult(sending.id, result);
+      } catch {
+        return inTx(() => { const p = getPayment(sending.id)!; return p.state === "submitting" ? transition(p, "unknown") : p; });
+      }
+    }
     let result: HoldResult | undefined;
     try {
       result = await withTimeout(rail.executeHold({ payment_id: sending.id, amount_tetri: sending.amount_tetri, funding: rule.funding }), railTimeoutMs);
@@ -385,6 +440,7 @@ export function createBank(deps: BankDeps) {
       expires_at: input.expires_at ?? new Date(Date.parse(created_at) + 30 * DAY_MS).toISOString(),
     };
     if (!(Date.parse(rule.expires_at) > now().getTime())) throw new BankError(400, "INVALID_RULE", "expires_at must be in the future");
+    if (!accountAvailable(rule)) throw new BankError(409, "ACCOUNT_UNAVAILABLE", "Connect this customer's account before granting permission");
     const rule_hash = hashOf(rule);
     const secret = "agk_" + randomBytes(32).toString("base64url");
     const key_id = newId("key");
@@ -423,6 +479,7 @@ export function createBank(deps: BankDeps) {
     return inTx(() => {
       const p = getPayment(paymentId);
       if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
+      if (ruleOf(getKey(p.key_id)!).rule.funding.kind === "bank_account") throw new BankError(409, "ACCOUNT_EVIDENCE_REQUIRED", "Account outcomes require a verified provider status, not an analyst assertion");
       if (p.state !== "unknown") throw new IllegalTransition(p.id, p.state, outcome);
       const next = outcome === "held" ? transition(p, "held", { tbc_pay_id }) : transition(p, "declined", { reasons: ["PAYMENT_DECLINED"] });
       return { state: next.state };
@@ -474,7 +531,8 @@ export function createBank(deps: BankDeps) {
     return (db.prepare("SELECT * FROM payments ORDER BY created_at DESC, rowid DESC").all() as PaymentRow[]).map(p => ({
       id: p.id, key_id: p.key_id, rule_id: p.rule_id, state: p.state, reasons: JSON.parse(p.reasons) as ReasonCode[],
       amount_tetri: p.amount_tetri, refunded_tetri: p.refunded_tetri, shop_id: p.shop_id,
-      cart: p.cart_json ? JSON.parse(p.cart_json) as Cart : null, tbc_pay_id: p.tbc_pay_id, rail: rail.label,
+      funding_kind: ruleOf(getKey(p.key_id)!).rule.funding.kind,
+      cart: p.cart_json ? JSON.parse(p.cart_json) as Cart : null, provider_payment_id: p.provider_payment_id, tbc_pay_id: p.tbc_pay_id, rail: rail.label,
       created_at: p.created_at, updated_at: p.updated_at, receipts: receipts.get(p.id) ?? [],
     }));
   }
@@ -529,7 +587,7 @@ export function createBank(deps: BankDeps) {
 
   return {
     createRule, listRules, revokeKey, keyForSecret, limits, searchProducts, createCart,
-    requestPayment, reserve, submit, paymentStatus, reconcile, listPayments,
+    requestPayment, reserve, submit, paymentStatus, refreshPaymentStatus, reconcile, listPayments,
     flagShop, unflagShop, onEvent, recentEvents,
   };
 }

@@ -21,6 +21,8 @@ export interface StatusView {
 
 // Tones and icons as in docs/design-system (qedi-guide.js and qedi-payments.js).
 const byState: Record<PaymentState, { tone: Tone; icon: IconName }> = {
+  awaiting_bank_confirmation: { tone: "attention", icon: "clock" },
+  settled: { tone: "positive", icon: "check" },
   pending_approval: { tone: "attention", icon: "clock" },
   reserved: { tone: "neutral", icon: "lock" },
   submitting: { tone: "neutral", icon: "send" },
@@ -55,7 +57,7 @@ export function paymentStatus(p: {
 }
 
 /** Payments that still need the customer's eye: not final yet. */
-export const OPEN_STATES: ReadonlySet<PaymentState> = new Set(["pending_approval", "reserved", "submitting", "unknown", "held"]);
+export const OPEN_STATES: ReadonlySet<PaymentState> = new Set(["pending_approval", "reserved", "submitting", "unknown", "held", "awaiting_bank_confirmation"]);
 
 /** Amounts that did not leave the card read as struck through in the history. */
 export const isVoid = (p: { state: PaymentState }) => p.state === "declined" || p.state === "released";
@@ -89,6 +91,7 @@ export function ruleLines(rule: Rule): RuleLine[] {
   if (rule.funding.kind === "tbc_saved_card") {
     lines.push({ icon: "card", label: t.rule.card, value: rule.funding.masked });
   }
+  if (rule.funding.kind === "bank_account") lines.push({ icon: "key", label: "ანგარიში", value: rule.funding.masked });
   return lines;
 }
 

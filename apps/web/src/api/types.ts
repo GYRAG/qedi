@@ -83,6 +83,8 @@ export interface PaymentView {
   amount_tetri: Tetri;
   refunded_tetri?: Tetri;
   tbc_pay_id?: string | null;
+  funding_kind?: Rule["funding"]["kind"];
+  provider_payment_id?: string | null;
   rail: Rail;
   created_at: string;
   updated_at: string;
