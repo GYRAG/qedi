@@ -40,6 +40,15 @@ CREATE TABLE IF NOT EXISTS delivery_events (
   signed TEXT NOT NULL, received_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS flagged_shops (shop_id TEXT PRIMARY KEY, reason TEXT NOT NULL, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS passkeys (
+  id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, public_key BLOB NOT NULL, counter INTEGER NOT NULL,
+  transports TEXT NOT NULL, created_at TEXT NOT NULL
+);
+-- One row per challenge the bank issued. A used row keeps the assertion and what the customer was shown.
+CREATE TABLE IF NOT EXISTS passkey_challenges (
+  challenge TEXT PRIMARY KEY, purpose TEXT NOT NULL, hash TEXT, expires_at TEXT NOT NULL,
+  used_at TEXT, subject_id TEXT, assertion TEXT, shown TEXT
+);
 `;
 
 export function openDb(path: string): Db {

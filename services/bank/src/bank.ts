@@ -7,6 +7,7 @@ import {
 } from "@qedi/shared/node";
 import { claudeRuleModel, draftRule, type CallModel } from "./ai/rule-draft";
 import type { Db } from "./db";
+import { createPasskeys, type Confirmation } from "./passkeys";
 import { BankError, type HoldResult, type Rail, type ShopClient } from "./ports";
 import { judgeHold, type ChangeResult } from "./rails/rail";
 import { summarize } from "./summary";
@@ -133,6 +134,8 @@ export function createBank(deps: BankDeps) {
   const now = deps.now ?? (() => new Date());
   const iso = () => now().toISOString();
   const railTimeoutMs = deps.railTimeoutMs ?? 15_000;
+  const passkeys = createPasskeys(db, now);
+  const passkeyRequired = () => new BankError(401, "PASSKEY_REQUIRED", "Confirm with your passkey");
 
   const getKey = (id: string) => db.prepare("SELECT * FROM keys WHERE id = ?").get(id) as KeyRow | undefined;
   const getPayment = (id: string) => db.prepare("SELECT * FROM payments WHERE id = ?").get(id) as PaymentRow | undefined;
@@ -517,13 +520,18 @@ export function createBank(deps: BankDeps) {
   async function answerApproval(approvalId: string, body: unknown): Promise<Decision> {
     const parsed = AnswerInput.safeParse(body);
     if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
-    const { approve } = parsed.data;
-    // MOCK: passkey assertion not verified yet (#11). Real: @simplewebauthn/server check of the ApprovalGrant challenge.
+    const { approve, assertion } = parsed.data;
+    // A yes needs the customer's passkey over this approval's grant, once they have one. A no only declines, so it doesn't.
+    const grant = db.prepare("SELECT grant_json FROM approvals WHERE id = ?").get(approvalId) as { grant_json: string } | undefined;
+    const confirmation = approve && grant && passkeys.required()
+      ? await passkeys.check("approval", hashOf(JSON.parse(grant.grant_json)), assertion) : undefined;
     const answered = inTx(() => {
       const a = db.prepare("SELECT * FROM approvals WHERE id = ?").get(approvalId) as ApprovalRow | undefined;
       if (!a) throw new BankError(404, "NOT_FOUND", "Unknown approval");
       const p = getPayment(a.payment_id)!;
       if (p.state !== "pending_approval") throw new BankError(409, "ALREADY_ANSWERED", "This approval was already answered or has lapsed");
+      if (confirmation) passkeys.use(confirmation, a.id, a.grant_json);
+      else if (approve && passkeys.required()) throw passkeyRequired();
       audit("approval.answered", a.id, undefined, { payment_id: p.id, approve });
       if (!approve) return transition(p, "declined", { reasons: ["CUSTOMER_DECLINED"] });
       const key = getKey(p.key_id)!;
@@ -540,14 +548,25 @@ export function createBank(deps: BankDeps) {
     return decision(answered.state === "reserved" ? await submit(answered.id) : answered);
   }
 
-  function createRule(body: unknown) {
+  function parseRule(body: unknown) {
     const parsed = CreateRuleInput.safeParse(body);
     if (!parsed.success) throw new BankError(400, "INVALID_RULE", z.prettifyError(parsed.error));
-    const { rule: input, agent_id, agent_public_key } = parsed.data;
+    return parsed.data;
+  }
+
+  // POST /api/rules. Once the customer has a passkey, a rule needs one over the RuleGrant the customer saw:
+  // the rule as drafted (card masked), and the agent it's for.
+  async function confirmRule(body: unknown) {
+    const { rule, agent_id, agent_public_key, assertion } = parseRule(body);
+    const confirmation = passkeys.required() ? await passkeys.check("rule", hashOf({ rule, agent_id, agent_public_key }), assertion) : undefined;
+    return createRule(body, confirmation);
+  }
+
+  function createRule(body: unknown, confirmation?: Confirmation) {
+    const { rule: input, agent_id, agent_public_key } = parseRule(body);
     try { publicKeyFromB64u(agent_public_key); } catch {
       throw new BankError(400, "INVALID_AGENT_KEY", "agent_public_key must be a base64url Ed25519 public key");
     }
-    // MOCK: passkey assertion not verified yet. Real: @simplewebauthn/server check of the RuleGrant challenge.
     const created_at = input.created_at ?? iso();
     const rule: Rule = {
       ...input,
@@ -565,6 +584,8 @@ export function createBank(deps: BankDeps) {
         throw new BankError(409, "KEY_EXISTS", "Revoke the active agent key before creating a new rule");
       }
       if (db.prepare("SELECT 1 FROM rules WHERE id = ?").get(rule.id)) throw new BankError(409, "RULE_EXISTS", "This rule id is taken");
+      if (confirmation) passkeys.use(confirmation, rule.id, summarize(rule));
+      else if (passkeys.required()) throw passkeyRequired();
       db.prepare("INSERT INTO rules (id, customer_id, json, rule_hash, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)")
         .run(rule.id, rule.customer_id, JSON.stringify(rule), rule_hash, summarize(rule), rule.created_at);
       db.prepare("INSERT INTO keys (id, rule_id, customer_id, agent_id, agent_public_key, secret_hash, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?)")
@@ -761,12 +782,19 @@ export function createBank(deps: BankDeps) {
   const keyForSecret = (secret: string) => db.prepare("SELECT * FROM keys WHERE secret_hash = ?").get(sha256Hex(secret)) as KeyRow | undefined;
   const onEvent = (listener: (e: AuditEvent) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 
+  // WebAuthn routes. An approval's challenge can only be issued for the grant of an approval that's waiting.
+  const webauthn = {
+    registerOptions: passkeys.registerOptions,
+    registerVerify: passkeys.registerVerify,
+    signOptions: (body: unknown) => passkeys.signOptions(body, hash => listApprovals().some(a => hashOf(a.grant) === hash)),
+  };
+
   recover();
 
   return {
-    draft, createRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, searchProducts, createCart,
+    draft, createRule, confirmRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, searchProducts, createCart,
     requestPayment, reserve, submit, paymentStatus, reconcile, reconcileChecked, listPayments,
-    cancelHold: (paymentId: string) => changeHold(paymentId, "cancel"), shopEvent,
+    cancelHold: (paymentId: string) => changeHold(paymentId, "cancel"), shopEvent, webauthn,
     flagShop, unflagShop, onEvent, recentEvents,
   };
 }
