@@ -17,10 +17,10 @@ import type { AddressInfo } from "node:net";
 import { TbcClient, parsePayment } from "./tbc-client";
 import type { ProviderInfo, ProviderPayment } from "./provider";
 
-// MOCK credentials: fixed, public, accepted only by this simulator. Real: merchant
+// MOCK: fixed, public credentials that only this simulator accepts. Real: merchant
 // client_id / client_secret from TBC's merchant dashboard and a developer-portal apikey.
 export const MOCK_CREDENTIALS = { apiKey: "mock-apikey", clientId: "mock-client", clientSecret: "mock-secret" } as const;
-// MOCK saved card. Real: the recId TBC returns when the customer saves a card on TBC's page.
+// MOCK: one fake saved card. Real: the recId TBC returns when the customer saves a card on TBC's page.
 export const MOCK_SAVED_CARD = { recId: "mockrec0000000000000000000000004242", cardMask: "510000******4242", expiryDate: "1230" } as const;
 
 export type MockOutcome =
@@ -36,7 +36,7 @@ export type MockOutcome =
 
 type Endpoint = "execution" | "completion" | "cancel" | "details";
 
-// MOCK: stands for any result code missing from TBC's documented list.
+// MOCK: stands for any result code missing from TBC's documented list. Real: whatever such code TBC sends.
 const UNLISTED_RESULT_CODE = "limit_exceeded";
 
 interface SimPayment {

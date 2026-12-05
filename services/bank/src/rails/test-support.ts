@@ -8,6 +8,8 @@ import { PaymentEngine, storeOf } from "./payment-engine";
 import type { Command, Store } from "./payment-engine";
 import type { Provider } from "./provider";
 
+// MOCK: TestAuthority stands in for the bank's authorization core in the engine's tests.
+// Real: the bank (../bank.ts), which reaches the provider through rail.ts instead.
 /**
  * A minimal authority for engine tests: it grants exactly what a test registered and
  * nothing else. Its state lives in the same database as the engine's, so a rolled-back
