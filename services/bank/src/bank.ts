@@ -1,0 +1,535 @@
+import { randomBytes, type KeyObject } from "node:crypto";
+import { z } from "zod";
+import {
+  CATEGORIES, CUSTOMER_ID, DELIVERY_REF, SHOP_IDS, canTransition, hashOf, newId, publicKeyFromB64u, sha256Hex, sign, verify,
+  type AuditEvent, type Cart, type Category, type Decision, type PaymentRequest, type PaymentState, type ReasonCode,
+  type Receipt, type Rule, type Signed,
+} from "@qedi/shared/node";
+import type { Db } from "./db";
+import { BankError, type HoldResult, type Rail, type ShopClient } from "./ports";
+import { summarize } from "./summary";
+
+export interface BankDeps {
+  db: Db;
+  rail: Rail;
+  shops: ShopClient;
+  bankPrivateKey: KeyObject;
+  shopPublicKey(shop_id: string): KeyObject;
+  now?: () => Date;
+  railTimeoutMs?: number;
+}
+
+type KeyRow = {
+  id: string; rule_id: string; customer_id: string; agent_id: string; agent_public_key: string;
+  secret_hash: string; status: "active" | "revoked"; created_at: string;
+};
+type PaymentRow = {
+  id: string; key_id: string; rule_id: string; idempotency_key: string | null; request_hash: string;
+  cart_id: string | null; shop_id: string | null; cart_json: string | null; cart_hash: string | null;
+  amount_tetri: number; refunded_tetri: number; period_start: string; state: PaymentState; reasons: string;
+  tbc_pay_id: string | null; created_at: string; updated_at: string;
+};
+
+const DAY_MS = 86_400_000;
+const STALE_MS = 5 * 60_000;
+const TBILISI_MS = 4 * 3600_000; // Tbilisi is UTC+4 all year
+const MAX_UNIT_TETRI = 1_000_000_000;
+// States whose amount counts against budgets. Only a definite failure (released, declined) frees budget.
+const COUNTED: PaymentState[] = ["reserved", "submitting", "unknown", "held", "captured", "refunded"];
+const COUNTED_SQL = COUNTED.map(s => `'${s}'`).join(",");
+
+// Calendar week (from Monday) or month in Tbilisi time, as a UTC ISO string. "" when the rule has no period.
+export function periodStart(at: Date, kind?: "week" | "month"): string {
+  if (!kind) return "";
+  const t = new Date(at.getTime() + TBILISI_MS);
+  const [y, m, d] = [t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()];
+  const start = kind === "month" ? Date.UTC(y, m, 1) : Date.UTC(y, m, d - ((t.getUTCDay() + 6) % 7));
+  return new Date(start - TBILISI_MS).toISOString();
+}
+
+class IllegalTransition extends BankError {
+  constructor(readonly payment_id: string, readonly from: PaymentState, readonly to: PaymentState) {
+    super(409, "ILLEGAL_TRANSITION", `A payment can't move from ${from} to ${to}`);
+  }
+}
+
+const tetri = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const RuleInput = z.strictObject({
+  id: z.string().regex(/^rule_[\w-]+$/).optional(),
+  customer_id: z.literal(CUSTOMER_ID),
+  funding: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("tbc_saved_card"), rec_id: z.string().min(1), masked: z.string().min(1) }),
+    z.strictObject({ kind: z.literal("solana_allowance"), owner: z.string().min(1), mint: z.string().min(1) }),
+  ]),
+  total_budget_tetri: tetri.optional(),
+  period: z.strictObject({ kind: z.enum(["week", "month"]), budget_tetri: tetri }).optional(),
+  per_order_max_tetri: tetri.optional(),
+  categories: z.array(z.enum(CATEGORIES)).min(1),
+  category_budgets_tetri: z.partialRecord(z.enum(CATEGORIES), tetri).optional(),
+  shops: z.array(z.enum(SHOP_IDS)).min(1),
+  expires_at: z.iso.datetime().optional(),
+  over_limit: z.enum(["ask", "decline"]),
+  created_at: z.iso.datetime().optional(),
+}).refine(r => r.total_budget_tetri !== undefined || r.period !== undefined, "Set a total or a period budget");
+const CreateRuleInput = z.strictObject({
+  rule: RuleInput,
+  agent_id: z.string().min(1).max(100),
+  agent_public_key: z.string(),
+  assertion: z.unknown().optional(),
+});
+const ReconcileInput = z.strictObject({ outcome: z.enum(["held", "declined"]), tbc_pay_id: z.string().min(1).optional() });
+
+const isInt = (n: unknown, min: number, max = Number.MAX_SAFE_INTEGER): n is number =>
+  Number.isSafeInteger(n) && (n as number) >= min && (n as number) <= max;
+const subtotal = (cart: Cart) => cart.items.reduce((sum, i) => sum + i.qty * i.unit_price_tetri, 0);
+
+function validCart(cart: Cart): boolean {
+  // ponytail: no "unknown product" lookup; the shop's signature vouches for its own catalogue.
+  return typeof cart.id === "string" && cart.currency === "GEL" && Array.isArray(cart.items) && cart.items.length > 0
+    && cart.items.every(i => typeof i.product_id === "string" && isInt(i.qty, 1, 99)
+      && isInt(i.unit_price_tetri, 1, MAX_UNIT_TETRI) && (CATEGORIES as readonly string[]).includes(i.category))
+    && isInt(cart.fees_tetri, 0) && isInt(cart.total_tetri, 0);
+}
+
+function categorySubtotals(cart: Cart): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const i of cart.items) out[i.category] = (out[i.category] ?? 0) + i.qty * i.unit_price_tetri;
+  return out;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("rail timeout")), ms); });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+export type Bank = ReturnType<typeof createBank>;
+
+export function createBank(deps: BankDeps) {
+  const { db, rail, shops, bankPrivateKey, shopPublicKey } = deps;
+  const now = deps.now ?? (() => new Date());
+  const iso = () => now().toISOString();
+  const railTimeoutMs = deps.railTimeoutMs ?? 15_000;
+
+  const getKey = (id: string) => db.prepare("SELECT * FROM keys WHERE id = ?").get(id) as KeyRow | undefined;
+  const getPayment = (id: string) => db.prepare("SELECT * FROM payments WHERE id = ?").get(id) as PaymentRow | undefined;
+  const paymentsOf = (keyId: string, state: PaymentState) =>
+    db.prepare("SELECT * FROM payments WHERE key_id = ? AND state = ?").all(keyId, state) as PaymentRow[];
+  const ruleOf = (key: KeyRow) => {
+    const row = db.prepare("SELECT json, rule_hash FROM rules WHERE id = ?").get(key.rule_id) as { json: string; rule_hash: string };
+    return { rule: JSON.parse(row.json) as Rule, rule_hash: row.rule_hash };
+  };
+  const isFlagged = (shop_id: string) => !!db.prepare("SELECT 1 FROM flagged_shops WHERE shop_id = ?").get(shop_id);
+
+  // Audit events are emitted to listeners only after their transaction commits.
+  const listeners = new Set<(e: AuditEvent) => void>();
+  let pending: AuditEvent[] | null = null;
+  const emit = (e: AuditEvent) => listeners.forEach(listener => { try { listener(e); } catch { /* a dead listener must not break payments */ } });
+
+  function audit(kind: AuditEvent["kind"], subject_id: string, reasons?: ReasonCode[], data?: Record<string, unknown>) {
+    const e: AuditEvent = { id: newId("evt"), at: iso(), kind, subject_id };
+    if (reasons?.length) e.reasons = reasons;
+    if (data) e.data = data;
+    db.prepare("INSERT INTO audit_events (id, at, kind, subject_id, reasons, data) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(e.id, e.at, e.kind, e.subject_id, e.reasons ? JSON.stringify(e.reasons) : null, e.data ? JSON.stringify(e.data) : null);
+    if (pending) pending.push(e); else emit(e);
+  }
+
+  function inTx<T>(fn: () => T): T {
+    if (pending) return fn();
+    pending = [];
+    try {
+      const out = db.transaction(fn).immediate();
+      const events = pending;
+      pending = null;
+      events.forEach(emit);
+      return out;
+    } catch (err) {
+      pending = null;
+      // The rollback removed everything, so record the refused move on its own.
+      if (err instanceof IllegalTransition) {
+        audit("payment.state", err.payment_id, undefined, { from: err.from, to: err.to, error: "ILLEGAL_TRANSITION" });
+      }
+      throw err;
+    }
+  }
+
+  function writeReceipt(p: PaymentRow) {
+    const seq = (db.prepare("SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM receipts").get() as { n: number }).n;
+    const { rule_hash } = ruleOf(getKey(p.key_id)!);
+    const receipt: Receipt = {
+      id: newId("rcpt"), seq, payment_id: p.id, rule_hash, cart_hash: p.cart_hash ?? "",
+      amount_tetri: p.amount_tetri, state: p.state, at: p.updated_at,
+    };
+    if (p.refunded_tetri) receipt.refunded_tetri = p.refunded_tetri;
+    if (p.tbc_pay_id) receipt.tbc_pay_id = p.tbc_pay_id;
+    const signed = sign("qedi/receipt/v1", receipt, "bank", bankPrivateKey);
+    db.prepare("INSERT INTO receipts (seq, id, payment_id, signed, at) VALUES (?, ?, ?, ?, ?)")
+      .run(seq, receipt.id, p.id, JSON.stringify(signed), receipt.at);
+  }
+
+  function transition(p: PaymentRow, to: PaymentState, extra: { reasons?: ReasonCode[]; tbc_pay_id?: string } = {}): PaymentRow {
+    if (!canTransition(p.state, to)) throw new IllegalTransition(p.id, p.state, to);
+    db.prepare("UPDATE payments SET state = ?, reasons = COALESCE(?, reasons), tbc_pay_id = COALESCE(?, tbc_pay_id), updated_at = ? WHERE id = ?")
+      .run(to, extra.reasons ? JSON.stringify(extra.reasons) : null, extra.tbc_pay_id ?? null, iso(), p.id);
+    const next = getPayment(p.id)!;
+    writeReceipt(next);
+    const fromRail = p.state === "submitting" || p.state === "unknown";
+    audit("payment.state", p.id, extra.reasons, { from: p.state, to, ...(fromRail ? { rail: rail.label } : {}) });
+    return next;
+  }
+
+  function insertPayment(f: {
+    key: KeyRow; idempotency_key: string | null; request_hash: string; cart?: Cart;
+    state: "reserved" | "declined"; reasons: ReasonCode[]; period_start: string;
+  }): PaymentRow {
+    const id = newId("pay");
+    const at = iso();
+    const cart = f.cart;
+    const amount = cart && isInt(cart.total_tetri, 0) ? cart.total_tetri : 0;
+    db.prepare(`INSERT INTO payments (id, key_id, rule_id, idempotency_key, request_hash, cart_id, shop_id, cart_json, cart_hash,
+        amount_tetri, period_start, state, reasons, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, f.key.id, f.key.rule_id, f.idempotency_key, f.request_hash,
+        typeof cart?.id === "string" ? cart.id : null, typeof cart?.shop_id === "string" ? cart.shop_id : null,
+        cart ? JSON.stringify(cart) : null, cart ? hashOf(cart) : null,
+        amount, f.period_start, f.state, JSON.stringify(f.reasons), at, at);
+    const p = getPayment(id)!;
+    writeReceipt(p);
+    audit("payment.decided", id, f.reasons, { key_id: f.key.id, shop_id: p.shop_id, amount_tetri: amount, state: f.state });
+    audit("payment.state", id, undefined, { from: "new", to: f.state });
+    return p;
+  }
+
+  function usage(rule: Rule, at: Date) {
+    const ps = periodStart(at, rule.period?.kind);
+    const rows = db.prepare(`SELECT amount_tetri, refunded_tetri, period_start, cart_json FROM payments WHERE rule_id = ? AND state IN (${COUNTED_SQL})`)
+      .all(rule.id) as Pick<PaymentRow, "amount_tetri" | "refunded_tetri" | "period_start" | "cart_json">[];
+    let total = 0, period = 0;
+    const categories: Record<string, number> = {};
+    for (const r of rows) {
+      total += r.amount_tetri - r.refunded_tetri;
+      if (r.period_start === ps) period += r.amount_tetri - r.refunded_tetri;
+      // ponytail: category usage ignores partial refunds; split refunds per item when refunds land.
+      if (r.cart_json && (!rule.period || r.period_start === ps)) {
+        for (const [c, n] of Object.entries(categorySubtotals(JSON.parse(r.cart_json) as Cart))) categories[c] = (categories[c] ?? 0) + n;
+      }
+    }
+    return { total, period, categories };
+  }
+
+  function remaining(rule: Rule) {
+    const used = usage(rule, now());
+    const caps = Object.entries(rule.category_budgets_tetri ?? {}) as [Category, number][];
+    return {
+      ...(rule.total_budget_tetri !== undefined ? { total_tetri: Math.max(0, rule.total_budget_tetri - used.total) } : {}),
+      ...(rule.period ? { period_tetri: Math.max(0, rule.period.budget_tetri - used.period), period_kind: rule.period.kind } : {}),
+      ...(rule.per_order_max_tetri !== undefined ? { per_order_tetri: rule.per_order_max_tetri } : {}),
+      ...(caps.length ? { categories_tetri: Object.fromEntries(caps.map(([c, cap]) => [c, Math.max(0, cap - (used.categories[c] ?? 0))])) } : {}),
+    };
+  }
+
+  function check(key: KeyRow, rule: Rule, signed: Signed<PaymentRequest>, at: Date): ReasonCode[] {
+    const reasons: ReasonCode[] = [];
+    const t = at.getTime();
+    const req = signed.payload;
+    if (key.status !== "active") reasons.push("KEY_REVOKED");
+    if (!(Date.parse(rule.expires_at) > t)) reasons.push("KEY_EXPIRED");
+    if (signed.signer !== key.agent_id || req.agent_id !== key.agent_id
+      || !verify(signed, "qedi/payment-request/v1", key.agent_public_key)) reasons.push("BAD_AGENT_SIGNATURE");
+    if (!(Math.abs(t - Date.parse(req.ts)) <= STALE_MS)) reasons.push("STALE_REQUEST");
+
+    const signedCart = req.cart;
+    const cart = signedCart.payload;
+    if (!(SHOP_IDS as readonly string[]).includes(cart.shop_id) || signedCart.signer !== cart.shop_id
+      || !verify(signedCart, "qedi/cart/v1", shopPublicKey(cart.shop_id))) {
+      reasons.push("BAD_CART_SIGNATURE");
+      return reasons; // nothing in the cart can be trusted
+    }
+    if (!(Date.parse(cart.expires_at) > t)) reasons.push("CART_EXPIRED");
+    if (db.prepare("SELECT 1 FROM payments WHERE cart_id = ? AND state != 'declined'").get(cart.id)) reasons.push("CART_ALREADY_USED");
+    const valid = validCart(cart);
+    if (!valid) reasons.push("INVALID_CART");
+    else if (cart.total_tetri !== subtotal(cart) + cart.fees_tetri) reasons.push("AMOUNT_MISMATCH");
+    if (cart.delivery_ref !== DELIVERY_REF) reasons.push("DELIVERY_MISMATCH");
+    if (isFlagged(cart.shop_id)) reasons.push("SHOP_FLAGGED");
+    if (!valid) return reasons;
+
+    // ponytail: flexible reasons decline even when rule.over_limit is "ask"; approvals (pending_approval) come in the next slice.
+    if (!rule.shops.includes(cart.shop_id)) reasons.push("SHOP_NOT_ALLOWED");
+    if (cart.items.some(i => !rule.categories.includes(i.category))) reasons.push("CATEGORY_NOT_ALLOWED");
+    if (rule.per_order_max_tetri !== undefined && cart.total_tetri > rule.per_order_max_tetri) reasons.push("OVER_PER_ORDER");
+    const used = usage(rule, at);
+    if (rule.period && used.period + cart.total_tetri > rule.period.budget_tetri) reasons.push("OVER_PERIOD_BUDGET");
+    const caps = rule.category_budgets_tetri ?? {};
+    if (Object.entries(categorySubtotals(cart)).some(([c, n]) => {
+      const cap = caps[c as Category];
+      return cap !== undefined && (used.categories[c] ?? 0) + n > cap;
+    })) reasons.push("OVER_CATEGORY_BUDGET");
+    if (rule.total_budget_tetri !== undefined && used.total + cart.total_tetri > rule.total_budget_tetri) reasons.push("OVER_TOTAL_BUDGET");
+    return reasons;
+  }
+
+  function decision(p: PaymentRow): Decision {
+    const reasons = JSON.parse(p.reasons) as ReasonCode[];
+    const approved = ["held", "captured", "refunded"].includes(p.state) || (p.state === "released" && !!p.tbc_pay_id);
+    const status: Decision["status"] = approved ? "approved"
+      : p.state === "declined" || p.state === "released" ? "declined"
+      : p.state === "pending_approval" ? "pending_approval" : "unknown";
+    return { payment_id: p.id, status, reasons };
+  }
+
+  function activeKey(keyId: string) {
+    const key = getKey(keyId);
+    if (!key) throw new BankError(401, "KEY_UNKNOWN", "Unknown agent key");
+    if (key.status !== "active") throw new BankError(403, "KEY_REVOKED", "This agent key has been revoked");
+    const { rule } = ruleOf(key);
+    if (!(Date.parse(rule.expires_at) > now().getTime())) throw new BankError(403, "KEY_EXPIRED", "This agent key has expired");
+    return { key, rule };
+  }
+
+  // Step 1: idempotency, checks and the reservation, all in one BEGIN IMMEDIATE transaction.
+  function reserve(keyId: string, signed: Signed<PaymentRequest>): { payment: PaymentRow; replay: boolean } {
+    return inTx(() => {
+      const key = getKey(keyId);
+      if (!key) throw new BankError(401, "KEY_UNKNOWN", "Unknown agent key");
+      const { rule } = ruleOf(key);
+      const at = now();
+      const req = signed.payload;
+      const request_hash = hashOf(req);
+      const prior = db.prepare("SELECT * FROM payments WHERE key_id = ? AND idempotency_key = ?").get(key.id, req.idempotency_key) as PaymentRow | undefined;
+      if (prior?.request_hash === request_hash) return { payment: prior, replay: true };
+      const period_start = periodStart(at, rule.period?.kind);
+      const cart = req.cart?.payload;
+      if (prior) {
+        return { payment: insertPayment({ key, idempotency_key: null, request_hash, cart, state: "declined", reasons: ["IDEMPOTENCY_CONFLICT"], period_start }), replay: false };
+      }
+      const reasons = check(key, rule, signed, at);
+      const state = reasons.length ? "declined" : "reserved";
+      return { payment: insertPayment({ key, idempotency_key: req.idempotency_key, request_hash, cart, state, reasons, period_start }), replay: false };
+    });
+  }
+
+  // Step 2: write "submitting" (re-checking the key), call the rail outside any transaction, record the outcome.
+  async function submit(paymentId: string): Promise<PaymentRow> {
+    let sending: PaymentRow;
+    try {
+      sending = inTx(() => {
+        const p = getPayment(paymentId);
+        if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
+        if (p.state !== "reserved") return p;
+        const key = getKey(p.key_id)!;
+        if (key.status !== "active") return transition(p, "released", { reasons: ["KEY_REVOKED"] });
+        if (!(Date.parse(ruleOf(key).rule.expires_at) > now().getTime())) return transition(p, "released", { reasons: ["KEY_EXPIRED"] });
+        return transition(p, "submitting");
+      });
+    } catch (err) {
+      if (err instanceof BankError) throw err;
+      // Nothing was sent yet, so the reservation can go.
+      sending = inTx(() => {
+        const p = getPayment(paymentId)!;
+        return p.state === "reserved" ? transition(p, "released", { reasons: ["INTERNAL"] }) : p;
+      });
+    }
+    if (sending.state !== "submitting") return sending;
+
+    const { rule } = ruleOf(getKey(sending.key_id)!);
+    let result: HoldResult | undefined;
+    try {
+      result = await withTimeout(rail.executeHold({ payment_id: sending.id, amount_tetri: sending.amount_tetri, funding: rule.funding }), railTimeoutMs);
+    } catch {
+      result = undefined; // timeout, 5xx or lost response: the outcome is unknown
+    }
+    const final = inTx(() => {
+      const p = getPayment(sending.id)!;
+      if (p.state !== "submitting") return p;
+      if (result?.outcome === "held" && typeof result.tbc_pay_id === "string") return transition(p, "held", { tbc_pay_id: result.tbc_pay_id });
+      if (result?.outcome === "declined") return transition(p, "declined", { reasons: ["PAYMENT_DECLINED"] });
+      return transition(p, "unknown");
+    });
+    if (final.state === "held" && final.shop_id && final.cart_id) {
+      shops.placeOrder(final.shop_id, final.cart_id, final.id)
+        .catch(() => audit("payment.state", final.id, undefined, { place_order: "failed" }));
+    }
+    return final;
+  }
+
+  async function requestPayment(keyId: string, signed: Signed<PaymentRequest>): Promise<Decision> {
+    let reserved: { payment: PaymentRow; replay: boolean };
+    try {
+      reserved = reserve(keyId, signed);
+    } catch (err) {
+      if (err instanceof BankError) throw err;
+      const key = getKey(keyId)!;
+      let request_hash = "";
+      try { request_hash = hashOf(signed.payload); } catch { /* unhashable input */ }
+      // No idempotency key stored, so the agent can retry once the fault is fixed.
+      return decision(inTx(() => insertPayment({ key, idempotency_key: null, request_hash, state: "declined", reasons: ["INTERNAL"], period_start: "" })));
+    }
+    if (reserved.replay || reserved.payment.state !== "reserved") return decision(reserved.payment);
+    return decision(await submit(reserved.payment.id));
+  }
+
+  function createRule(body: unknown) {
+    const parsed = CreateRuleInput.safeParse(body);
+    if (!parsed.success) throw new BankError(400, "INVALID_RULE", z.prettifyError(parsed.error));
+    const { rule: input, agent_id, agent_public_key } = parsed.data;
+    try { publicKeyFromB64u(agent_public_key); } catch {
+      throw new BankError(400, "INVALID_AGENT_KEY", "agent_public_key must be a base64url Ed25519 public key");
+    }
+    // MOCK: passkey assertion not verified yet. Real: @simplewebauthn/server check of the RuleGrant challenge.
+    const created_at = input.created_at ?? iso();
+    const rule: Rule = {
+      ...input,
+      id: input.id ?? newId("rule"),
+      created_at,
+      expires_at: input.expires_at ?? new Date(Date.parse(created_at) + 30 * DAY_MS).toISOString(),
+    };
+    if (!(Date.parse(rule.expires_at) > now().getTime())) throw new BankError(400, "INVALID_RULE", "expires_at must be in the future");
+    const rule_hash = hashOf(rule);
+    const secret = "agk_" + randomBytes(32).toString("base64url");
+    const key_id = newId("key");
+    inTx(() => {
+      if (db.prepare("SELECT 1 FROM keys WHERE customer_id = ? AND status = 'active'").get(rule.customer_id)) {
+        throw new BankError(409, "KEY_EXISTS", "Revoke the active agent key before creating a new rule");
+      }
+      if (db.prepare("SELECT 1 FROM rules WHERE id = ?").get(rule.id)) throw new BankError(409, "RULE_EXISTS", "This rule id is taken");
+      db.prepare("INSERT INTO rules (id, customer_id, json, rule_hash, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+        .run(rule.id, rule.customer_id, JSON.stringify(rule), rule_hash, summarize(rule), rule.created_at);
+      db.prepare("INSERT INTO keys (id, rule_id, customer_id, agent_id, agent_public_key, secret_hash, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?)")
+        .run(key_id, rule.id, rule.customer_id, agent_id, agent_public_key, sha256Hex(secret), iso());
+      audit("rule.created", rule.id, undefined, { rule_hash });
+      audit("key.issued", key_id, undefined, { rule_id: rule.id, agent_id });
+    });
+    return { rule_id: rule.id, key_id, secret };
+  }
+
+  function revokeKey(keyId: string) {
+    return inTx(() => {
+      const key = getKey(keyId);
+      if (!key) throw new BankError(404, "NOT_FOUND", "Unknown agent key");
+      if (key.status === "active") {
+        db.prepare("UPDATE keys SET status = 'revoked' WHERE id = ?").run(keyId);
+        audit("key.revoked", keyId);
+      }
+      for (const p of paymentsOf(keyId, "reserved")) transition(p, "released", { reasons: ["KEY_REVOKED"] });
+      return { ok: true, held_payment_ids: paymentsOf(keyId, "held").map(p => p.id) };
+    });
+  }
+
+  function reconcile(paymentId: string, body: unknown) {
+    const parsed = ReconcileInput.safeParse(body);
+    if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
+    const { outcome, tbc_pay_id } = parsed.data;
+    return inTx(() => {
+      const p = getPayment(paymentId);
+      if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
+      if (p.state !== "unknown") throw new IllegalTransition(p.id, p.state, outcome);
+      const next = outcome === "held" ? transition(p, "held", { tbc_pay_id }) : transition(p, "declined", { reasons: ["PAYMENT_DECLINED"] });
+      return { state: next.state };
+    });
+  }
+
+  // A crash after "submitting" leaves the outcome unknown: keep the reservation, reconcile later.
+  function recover() {
+    inTx(() => {
+      for (const p of db.prepare("SELECT * FROM payments WHERE state = 'submitting'").all() as PaymentRow[]) transition(p, "unknown");
+    });
+  }
+
+  function flagShop(shop_id: string, reason: string) {
+    inTx(() => {
+      db.prepare("INSERT OR REPLACE INTO flagged_shops (shop_id, reason, at) VALUES (?, ?, ?)").run(shop_id, reason.slice(0, 200), iso());
+      audit("filter.flagged", shop_id, ["SHOP_FLAGGED"], { reason: reason.slice(0, 200) });
+    });
+  }
+
+  function unflagShop(shop_id: string) {
+    if (!(SHOP_IDS as readonly string[]).includes(shop_id)) throw new BankError(404, "NOT_FOUND", "Unknown shop");
+    inTx(() => {
+      db.prepare("DELETE FROM flagged_shops WHERE shop_id = ?").run(shop_id);
+      audit("shop.unflagged", shop_id);
+    });
+    return { ok: true };
+  }
+
+  const maskRule = (rule: Rule): Rule => rule.funding.kind === "tbc_saved_card"
+    ? { ...rule, funding: { ...rule.funding, rec_id: "…" + rule.funding.rec_id.slice(-4) } }
+    : rule;
+
+  function listRules() {
+    const rows = db.prepare(`SELECT r.json, r.summary, r.rule_hash, k.id AS key_id, k.status, k.agent_id
+      FROM rules r JOIN keys k ON k.rule_id = r.id ORDER BY r.created_at DESC`).all() as
+      { json: string; summary: string; rule_hash: string; key_id: string; status: string; agent_id: string }[];
+    return rows.map(r => {
+      const rule = JSON.parse(r.json) as Rule;
+      return { rule: maskRule(rule), summary: r.summary, rule_hash: r.rule_hash, key: { id: r.key_id, status: r.status, agent_id: r.agent_id }, remaining: remaining(rule) };
+    });
+  }
+
+  function listPayments() {
+    const receipts = new Map<string, Signed<Receipt>[]>();
+    for (const r of db.prepare("SELECT payment_id, signed FROM receipts ORDER BY seq").all() as { payment_id: string; signed: string }[]) {
+      receipts.set(r.payment_id, [...(receipts.get(r.payment_id) ?? []), JSON.parse(r.signed) as Signed<Receipt>]);
+    }
+    return (db.prepare("SELECT * FROM payments ORDER BY created_at DESC, rowid DESC").all() as PaymentRow[]).map(p => ({
+      id: p.id, key_id: p.key_id, rule_id: p.rule_id, state: p.state, reasons: JSON.parse(p.reasons) as ReasonCode[],
+      amount_tetri: p.amount_tetri, refunded_tetri: p.refunded_tetri, shop_id: p.shop_id,
+      cart: p.cart_json ? JSON.parse(p.cart_json) as Cart : null, tbc_pay_id: p.tbc_pay_id, rail: rail.label,
+      created_at: p.created_at, updated_at: p.updated_at, receipts: receipts.get(p.id) ?? [],
+    }));
+  }
+
+  function limits(keyId: string) {
+    const key = getKey(keyId);
+    if (!key) throw new BankError(401, "KEY_UNKNOWN", "Unknown agent key");
+    const { rule } = ruleOf(key);
+    const summary = (db.prepare("SELECT summary FROM rules WHERE id = ?").get(rule.id) as { summary: string }).summary;
+    return { summary, remaining: remaining(rule), shops: rule.shops.filter(s => !isFlagged(s)), expires_at: rule.expires_at };
+  }
+
+  async function searchProducts(keyId: string, q: { query: string; category?: Category; max_price_tetri?: number }) {
+    const { rule } = activeKey(keyId);
+    const found = await Promise.allSettled(rule.shops.filter(s => !isFlagged(s)).map(async shop_id =>
+      (await shops.searchProducts(shop_id, q.query, q.category)).map(p => ({
+        shop_id, product_id: p.product_id, name: p.name, category: p.category,
+        price_tetri: p.price_tetri, in_stock: p.in_stock, untrusted_text: p.description,
+      }))));
+    const results = found.flatMap(r => r.status === "fulfilled" ? r.value : [])
+      .filter(p => rule.categories.includes(p.category) && (q.max_price_tetri === undefined || p.price_tetri <= q.max_price_tetri));
+    return { results };
+  }
+
+  async function createCart(keyId: string, shop_id: string, items: { product_id: string; qty: number }[]) {
+    const { rule } = activeKey(keyId);
+    if (!rule.shops.includes(shop_id)) throw new BankError(403, "SHOP_NOT_ALLOWED", "This shop isn't allowed by the rule");
+    if (isFlagged(shop_id)) throw new BankError(403, "SHOP_FLAGGED", "This shop is flagged");
+    return shops.createCheckout(shop_id, items, DELIVERY_REF); // the customer's address comes from the bank, never the agent
+  }
+
+  function paymentStatus(keyId: string, paymentId: string) {
+    const p = getPayment(paymentId);
+    if (!p || p.key_id !== keyId) throw new BankError(404, "NOT_FOUND", "Unknown payment");
+    return { payment_id: p.id, state: p.state, reasons: JSON.parse(p.reasons) as ReasonCode[] };
+  }
+
+  function recentEvents(limit = 50): AuditEvent[] {
+    const rows = db.prepare("SELECT * FROM audit_events ORDER BY rowid DESC LIMIT ?").all(limit) as
+      { id: string; at: string; kind: AuditEvent["kind"]; subject_id: string; reasons: string | null; data: string | null }[];
+    return rows.reverse().map(r => ({
+      id: r.id, at: r.at, kind: r.kind, subject_id: r.subject_id,
+      ...(r.reasons ? { reasons: JSON.parse(r.reasons) as ReasonCode[] } : {}),
+      ...(r.data ? { data: JSON.parse(r.data) as Record<string, unknown> } : {}),
+    }));
+  }
+
+  const keyForSecret = (secret: string) => db.prepare("SELECT * FROM keys WHERE secret_hash = ?").get(sha256Hex(secret)) as KeyRow | undefined;
+  const onEvent = (listener: (e: AuditEvent) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+
+  recover();
+
+  return {
+    createRule, listRules, revokeKey, keyForSecret, limits, searchProducts, createCart,
+    requestPayment, reserve, submit, paymentStatus, reconcile, listPayments,
+    flagShop, unflagShop, onEvent, recentEvents,
+  };
+}

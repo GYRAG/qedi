@@ -20,7 +20,8 @@
     "eval": "npm start -w evals",
     "dev:engine": "tsx integration/web/server.mts",
     "test:integration": "tsx --test integration/web/*.test.mts integration/live/live.test.mts integration/integration.test.mts",
-    "build": "npm run build -w apps/web"
+    "build": "npm run build -w apps/web",
+    "dev:team": "concurrently -n web,bank,tbc,shops,agent \"npm run dev -w apps/web\" \"npm run dev -w services/bank\" \"npm run dev:tbc -w services/bank\" \"npm run dev -w services/shops\" \"npm run dev -w services/agent\""
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

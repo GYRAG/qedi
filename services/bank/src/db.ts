@@ -1,0 +1,42 @@
+import Database from "better-sqlite3";
+
+export type Db = Database.Database;
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS rules (
+  id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, json TEXT NOT NULL,
+  rule_hash TEXT NOT NULL, summary TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS keys (
+  id TEXT PRIMARY KEY, rule_id TEXT NOT NULL REFERENCES rules(id), customer_id TEXT NOT NULL,
+  agent_id TEXT NOT NULL, agent_public_key TEXT NOT NULL,
+  secret_hash TEXT NOT NULL UNIQUE, status TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY, key_id TEXT NOT NULL REFERENCES keys(id), rule_id TEXT NOT NULL REFERENCES rules(id),
+  idempotency_key TEXT, request_hash TEXT NOT NULL,
+  cart_id TEXT, shop_id TEXT, cart_json TEXT, cart_hash TEXT,
+  amount_tetri INTEGER NOT NULL, refunded_tetri INTEGER NOT NULL DEFAULT 0,
+  period_start TEXT NOT NULL, state TEXT NOT NULL, reasons TEXT NOT NULL,
+  tbc_pay_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  UNIQUE (key_id, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS payments_cart ON payments(cart_id);
+CREATE INDEX IF NOT EXISTS payments_rule ON payments(rule_id, state);
+CREATE TABLE IF NOT EXISTS receipts (
+  seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, payment_id TEXT NOT NULL REFERENCES payments(id),
+  signed TEXT NOT NULL, at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit_events (
+  id TEXT PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, subject_id TEXT NOT NULL, reasons TEXT, data TEXT
+);
+CREATE TABLE IF NOT EXISTS flagged_shops (shop_id TEXT PRIMARY KEY, reason TEXT NOT NULL, at TEXT NOT NULL);
+`;
+
+export function openDb(path: string): Db {
+  const db = new Database(path);
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
+  db.exec(SCHEMA);
+  return db;
+}
