@@ -3,14 +3,18 @@
 From the repository root in PowerShell: `./run-web.ps1`, then open http://localhost:5173.
 Node >=22.18, npm and Rust are required. The script installs locked npm packages if absent and
 builds Rust. First setup may download packages/crates. No bank or model key is needed in default mode.
-For live Claude: set ANTHROPIC_API_KEY in the server terminal and run `./run-web.ps1 -Live`.
+For live Claude: set `ANTHROPIC_API_KEY` in the root `.env` (beside `run-web.ps1`) or in the server
+PowerShell environment, keep `TBC_MODE=mock`, then run `./run-web.ps1 -Live`. Existing environment
+values take precedence. Open http://localhost:5173 and check the Claude API label. Restart after
+changing `.env`; do not expose the key through any `VITE_*` variable. Missing keys stop startup
+before installation/build/API calls. The root `.env` is gitignored.
 The key is never sent to the browser. Live has no fixture fallback.
 
 ## Sources
 - Gari's design: https://github.com/GYRAG/qedi/pull/2, unchanged docs/design-system assets.
 - Customer implementation: https://github.com/GYRAG/qedi/pull/4, tamar/web-app at
   3a905a49d8ccfc51d131619dc58d154c00c70b6e. Original screens remain available at /?design=1.
-- Live backend: local claude/live-agent-backend commit dcf7595d113019a286c075f708499490ac6e6093.
+- Live backend: local claude/live-agent-backend commit 31a838ab07fc4e252f5b1f023c8bd815de1604f3.
   This branch includes that history; no backend remote PR was visible when integration began.
 - Current main is merged, retaining its bank and service scaffold. No shared contracts changed.
 

@@ -113,3 +113,33 @@ Live agent. Paid: each run calls the Anthropic API. Copy `.env.example` to `.env
 ```
 
 More: [live agent and its JSON output](./integration/live/README.md) · [offline integration demo, in Georgian](./integration/README.md) · [payment engine and simulator](./services/bank/src/rails/README.md).
+
+## Run the browser app (PowerShell)
+
+From the repository root, install Node >=22.18, npm and Rust stable, then run:
+
+```powershell
+.\run-web.ps1
+```
+
+Open **http://localhost:5173**. This default is an explicitly labelled offline model fixture;
+payments use the local simulator. The launcher installs locked npm packages if missing and builds
+the Rust receipt engine. First setup may download dependencies. See
+[the web integration guide](integration/web/README.md) for both 104 → 96 GEL and no-alternative demos.
+
+For a real Claude response in the browser, create **`.env` in the repository root, beside
+`run-web.ps1`**, and set `ANTHROPIC_API_KEY` locally. Keep `TBC_MODE=mock`. Do not commit this file,
+put the key in a `VITE_*` variable, paste it into the browser, or share it in logs/chat.
+An `ANTHROPIC_API_KEY` already set in your PowerShell environment takes precedence over `.env`.
+
+```powershell
+.\run-web.ps1 -Live
+```
+
+Open **http://localhost:5173**, confirm the **Claude API** model label, type a Georgian request and
+send it. Live requests incur Anthropic usage; bank payments still use the local simulator. If the
+key is absent, startup stops before installation, Rust build or any API call with an explicit
+message showing the `.env` location. There is no automatic fallback to a fixture model.
+Restart the launcher after editing `.env`; stop any previous demo occupying ports 5173/4200 first.
+If a prior task is remembered in this browser tab, inspect its existing result before using the
+explicit new-test-task button. Do not retry an uncertain payment as a new task.
