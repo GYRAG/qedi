@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 88" width="144" height="88" fill="none">
+<!-- Qedi art: approvals clear, a quiet paper tray. Decorative: use alt="" or aria-hidden="true". -->
+<path fill="#c4b6ff" d="M7.8 1L136.2 1L143 77.5L136.3 86.2L7.7 86.2L1 77.5Z"/>
+<path fill="#ece6ff" d="M13.2 17.1L130.8 17.1L136.2 1L7.8 1ZM7.7 86.2L13.2 17.1L7.8 1L1 77.5Z"/>
+<path fill="#ab94ed" d="M136.3 86.2L130.8 17.1L136.2 1L143 77.5Z"/>
+<path fill="#c4b6ff" d="M7.7 86.2L136.3 86.2L130.8 17.1L13.2 17.1Z"/>
+<path fill="#3737d7" d="M56.3 64.2L80.6 60.8L73.2 29.3L49.9 32.4ZM80.6 60.8L103.3 51.9L94.9 20.5L73.2 29.3ZM103.3 51.9L127.1 50.5L117.8 19.5L94.9 20.5Z"/>
+<path fill="#4646e7" d="M80.6 60.8L103.3 51.9L94.9 20.5L73.2 29.3Z"/>
+<path fill="#ece6ff" d="M16 65.4L41.6 68.3L48.8 34.7L24.4 32.1ZM41.6 68.3L64.6 63.8L71 29.8L48.8 34.7ZM64.6 63.8L90.5 68.9L95.8 34.8L71 29.8Z"/>
+<path fill="#ffffff" d="M41.6 68.3L64.6 63.8L71 29.8L48.8 34.7Z"/>
+<path fill="#b19dff" d="M1 77.5L143 77.5L136.3 86.2L7.7 86.2Z"/>
+<path fill="#ab94ed" d="M1 77.5L11.6 77.5L7.7 86.2ZM143 77.5L132.4 77.5L136.3 86.2Z"/>
+</svg>
