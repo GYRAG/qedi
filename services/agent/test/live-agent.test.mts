@@ -81,7 +81,15 @@ test('live tool schemas use only what strict tool use accepts', () => {
 
 test('live prompt names no shop, product, limit or order of calls', () => {
   const prompt = readFileSync(new URL('../src/live-shopping.md', import.meta.url), 'utf8');
-  assert.doesNotMatch(prompt, /shop_[a-z]\b|\b(rice|coffee|olive|oil)\b|ბრინჯ|ყავა|ზეთ|10[ ,._]?000|\b100 ?(₾|GEL|lari)|free delivery|უფასო|cheaper|first call|then call/i);
+  assert.doesNotMatch(prompt, /shop_[a-z]\b|\b(rice|coffee|olive|oil)\b|ბრინჯ|ყავა|ზეთ|10[ ,._]?000|\b100 ?(₾|GEL|lari)|free delivery|უფასო|first call|then call/i);
+});
+
+test('live prompt forbids splitting an over-limit purchase and forbids offering it', () => {
+  const prompt = readFileSync(new URL('../src/live-shopping.md', import.meta.url), 'utf8');
+  assert.match(prompt, /do not split the same purchase into several smaller orders to get under that limit/);
+  assert.match(prompt, /do not offer the customer to do it/);
+  // The one place the prompt speaks of a cheaper offer is this rule: as something allowed, with no shop or product named.
+  assert.equal(prompt.match(/cheaper/g)?.length, 1);
 });
 
 test('a decline is returned to the model, which may then send a different cart', async () => {
