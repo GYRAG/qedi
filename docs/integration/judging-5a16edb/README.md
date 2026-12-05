@@ -17,7 +17,7 @@ Local signature proof is verified by Node Ed25519, the bank and browser WebCrypt
 
 Reduced motion: code inspected; OS-level behavior untested. Browser preference was false. Windows Settings exposed no controllable window, and browser emulation was not available.
 
-Reproduce with [the pinned Windows instructions](../../STOREFRONT.md). Approve the electronics rule (500 GEL total, 100 per order), then send exactly:
+Reproduce with [the pinned Windows instructions](../STOREFRONT.md). Approve the electronics rule (500 GEL total, 100 per order), then send exactly:
 
 > ერთი Xiaomi Type-C Earphones White მიყიდე, კურიერით მიწოდებიანად 100 ლარამდე.
 
