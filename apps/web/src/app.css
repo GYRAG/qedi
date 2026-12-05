@@ -321,3 +321,13 @@ main.wrap { padding-bottom: 72px; }
   .prow:hover .glyph .q-shape { rotate: none; }
   .stamp, .mnav a[aria-current="page"] .q-shape { animation: q-fade var(--q-fast) var(--q-ease) both; }
 }
+
+/* Account flow reuses the existing Qedi panels, palette and controls. */
+.account-flow label { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.account-flow input[type="number"], .account-flow textarea { width: 100%; padding: .8rem; border: 1px solid var(--q-line, #ccc); border-radius: .6rem; font: inherit; background: transparent; }
+.account-flow textarea { min-height: 6rem; }
+.account-flow fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.account-steps { padding-left: 1.5rem; line-height: 1.7; }
+.account-steps small { display: block; opacity: .65; }
+.account-payment { padding-top: 1rem; border-top: 1px solid var(--q-line, #ddd); overflow-wrap: anywhere; }
+.account-flow .mono { overflow-wrap: anywhere; }

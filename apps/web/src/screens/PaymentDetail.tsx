@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api, type PaymentView, type SealCheck } from "../api";
 import { BigMoney, Button, Chip, Confirm, Dialog, ErrorText, Facts, Icon, Shape, useAction } from "../components/ui";
 import { dateTime, gel } from "../format";
-import { disputeText, reasonLabel, shopName, stateText, t } from "../strings";
+import { accountText, disputeText, reasonLabel, shopName, stateText, t } from "../strings";
 import { approvedByCustomer, paymentStatus } from "../view";
 
 const DISPUTABLE = new Set(["held", "captured", "refunded"]);
@@ -18,6 +18,7 @@ export function PaymentDetail({
   onClose: () => void;
 }) {
   const status = paymentStatus(p);
+  const accountPayment = p.funding_kind === "bank_account";
   const cart = p.cart;
   const shop = shopName(p.shop_id ?? cart?.shop_id ?? "");
   const receipts = [...p.receipts].sort((a, b) => a.payload.seq - b.payload.seq);
@@ -64,8 +65,8 @@ export function PaymentDetail({
               <BigMoney tetri={p.amount_tetri} />
             </p>
             <p className="rail">
-              <Icon name="card" size="sm" />
-              {t.history.rail(p.rail)}
+              <Icon name={accountPayment ? "shield" : "card"} size="sm" />
+              {accountPayment ? accountText.banner : t.history.rail(p.rail)}
             </p>
           </div>
 
@@ -213,7 +214,8 @@ export function PaymentDetail({
             </details>
             )}
 
-            {last && (
+            {accountPayment && <p className="q-hint">{accountText.noSeal}</p>}
+            {last && !accountPayment && (
               <div className="seal">
                 <span className="line-icon">
                   <Icon name="shield" />

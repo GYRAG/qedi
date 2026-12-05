@@ -13,11 +13,12 @@
     "evals"
   ],
   "scripts": {
-    "dev": "concurrently -n web,bank,tbc,shops,agent \"npm run dev -w apps/web\" \"npm run dev -w services/bank\" \"npm run dev:tbc -w services/bank\" \"npm run dev -w services/shops\" \"npm run dev -w services/agent\"",
+    "dev": "tsx scripts/dev.mts",
     "check": "npm run check --workspaces --if-present",
     "keys": "tsx packages/shared/src/gen-keys.ts",
     "redteam": "npm start -w redteam",
-    "eval": "npm start -w evals"
+    "eval": "npm start -w evals",
+    "demo:check": "tsx integration/accounts/smoke.mts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

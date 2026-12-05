@@ -1,11 +1,15 @@
+import { registerAccountRoutes } from "./accounts/routes";
+import type { AccountRail } from "./accounts/rail";
 import Fastify from "fastify";
 import { createBank, type BankDeps } from "./bank";
 import { registerMcp } from "./mcp";
 import { BankError } from "./ports";
 
-export function buildApp(deps: BankDeps) {
+export function buildApp(deps: BankDeps, account?: { rail: AccountRail; identity: { agent_id: string; public_key: string } }) {
   const bank = createBank(deps);
   const app = Fastify();
+
+  if (account) registerAccountRoutes(app, bank, deps, account.rail, account.identity);
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof BankError) return reply.code(err.status).send({ error: { code: err.code, message: err.message } });

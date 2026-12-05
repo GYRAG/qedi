@@ -5,8 +5,8 @@ import { date } from "./format";
 import type { IconName, ShapeName } from "./icons";
 import { ApprovalScreen } from "./screens/ApprovalScreen";
 import { HistoryScreen } from "./screens/HistoryScreen";
-import { RulesScreen } from "./screens/RulesScreen";
-import { t } from "./strings";
+import { AccountScreen } from "./screens/AccountScreen";
+import { t, accountText } from "./strings";
 
 const TABS = ["rules", "approvals", "history"] as const;
 type Tab = (typeof TABS)[number];
@@ -79,27 +79,19 @@ export function App() {
             {TABS.map((name) => link(name, false))}
           </nav>
           <span className="who">
-            {/* In mock mode there is no passkey yet, so the header says "demo" and makes no passkey claim. */}
-            {api.mode === "mock" ? (
-              <span className="q-status">{t.demo}</span>
-            ) : (
-              <span className="safe">
-                <Icon name="shield" size="sm" />
-                {t.passkey.protected}
-              </span>
-            )}
+            <span className="q-status">{t.demo}</span>
           </span>
         </div>
       </header>
 
       <main className="wrap">
         <div className="pagehead">
-          <h1>{t.titles[tab]}</h1>
+          <h1>{tab === "rules" ? accountText.heading : t.titles[tab]}</h1>
           <span className="today">{date(new Date().toISOString())}</span>
         </div>
         {api.mode === "mock" && <p className="mock-note">{t.mockBanner}</p>}
 
-        {tab === "rules" && <RulesScreen tick={tick} onChange={refresh} />}
+        {tab === "rules" && <AccountScreen tick={tick} onChange={refresh} />}
         {tab === "approvals" && <ApprovalScreen tick={tick} onChange={refresh} />}
         {tab === "history" && <HistoryScreen tick={tick} onChange={refresh} />}
       </main>
