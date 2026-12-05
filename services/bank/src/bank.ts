@@ -633,18 +633,15 @@ export function createBank(deps: BankDeps) {
     return { state: next.state };
   }
 
-  // An analyst's outcome for a payment in doubt (POST /api/payments/:id/reconcile). When it names a
-  // TBC payment, TBC's own record has to agree: same amount, GEL, and the status the analyst claims.
+  // An analyst's outcome for a payment in doubt (POST /api/payments/:id/reconcile). It names TBC's payment,
+  // and TBC's own record has to agree: same amount, GEL, and the status the analyst claims. Without that
+  // record the payment stays unknown and keeps its reservation, since TBC may still hold the money.
   async function reconcileChecked(paymentId: string, body: unknown) {
     const { outcome, tbc_pay_id } = parseReconcile(body);
     const p = getPayment(paymentId);
     if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
     if (p.state !== "unknown") return reconcile(paymentId, body); // refused there, with its audit event
-    if (!tbc_pay_id) {
-      if (outcome === "held") throw new BankError(400, "INVALID_REQUEST", "A hold needs TBC's payment id");
-      // TBC has no lookup by our id, so a hold whose answer was lost can only be closed on the analyst's word.
-      return reconcile(paymentId, body);
-    }
+    if (!tbc_pay_id) throw new BankError(400, "INVALID_REQUEST", "Name TBC's payment id: only TBC's record settles a payment in doubt");
     let record;
     try {
       record = await rail.details(tbc_pay_id);
@@ -683,17 +680,30 @@ export function createBank(deps: BankDeps) {
     return { ok: true };
   }
 
+  // GET /api/shops: every shop and its flag, so the console doesn't depend on the feed's last 50 events.
+  function listShops() {
+    const flags = new Map((db.prepare("SELECT shop_id, reason, at FROM flagged_shops").all() as { shop_id: string; reason: string; at: string }[])
+      .map(f => [f.shop_id, { at: f.at, reason: f.reason }]));
+    return SHOP_IDS.map(shop_id => ({ shop_id, flagged: flags.get(shop_id) ?? null }));
+  }
+
   const maskRule = (rule: Rule): Rule => rule.funding.kind === "tbc_saved_card"
     ? { ...rule, funding: { ...rule.funding, rec_id: "…" + rule.funding.rec_id.slice(-4) } }
     : rule;
 
+  const noSavedCard = () => new BankError(409, "NO_SAVED_CARD", "Save a card first: there's no card for this rule to pay with");
+
   function fundingOf(requested: Rule["funding"]): Rule["funding"] {
-    return deps.savedCard ? { kind: "tbc_saved_card", ...deps.savedCard } : requested;
+    if (deps.savedCard) return { kind: "tbc_saved_card", ...deps.savedCard };
+    // The browser only ever has the card masked. With no saved card to put back, TBC would get "…1234".
+    if (requested.kind === "tbc_saved_card" && requested.rec_id.startsWith("…")) throw noSavedCard();
+    return requested;
   }
 
   // POST /api/rules/draft. The model proposes; code builds the rule on the saved card and writes the summary.
   // The hash covers the full card; the browser gets it masked, and POST /api/rules puts the card back.
   async function draft(body: unknown) {
+    if (!deps.savedCard) throw noSavedCard();
     const parsed = DraftInput.safeParse(body);
     if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
     let result;
@@ -727,11 +737,12 @@ export function createBank(deps: BankDeps) {
     for (const r of db.prepare("SELECT payment_id, signed FROM receipts ORDER BY seq").all() as { payment_id: string; signed: string }[]) {
       receipts.set(r.payment_id, [...(receipts.get(r.payment_id) ?? []), JSON.parse(r.signed) as Signed<Receipt>]);
     }
+    const approvals = new Map((db.prepare("SELECT payment_id, id FROM approvals").all() as { payment_id: string; id: string }[]).map(a => [a.payment_id, a.id]));
     return (db.prepare("SELECT * FROM payments ORDER BY created_at DESC, rowid DESC").all() as PaymentRow[]).map(p => ({
       id: p.id, key_id: p.key_id, rule_id: p.rule_id, state: p.state, reasons: JSON.parse(p.reasons) as ReasonCode[],
       amount_tetri: p.amount_tetri, refunded_tetri: p.refunded_tetri, shop_id: p.shop_id,
       cart: p.cart_json ? JSON.parse(p.cart_json) as Cart : null, tbc_pay_id: p.tbc_pay_id, rail: rail.label,
-      ...(approvalOf(p.id) ? { approval_id: approvalOf(p.id)!.id } : {}),
+      ...(approvals.has(p.id) ? { approval_id: approvals.get(p.id) } : {}),
       created_at: p.created_at, updated_at: p.updated_at, receipts: receipts.get(p.id) ?? [], deliveries: deliveries.get(p.id) ?? [],
     }));
   }
@@ -795,6 +806,6 @@ export function createBank(deps: BankDeps) {
     draft, createRule, confirmRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, searchProducts, createCart,
     requestPayment, reserve, submit, paymentStatus, reconcile, reconcileChecked, listPayments,
     cancelHold: (paymentId: string) => changeHold(paymentId, "cancel"), shopEvent, webauthn,
-    flagShop, unflagShop, onEvent, recentEvents,
+    flagShop, unflagShop, listShops, onEvent, recentEvents,
   };
 }
