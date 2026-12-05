@@ -1,0 +1,405 @@
+// MOCK: the whole bank layer and demo agent, in browser memory, with Georgian demo data.
+// Real: services/bank on :4000 (B) and services/agent on :4200 (A), used when VITE_QEDI_API=live.
+// Nothing here is a real payment check. It only lets the customer app run before the other
+// services exist, and it resets on every page reload.
+
+import { formatGel, type Cart, type CartItem, type DisputeDecision, type PaymentState, type ReasonCode, type Receipt, type Rule, type Signed } from "@qedi/shared";
+import { categoryName } from "../strings";
+import { ApiError, type ApprovalView, type PaymentView, type QediApi, type RuleView, type SavedCard } from "./types";
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+
+type Item = [name: string, category: CartItem["category"], qty: number, unitPriceTetri: number];
+
+// MOCK: the rule summary, written here in the bank's format. Real: services/bank/src/summary.ts
+// writes it from the validated rule, and the customer confirms exactly that text.
+export function mockSummary(rule: Rule): string {
+  const per = rule.period ? (rule.period.kind === "week" ? "კვირაში" : "თვეში") : "";
+  const parts: string[] = [];
+  if (rule.period) parts.push(`${per} ${formatGel(rule.period.budget_tetri)}`);
+  if (rule.total_budget_tetri !== undefined) parts.push(`სულ ${formatGel(rule.total_budget_tetri)}`);
+  if (rule.per_order_max_tetri !== undefined) parts.push(`შეკვეთაზე მაქსიმუმ ${formatGel(rule.per_order_max_tetri)}`);
+  parts.push(`კატეგორიები: ${rule.categories.map((c) => categoryName[c]).join(", ")}`);
+  parts.push(`მაღაზიები: ${rule.shops.join(", ")}`);
+  parts.push(`მოქმედებს ${new Date(Date.parse(rule.expires_at) + 4 * HOUR).toISOString().slice(0, 10)}-მდე`);
+  parts.push(rule.over_limit === "ask" ? "ლიმიტის გადაჭარბებისას შეგეკითხებით" : "ლიმიტის გადაჭარბებისას გადახდა უარყოფილია");
+  return parts.join(" · ");
+}
+
+export interface MockOptions {
+  now?: () => Date;
+  /** Simulated network delay in ms. */
+  delay?: number;
+}
+
+export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptions = {}): QediApi {
+  const t0 = now().getTime();
+  const iso = (offsetMs: number) => new Date(t0 + offsetMs).toISOString();
+  const nowIso = () => now().toISOString();
+  let counter = 0;
+  const id = (prefix: string) => `${prefix}_mock_${++counter}`;
+  let seq = 0;
+
+  const signed = <T>(domain: Signed<T>["domain"], signer: string, payload: T): Signed<T> => ({
+    domain,
+    payload,
+    signer,
+    sig: "MOCK",
+  });
+
+  const cart = (shopId: string, items: Item[], feesTetri: number, expiresAt: string): Signed<Cart> => {
+    const cartItems = items.map(([name, category, qty, unit]) => ({
+      product_id: `prod_${name}`,
+      name,
+      category,
+      qty,
+      unit_price_tetri: unit,
+    }));
+    const total = cartItems.reduce((sum, i) => sum + i.qty * i.unit_price_tetri, 0) + feesTetri;
+    return signed("qedi/cart/v1", shopId, {
+      id: id("cart"),
+      shop_id: shopId,
+      items: cartItems,
+      fees_tetri: feesTetri,
+      total_tetri: total,
+      currency: "GEL",
+      delivery_ref: "addr_demo_home",
+      expires_at: expiresAt,
+    });
+  };
+
+  const receipt = (p: PaymentView, state: PaymentState, at: string): Signed<Receipt> =>
+    signed("qedi/receipt/v1", "bank", {
+      id: id("rcpt"),
+      seq: ++seq,
+      payment_id: p.id,
+      rule_hash: "mock_rule_hash",
+      cart_hash: `mock_hash_${p.cart?.id}`,
+      ...(p.approval_id ? { approval_id: p.approval_id } : {}),
+      amount_tetri: p.amount_tetri,
+      ...(p.refunded_tetri ? { refunded_tetri: p.refunded_tetri } : {}),
+      state,
+      tbc_pay_id: `sim_${p.id}`,
+      at,
+    });
+
+  // The shop-signed carts, by cart id, for approvals (the payment list carries the plain cart).
+  const signedCarts = new Map<string, Signed<Cart>>();
+
+  const payment = (
+    shopId: string,
+    items: Item[],
+    feesTetri: number,
+    state: PaymentState,
+    createdOffset: number,
+    extra: Partial<PaymentView> = {},
+    receiptStates: PaymentState[] = [],
+  ): PaymentView => {
+    const c = cart(shopId, items, feesTetri, iso(createdOffset + 10 * MIN));
+    signedCarts.set(c.payload.id, c);
+    const p: PaymentView = {
+      id: id("pay"),
+      state,
+      reasons: [],
+      shop_id: shopId,
+      cart: c.payload,
+      amount_tetri: c.payload.total_tetri,
+      refunded_tetri: 0,
+      tbc_pay_id: null,
+      rail: "simulator",
+      created_at: iso(createdOffset),
+      updated_at: iso(createdOffset + 5 * MIN),
+      receipts: [],
+      ...extra,
+    };
+    p.receipts = receiptStates.map((s, i) => receipt(p, s, iso(createdOffset + (i + 1) * MIN)));
+    return p;
+  };
+
+  // ---- seed state ---------------------------------------------------------------------------
+
+  let cards: SavedCard[] = [{ rec_id: "rec_••••a91f", masked: "•••• 4417" }];
+
+  const makeRule = (createdOffset: number): Rule => ({
+    id: id("rule"),
+    customer_id: "cus_demo",
+    funding: { kind: "tbc_saved_card", rec_id: cards[0]?.rec_id ?? "rec_••••", masked: cards[0]?.masked ?? "••••" },
+    period: { kind: "month", budget_tetri: 30_000 },
+    per_order_max_tetri: 10_000,
+    categories: ["food", "pharmacy"],
+    shops: ["shop_a", "shop_b", "shop_c"],
+    expires_at: iso(createdOffset + 30 * DAY),
+    over_limit: "ask",
+    created_at: iso(createdOffset),
+  });
+
+  const seeded = makeRule(-7 * DAY);
+  let rule: RuleView | null = {
+    rule: seeded,
+    rule_hash: "mock_rule_hash",
+    summary: mockSummary(seeded),
+    key: { id: "key_mock_demo", agent_id: "agent_demo", status: "active" },
+    remaining: {},
+  };
+
+  const payments: PaymentView[] = [
+    payment(
+      "shop_b",
+      [["ბანანი, 1 კგ", "food", 1, 600], ["იოგურტი", "food", 4, 300], ["კარაქი", "food", 1, 950], ["თაფლი", "food", 1, 750]],
+      0,
+      "refunded",
+      -6 * DAY,
+      { refunded_tetri: 1_200 },
+      ["held", "captured", "refunded"],
+    ),
+    payment(
+      "shop_c",
+      [["ყავა მარცვლად, 1 კგ", "food", 2, 4_200], ["შოკოლადი", "food", 10, 350], ["ჩაი", "food", 3, 500]],
+      600,
+      "declined",
+      -4 * DAY,
+      { reasons: ["CUSTOMER_DECLINED"], approval_id: "appr_mock_old" },
+      ["declined"],
+    ),
+    payment(
+      "shop_a",
+      [["პური", "food", 2, 150], ["რძე, 1 ლ", "food", 2, 390], ["იმერული ყველი, 1 კგ", "food", 1, 1_650],
+        ["ქათამი, 1 კგ", "food", 1, 1_290], ["ბრინჯი", "food", 2, 490], ["მზესუმზირის ზეთი", "food", 1, 800]],
+      0,
+      "captured",
+      -3 * DAY,
+      {},
+      ["held", "captured"],
+    ),
+    payment(
+      "shop_a",
+      [["საქონლის ხორცი, 1 კგ", "food", 1, 2_600]],
+      500,
+      "declined",
+      -2 * DAY,
+      { reasons: ["PAYMENT_DECLINED"] },
+      ["declined"],
+    ),
+    payment(
+      "shop_b",
+      [["პარაცეტამოლი", "pharmacy", 1, 350], ["ვიტამინი C", "pharmacy", 1, 1_450], ["ბინტი", "pharmacy", 2, 275], ["ყავა", "food", 1, 1_900]],
+      0,
+      "held",
+      -1 * DAY,
+      {},
+      ["held"],
+    ),
+    payment(
+      "shop_c",
+      [["მაკარონი", "food", 2, 320], ["პომიდორი, 1 კგ", "food", 1, 560], ["ხაჭო", "food", 2, 450]],
+      200,
+      "unknown",
+      -2 * HOUR,
+    ),
+  ];
+
+  // The refunded payment's dispute, already confirmed by an analyst.
+  const refunded = payments[0]!;
+  refunded.dispute = {
+    id: "disp_mock_1",
+    payment_id: refunded.id,
+    outcome: "shop_refunds",
+    status: "confirmed",
+    reasoning: "იოგურტის ნაცვლად სხვა პროდუქტი მოვიდა. მიწოდების ჩანაწერი ამას ადასტურებს, ამიტომ მაღაზია აბრუნებს 12 ₾-ს.",
+    evidence: [refunded.cart!.id, ...refunded.receipts.map((r) => r.payload.id), "evt_mock_wrong_item"],
+  };
+
+  // The 96 ₾ basket that delivery turned into 104 ₾: waiting for the customer.
+  const pending = payment(
+    "shop_b",
+    [["საქონლის ხორცი, 1 კგ", "food", 1, 2_800], ["ქათამი, 1 კგ", "food", 2, 1_290], ["სულგუნი", "food", 1, 1_750],
+      ["ბოსტნეულის ნაკრები", "food", 1, 1_080], ["პური", "food", 4, 150], ["რძე, 1 ლ", "food", 1, 390], ["კვერცხი, 10 ც", "food", 1, 400]],
+    800,
+    "pending_approval",
+    -1 * MIN,
+  );
+  payments.push(pending);
+
+  let approvals: ApprovalView[] = [approvalFor(pending)];
+
+  function approvalFor(p: PaymentView): ApprovalView {
+    const apprId = id("appr");
+    p.approval_id = apprId;
+    return {
+      id: apprId,
+      payment_id: p.id,
+      cart: signedCarts.get(p.cart!.id)!,
+      grant: {
+        cart_hash: `mock_hash_${p.cart!.id}`,
+        rule_hash: "mock_rule_hash",
+        key_id: rule?.key?.id ?? "key_mock_demo",
+        amount_tetri: p.amount_tetri,
+        expires_at: p.cart!.expires_at,
+      },
+      reasons: ["OVER_PER_ORDER"],
+    };
+  }
+
+  // ---- helpers ------------------------------------------------------------------------------
+
+  // MOCK budget math for display only. Real: the bank's ledger (B), in one transaction.
+  const held = (p: PaymentView): number =>
+    p.state === "reserved" || p.state === "submitting" || p.state === "unknown" || p.state === "held" ? p.amount_tetri : 0;
+  const spent = (p: PaymentView): number =>
+    p.state === "captured" ? p.amount_tetri : p.state === "refunded" ? p.amount_tetri - (p.refunded_tetri ?? 0) : 0;
+
+  const withRemaining = (r: RuleView): RuleView => {
+    const counted = payments.filter((p) => p.created_at >= r.rule.created_at);
+    const usage = {
+      held_tetri: counted.reduce((sum, p) => sum + held(p), 0),
+      spent_tetri: counted.reduce((sum, p) => sum + spent(p), 0),
+    };
+    if (!r.rule.period) return { ...r, remaining: {} };
+    return {
+      ...r,
+      remaining: { period_tetri: r.rule.period.budget_tetri - usage.held_tetri - usage.spent_tetri },
+      period_usage: usage,
+    };
+  };
+
+  const setState = (p: PaymentView, state: PaymentState, reasons: ReasonCode[] = []) => {
+    p.state = state;
+    p.reasons = reasons;
+    p.updated_at = nowIso();
+    p.receipts.push(receipt(p, state, p.updated_at));
+  };
+
+  const find = (paymentId: string): PaymentView => {
+    const p = payments.find((x) => x.id === paymentId);
+    if (!p) throw new Error(`MOCK: unknown payment ${paymentId}`);
+    return p;
+  };
+
+  const revoke = () => {
+    if (!rule?.key || rule.key.status === "revoked") return;
+    rule.key = { ...rule.key, status: "revoked", revoked_at: nowIso() };
+    for (const p of payments) {
+      if (p.state === "reserved") setState(p, "released", ["KEY_REVOKED"]);
+      if (p.state === "pending_approval") setState(p, "declined", ["KEY_REVOKED"]);
+    }
+    approvals = [];
+  };
+
+  const reply = <T>(value: T): Promise<T> =>
+    new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), delay));
+
+  // ---- API ----------------------------------------------------------------------------------
+
+  return {
+    mode: "mock",
+
+    listCards: () => reply(cards),
+
+    saveCard() {
+      // MOCK: no TBC page. Real: the bank returns TBC's (or the TBC simulator's) save-card page.
+      cards = [{ rec_id: "rec_••••c27b", masked: "•••• 4417" }];
+      return reply({ approval_url: "" });
+    },
+
+    removeCard() {
+      const stopped = rule?.key && rule.key.status === "active" ? [rule.key.id] : [];
+      revoke();
+      cards = [];
+      return reply({ ok: true, stopped_keys: stopped });
+    },
+
+    draftRule(text) {
+      // MOCK: always the same rule. Real: A's rule converter (Claude) drafts it, B's code validates it.
+      if (text.trim().length < 12) {
+        return reply({ needs_clarification: "რამდენის დახარჯვა შეუძლია ასისტენტს, რაში და რა პერიოდში?" });
+      }
+      const drafted = makeRule(0);
+      return reply({ rule: drafted, summary: mockSummary(drafted), rule_hash: "mock_rule_hash" });
+    },
+
+    agentIdentity: () => reply({ agent_id: "agent_demo", public_key: "MOCK_PUBLIC_KEY" }),
+
+    // MOCK: no passkey prompt. Real: WebAuthn assertion over the bank's challenge.
+    confirmWithPasskey: () => reply({ mock_assertion: true }),
+
+    async createRule({ rule: newRule, agent_id }) {
+      // Like services/bank: one active key per customer, so the old key must be revoked first.
+      if (rule?.key?.status === "active") throw new ApiError("KEY_EXISTS", "Revoke the active agent key before creating a new rule");
+      const keyId = id("key");
+      rule = {
+        rule: { ...newRule, id: id("rule"), created_at: nowIso() },
+        rule_hash: "mock_rule_hash",
+        summary: mockSummary(newRule),
+        key: { id: keyId, agent_id, status: "active" },
+        remaining: {},
+      };
+      return reply({ rule_id: rule.rule.id, key_id: keyId, secret: `agk_mock_${keyId}` });
+    },
+
+    handKeyToAgent: () => reply({ ok: true }),
+
+    listRules: () => reply(rule ? [withRemaining(rule)] : []),
+
+    revokeKey() {
+      revoke();
+      return reply({ ok: true, held_payment_ids: payments.filter((p) => p.state === "held").map((p) => p.id) });
+    },
+
+    listApprovals: () => reply(approvals),
+
+    async answerApproval(approvalId, { approve }) {
+      const appr = approvals.find((a) => a.id === approvalId);
+      if (!appr) throw new Error(`MOCK: unknown approval ${approvalId}`);
+      approvals = approvals.filter((a) => a.id !== approvalId);
+      const p = find(appr.payment_id);
+      if (!approve) {
+        setState(p, "declined", ["CUSTOMER_DECLINED"]);
+      } else if (rule?.key?.status !== "active") {
+        setState(p, "declined", ["KEY_REVOKED"]); // hard checks re-run before reserving
+      } else {
+        // MOCK: the simulator holds at once. Real: the bank's checks and the TBC adapter. A receipt
+        // for each state, as the bank writes them.
+        setState(p, "reserved");
+        setState(p, "submitting");
+        setState(p, "held");
+      }
+      return reply({
+        payment_id: p.id,
+        status: p.state === "held" ? "approved" : "declined",
+        reasons: p.reasons,
+        approval_id: approvalId,
+      });
+    },
+
+    listPayments: () => reply(payments),
+
+    async cancelHold(paymentId) {
+      const p = find(paymentId);
+      if (p.state === "held") setState(p, "released");
+      return reply({ state: p.state });
+    },
+
+    async fileDispute({ payment_id, text }) {
+      // MOCK: a keyword stands in for A's dispute agent. An analyst still confirms in the console.
+      const p = find(payment_id);
+      const notDelivered = /არ მო|never|not deliver/i.test(text);
+      const decision: DisputeDecision = {
+        id: id("disp"),
+        payment_id,
+        outcome: notDelivered ? "shop_refunds" : "human_review",
+        status: "recommended",
+        reasoning: notDelivered
+          ? "მაღაზიისგან მიწოდების დადასტურება არ არის, ამიტომ რეკომენდაციაა, რომ მაღაზიამ თანხა დააბრუნოს."
+          : "მტკიცებულება საკმარისი არ არის. საქმეს ანალიტიკოსი განიხილავს.",
+        evidence: [...(p.cart ? [p.cart.id] : []), ...p.receipts.map((r) => r.payload.id)],
+      };
+      p.dispute = decision;
+      return reply(decision);
+    },
+
+    // MOCK: no Solana call. Real: GET /api/receipts/:id/verify checks the devnet seal.
+    verifyReceipt: () => reply({ ok: true, merkle_root: "mock_merkle_root", solana_tx: "", seal: "pending" as const }),
+  };
+}

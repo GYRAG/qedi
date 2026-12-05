@@ -5,10 +5,11 @@
   "scripts": {
     "dev": "vite --configLoader runner",
     "build": "vite build --configLoader runner",
-    "check": "tsc --noEmit -p ."
+    "check": "tsc --noEmit -p . && tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@qedi/shared": "*",
+    "@simplewebauthn/browser": "^14.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

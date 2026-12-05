@@ -1,0 +1,112 @@
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { api } from "./api";
+import { Icon, Shape, useLoad } from "./components/ui";
+import { date } from "./format";
+import type { IconName, ShapeName } from "./icons";
+import { ApprovalScreen } from "./screens/ApprovalScreen";
+import { HistoryScreen } from "./screens/HistoryScreen";
+import { RulesScreen } from "./screens/RulesScreen";
+import { t } from "./strings";
+
+const TABS = ["rules", "approvals", "history"] as const;
+type Tab = (typeof TABS)[number];
+
+// Each tab's icon sits on its own shape and colour, as in the design system's tab bar.
+const TAB_LOOK: Record<Tab, { icon: IconName; shape: ShapeName; color: string }> = {
+  rules: { icon: "tune", shape: "arch", color: "var(--q-lime)" },
+  approvals: { icon: "bag", shape: "stamp", color: "var(--q-peach)" },
+  history: { icon: "list", shape: "ticket", color: "var(--q-lilac)" },
+};
+
+const POLL_MS = 4_000;
+
+const tabFromHash = (): Tab => {
+  const hash = window.location.hash.slice(1);
+  return (TABS as readonly string[]).includes(hash) ? (hash as Tab) : "rules";
+};
+
+export function App() {
+  const [tab, setTab] = useState<Tab>(tabFromHash);
+  const [tick, setTick] = useState(0);
+  const refresh = useCallback(() => setTick((n) => n + 1), []);
+
+  // Poll so a new approval request or a payment update shows up without a reload.
+  // TODO(bank): switch to a server-sent events stream if the bank offers one for customers.
+  useEffect(() => {
+    const timer = setInterval(refresh, POLL_MS);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  useEffect(() => {
+    const onHash = () => {
+      setTab(tabFromHash());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const { data: approvals } = useLoad(() => api.listApprovals(), tick);
+  const waiting = approvals?.length ?? 0;
+
+  const link = (name: Tab, mobile: boolean) => (
+    <a
+      key={name}
+      href={`#${name}`}
+      aria-current={name === tab ? "page" : undefined}
+      style={mobile ? ({ "--tab": TAB_LOOK[name].color } as CSSProperties) : undefined}
+    >
+      {mobile && (
+        <span className="tab-art">
+          <Shape shape={TAB_LOOK[name].shape} />
+          <Icon name={TAB_LOOK[name].icon} />
+        </span>
+      )}
+      <span>{t.tabs[name]}</span>
+      {name === "approvals" && waiting > 0 && <span className="count">{waiting}</span>}
+    </a>
+  );
+
+  return (
+    <div className="app q-surface">
+      <header className="top">
+        <div className="wrap top-row">
+          <span className="brand">
+            {t.brand}
+            <i>.</i>
+          </span>
+          <nav className="nav" aria-label={t.navLabel}>
+            {TABS.map((name) => link(name, false))}
+          </nav>
+          <span className="who">
+            {/* In mock mode there is no passkey yet, so the header says "demo" and makes no passkey claim. */}
+            {api.mode === "mock" ? (
+              <span className="q-status">{t.demo}</span>
+            ) : (
+              <span className="safe">
+                <Icon name="shield" size="sm" />
+                {t.passkey.protected}
+              </span>
+            )}
+          </span>
+        </div>
+      </header>
+
+      <main className="wrap">
+        <div className="pagehead">
+          <h1>{t.titles[tab]}</h1>
+          <span className="today">{date(new Date().toISOString())}</span>
+        </div>
+        {api.mode === "mock" && <p className="mock-note">{t.mockBanner}</p>}
+
+        {tab === "rules" && <RulesScreen tick={tick} onChange={refresh} />}
+        {tab === "approvals" && <ApprovalScreen tick={tick} onChange={refresh} />}
+        {tab === "history" && <HistoryScreen tick={tick} onChange={refresh} />}
+      </main>
+
+      <nav className="mnav" aria-label={t.navLabel}>
+        {TABS.map((name) => link(name, true))}
+      </nav>
+    </div>
+  );
+}
