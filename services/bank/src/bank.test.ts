@@ -199,6 +199,7 @@ test("an analyst's reconcile has to agree with TBC's own record", async () => {
   const refused = (body: object, code: string) => assert.rejects(s.bank.reconcileChecked(lost, body), { code });
 
   await refused({ outcome: "held" }, "INVALID_REQUEST");                          // a hold needs TBC's id
+  await refused({ outcome: "declined" }, "INVALID_REQUEST");                      // and so does a decline: TBC may hold the money
   await refused({ outcome: "held", tbc_pay_id: "tbc_x" }, "RECORD_MISMATCH");     // TBC has no such payment
   s.rail.records.set("tbc_x", record({ amount_tetri: 6_000 }));
   await refused({ outcome: "held", tbc_pay_id: "tbc_x" }, "RECORD_MISMATCH");     // another amount
@@ -219,8 +220,10 @@ test("an analyst's reconcile has to agree with TBC's own record", async () => {
 
   const another = (await s.pay(s.request(s.makeCart([item("food", 7_000)])))).payment_id;
   await assert.rejects(s.bank.reconcileChecked(another, { outcome: "held", tbc_pay_id: "tbc_x" }), { code: "TBC_PAYMENT_TAKEN" });
-  assert.deepEqual(await s.bank.reconcileChecked(another, { outcome: "declined" }), { state: "declined" });
-  assert.equal(s.bank.limits(s.key_id).remaining.period_tetri, 13_000);
+  assert.equal(s.bank.limits(s.key_id).remaining.period_tetri, 6_000);
+  s.rail.records.set("tbc_y", record({ tbc_pay_id: "tbc_y", status: "failed" }));
+  assert.deepEqual(await s.bank.reconcileChecked(another, { outcome: "declined", tbc_pay_id: "tbc_y" }), { state: "declined" });
+  assert.equal(s.bank.limits(s.key_id).remaining.period_tetri, 13_000);         // TBC's failure frees the budget
 });
 
 test("rules always pay with the saved card; a draft shows it masked and keeps its hash", async () => {
@@ -248,6 +251,24 @@ test("rules always pay with the saved card; a draft shows it masked and keeps it
   const id = createBank(o.deps).createRule({ rule: baseRule, agent_id: "agent_demo", agent_public_key: o.agentPublicKey }).rule_id;
   const json = (o.deps.db.prepare("SELECT json FROM rules WHERE id = ?").get(id) as { json: string }).json;
   assert.deepEqual(JSON.parse(json).funding, { kind: "tbc_saved_card", ...savedCard });
+});
+
+test("with no saved card, a draft and a rule on the masked card are refused", async () => {
+  const k = makeDeps({ ruleModel: async () => { throw new Error("the model isn't called"); } });
+  const bank = createBank(k.deps);
+  await assert.rejects(bank.draft({ text: "სურსათზე თვეში 300 ლარი" }), { code: "NO_SAVED_CARD" });
+  const masked = { ...baseRule, funding: { kind: "tbc_saved_card" as const, rec_id: "…1234", masked: "•••• 1234" } };
+  assert.throws(() => bank.createRule({ rule: masked, agent_id: "agent_demo", agent_public_key: k.agentPublicKey }), { code: "NO_SAVED_CARD" });
+  assert.equal((k.deps.db.prepare("SELECT COUNT(*) AS n FROM rules").get() as { n: number }).n, 0);
+});
+
+test("the shop list shows each shop's flag until an analyst clears it", () => {
+  const s = setup();
+  assert.deepEqual(s.bank.listShops(), [{ shop_id: "shop_a", flagged: null }, { shop_id: "shop_b", flagged: null }, { shop_id: "shop_c", flagged: null }]);
+  s.bank.flagShop("shop_c", "instruction in a listing");
+  assert.deepEqual(s.bank.listShops()[2], { shop_id: "shop_c", flagged: { at: T0.toISOString(), reason: "instruction in a listing" } });
+  s.bank.unflagShop("shop_c");
+  assert.equal(s.bank.listShops()[2].flagged, null);
 });
 
 const ASK = { over_limit: "ask", per_order_max_tetri: 10_000 } as const;
@@ -278,6 +299,7 @@ test("over the limit with ask: the customer approves this exact cart, once, and 
   const approved = await s.bank.answerApproval(a.id, { approve: true });
   assert.deepEqual([approved.status, approved.reasons, approved.approval_id], ["approved", [], a.id]);
   const p = s.bank.listPayments().find(x => x.id === asked.payment_id)!;
+  assert.equal(p.approval_id, a.id);
   assert.deepEqual(p.receipts.map(r => [r.payload.state, r.payload.approval_id]),
     [["pending_approval", undefined], ["reserved", a.id], ["submitting", a.id], ["held", a.id]]);
   assert.equal(s.bank.limits(s.key_id).remaining.period_tetri, 30_000 - 10_400);
