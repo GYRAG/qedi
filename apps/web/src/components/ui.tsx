@@ -192,6 +192,9 @@ export function Button({
 /**
  * A modal dialog (q-dialog). It opens when mounted; Escape, the close button or a click on the
  * backdrop closes it and calls onClose, so the parent can unmount it.
+ *
+ * The content can set a close warning through `guard`. While one is set, every way of closing
+ * (×, Escape, backdrop, the content's own close) first asks "close anyway?" in the dialog.
  */
 export function Dialog({
   title,
@@ -205,14 +208,23 @@ export function Dialog({
   label?: string;
   onClose: () => void;
   className?: string;
-  children: (close: () => void) => ReactNode;
+  children: (close: () => void, guard: (warning?: string) => void) => ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const warningRef = useRef<string | undefined>(undefined);
+  const [warning, setWarning] = useState<string | undefined>(undefined);
+  const [asking, setAsking] = useState(false);
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
-  const close = useCallback(() => ref.current?.close(), []);
+  const guard = useCallback((next?: string) => {
+    warningRef.current = next;
+    setWarning(next);
+    if (!next) setAsking(false);
+  }, []);
+  const forceClose = useCallback(() => ref.current?.close(), []);
+  const close = useCallback(() => (warningRef.current ? setAsking(true) : ref.current?.close()), []);
 
   return (
     <dialog
@@ -220,6 +232,20 @@ export function Dialog({
       className={className ? `q-dialog ${className}` : "q-dialog"}
       aria-label={title ?? label}
       onClose={onClose}
+      // Escape asks first while a warning is set. Cancelling the keydown stops the close request;
+      // the cancel handler covers browsers that send it anyway.
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && warningRef.current) {
+          e.preventDefault();
+          setAsking(true);
+        }
+      }}
+      onCancel={(e) => {
+        if (warningRef.current) {
+          e.preventDefault();
+          setAsking(true);
+        }
+      }}
       onClick={(e) => {
         // Only a click on the backdrop closes it. The dialog's own padding is the dialog element
         // too, so check the point is outside its box: a stray click must not lose a shown secret.
@@ -233,7 +259,20 @@ export function Dialog({
         <Icon name="cross" />
       </button>
       {title && <h2 className="dialog-title">{title}</h2>}
-      {children(close)}
+      {asking && warning && (
+        <div className="confirm q-rise" role="alert">
+          <p>{warning}</p>
+          <div className="row-actions">
+            <Button tone="danger" className="solid" onClick={forceClose}>
+              {t.closeAnyway}
+            </Button>
+            <Button tone="quiet" autoFocus onClick={() => setAsking(false)}>
+              {t.stay}
+            </Button>
+          </div>
+        </div>
+      )}
+      {children(close, guard)}
     </dialog>
   );
 }

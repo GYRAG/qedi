@@ -3,7 +3,7 @@
 
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { budgetView } from "../view";
+import { approvedByCustomer, budgetView } from "../view";
 import { createMockApi } from "./mock";
 
 const fresh = () => createMockApi({ delay: 0 });
@@ -75,4 +75,15 @@ test("the drafted rule comes with a summary in the bank's format", async () => {
   assert.ok("rule" in draft);
   assert.match(draft.summary, /შეკვეთაზე მაქსიმუმ 100\.00₾/);
   assert.ok(draft.summary.includes(" · "));
+});
+
+test("an approved payment carries a reserved receipt, so it shows as approved", async () => {
+  const api = fresh();
+  const [approval] = await api.listApprovals();
+  assert.ok(approval);
+  await api.answerApproval(approval.id, { approve: true });
+  const paid = (await api.listPayments()).find((p) => p.id === approval.payment_id);
+  assert.ok(paid);
+  assert.deepEqual(paid.receipts.map((r) => r.payload.state).slice(-3), ["reserved", "submitting", "held"]);
+  assert.equal(approvedByCustomer(paid), true);
 });

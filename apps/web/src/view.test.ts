@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import type { Cart, Rule } from "@qedi/shared";
+import type { Cart, PaymentState, Rule } from "@qedi/shared";
 import { gel } from "./format";
 import { reasonLabel } from "./strings";
 import { approvedByCustomer, categoryGlyph, glyphFor, paymentStatus, ruleLines, summaryParts } from "./view";
@@ -85,11 +85,15 @@ test("a cart with an unknown category gets the 'other' icon, never a crash", () 
 });
 
 test("the one-time approval badge shows only after the customer said yes", () => {
-  assert.equal(approvedByCustomer({ approval_id: "appr_1", state: "pending_approval" }), false);
-  assert.equal(approvedByCustomer({ approval_id: "appr_1", state: "declined" }), false);
-  assert.equal(approvedByCustomer({ state: "held" }), false);
-  assert.equal(approvedByCustomer({ approval_id: "appr_1", state: "held" }), true);
-  assert.equal(approvedByCustomer({ approval_id: "appr_1", state: "captured" }), true);
+  const states = (...list: PaymentState[]) => list.map((state) => ({ payload: { state } }));
+  // Waiting for an answer, refused, or the cart expired: no "reserved" receipt.
+  assert.equal(approvedByCustomer({ approval_id: "appr_1", receipts: states("pending_approval") }), false);
+  assert.equal(approvedByCustomer({ approval_id: "appr_1", receipts: states("pending_approval", "declined") }), false);
+  // Said yes: pending_approval → reserved, even when TBC declines it afterwards.
+  assert.equal(approvedByCustomer({ approval_id: "appr_1", receipts: states("pending_approval", "reserved", "submitting", "held") }), true);
+  assert.equal(approvedByCustomer({ approval_id: "appr_1", receipts: states("pending_approval", "reserved", "submitting", "declined") }), true);
+  // Within the rule, no approval at all.
+  assert.equal(approvedByCustomer({ receipts: states("reserved", "submitting", "held") }), false);
 });
 
 test("the rule confirmation shows the bank's summary word for word, one term per line", () => {

@@ -359,7 +359,11 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
       } else if (rule?.key?.status !== "active") {
         setState(p, "declined", ["KEY_REVOKED"]); // hard checks re-run before reserving
       } else {
-        setState(p, "held"); // MOCK: reserved → submitting → held in one step, on the simulator
+        // MOCK: the simulator holds at once. Real: the bank's checks and the TBC adapter. A receipt
+        // for each state, as the bank writes them.
+        setState(p, "reserved");
+        setState(p, "submitting");
+        setState(p, "held");
       }
       return reply({
         payment_id: p.id,

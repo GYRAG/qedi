@@ -226,8 +226,9 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
 
       {setupOpen && (
         <Dialog title={t.setup.heading} onClose={() => setSetupOpen(false)}>
-          {(close) => (
+          {(close, guard) => (
             <RuleSetup
+              onGuard={guard}
               replaceKeyId={keyActive ? key?.id : undefined}
               onCreated={onChange}
               onCancel={close}

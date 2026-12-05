@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { RuleGrant } from "@qedi/shared";
 import { api, type AgentIdentity, type DraftResult } from "../api";
 import { Button, ErrorText, Icon, Notice, useAction } from "../components/ui";
@@ -22,17 +22,27 @@ export function RuleSetup({
   onCreated,
   onDone,
   onCancel,
+  onGuard,
 }: {
   /** The active key the new rule replaces. The bank allows one active key, so it is revoked first. */
   replaceKeyId?: string;
   onCreated: () => void;
   onDone: () => void;
   onCancel: () => void;
+  /** Sets or clears the dialog's close warning. */
+  onGuard?: (warning?: string) => void;
 }) {
   const [text, setText] = useState("");
   const [step, setStep] = useState<Step>({ kind: "write" });
   const { busy, error, run } = useAction();
   const handoff = useAction();
+
+  // Until the agent has the key, closing the dialog would lose the only copy of the secret.
+  const unsafeToClose = step.kind === "issued" && step.handoff !== "done";
+  useEffect(() => {
+    onGuard?.(unsafeToClose ? t.setup.closeWarning : undefined);
+    return () => onGuard?.(undefined);
+  }, [unsafeToClose, onGuard]);
 
   // Handing the key to the agent is its own step, retried on its own: if it fails, the key
   // already exists and its secret is on screen, so nothing is lost.

@@ -153,11 +153,12 @@ export const summaryParts = (summary: string): string[] =>
   summary.split(" · ").map((part) => part.trim()).filter(Boolean);
 
 /**
- * The customer said yes to this over-limit payment. Not while it still waits for an answer,
- * and not after a refusal or an expired cart, which both end in "declined".
+ * The customer said yes to this over-limit payment. pending_approval → reserved only happens on
+ * a yes, so a "reserved" receipt proves it, even if TBC later declined the payment. A refusal or
+ * an expired cart goes straight to "declined" and leaves no "reserved" receipt.
  */
-export const approvedByCustomer = (p: { approval_id?: string; state: PaymentState }) =>
-  !!p.approval_id && p.state !== "pending_approval" && p.state !== "declined";
+export const approvedByCustomer = (p: { approval_id?: string; receipts: { payload: { state: PaymentState } }[] }) =>
+  !!p.approval_id && p.receipts.some((r) => r.payload.state === "reserved");
 
 /** Distinct products in a cart ("7 ნივთი"), not the sum of quantities. */
 export const itemCount = (cart: Cart) => cart.items.length;
