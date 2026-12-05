@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { api, ApiError, type PaymentView } from "../api";
-import { applyEvent, endTurn, type ChatItem, type ChatTurn } from "../chat";
+import { applyEvent, endTurn, movedOn, type ChatItem, type ChatTurn } from "../chat";
 import { Button, ErrorText, Icon, Notice, Status, errorText, useAction, useLoad } from "../components/ui";
 import { gel } from "../format";
 import { reasonLabel, shopName, t } from "../strings";
@@ -184,7 +184,7 @@ function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
       const d = item.decision;
       const view = decisionView(d);
       const payment = payments.find((p) => p.id === d.payment_id);
-      const now = payment && payment.state !== stateOf(d.status) ? paymentStatus(payment) : undefined;
+      const now = payment && movedOn(d.status, payment.state) ? paymentStatus(payment) : undefined;
       return (
         <section className="chat-decision" data-tone={view.tone}>
           <header>
@@ -219,7 +219,3 @@ function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
     }
   }
 }
-
-/** The payment state a decision implies when it's made, to tell when the payment has moved on since. */
-const stateOf = (status: "approved" | "pending_approval" | "declined" | "unknown") =>
-  status === "approved" ? "held" : status;
