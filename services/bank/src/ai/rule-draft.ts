@@ -33,7 +33,8 @@ const Proposal = z.strictObject({
 type Proposal = z.infer<typeof Proposal>;
 const Clarification = z.strictObject({ question: z.string().min(1).max(300) });
 
-const amount = { type: "integer", minimum: 1 };
+// No minimum/maximum here: strict tool schemas don't support numeric constraints. Zod checks them in code.
+const amount = { type: "integer" };
 const PROPOSE_TOOL: ToolDef = {
   name: "propose_rule",
   description: "Propose the spending rule you understood. Amounts in tetri (1 ₾ = 100 tetri). Needs total_budget_tetri or period.",
@@ -53,7 +54,7 @@ const PROPOSE_TOOL: ToolDef = {
         type: "object", additionalProperties: false,
         properties: Object.fromEntries(CATEGORIES.map(c => [c, amount])),
       },
-      expires_in_days: { type: "integer", minimum: 1, maximum: 365 },
+      expires_in_days: { type: "integer", description: "1 to 365" },
       over_limit: { type: "string", enum: ["ask", "decline"] },
     },
     required: ["categories", "over_limit"],
@@ -84,14 +85,19 @@ export function claudeRuleModel(client?: Anthropic): CallModel {
   };
 }
 
-/** Builds the full Rule, so the hash returned here is the hash POST /api/rules computes for the same rule. */
-export function buildRule(p: Proposal, now = new Date()): Rule {
+// MOCK: the demo saved card. Real: the rec_id TBC returns after the customer saves a card on TBC's page.
+export const DEMO_FUNDING: Rule["funding"] = { kind: "tbc_saved_card", rec_id: "rec_demo", masked: "•••• 4417" };
+
+/**
+ * Builds the full Rule, so the hash returned here is the hash POST /api/rules computes for the same rule.
+ * The bank passes `funding` from the customer's stored card, so the hash covers the card the payment will use.
+ */
+export function buildRule(p: Proposal, now = new Date(), funding: Rule["funding"] = DEMO_FUNDING): Rule {
   const created_at = now.toISOString();
   return {
     id: newId("rule"),
     customer_id: CUSTOMER_ID,
-    // MOCK: the demo saved card. Real: the rec_id TBC returns after the customer saves a card on TBC's page.
-    funding: { kind: "tbc_saved_card", rec_id: "rec_demo", masked: "•••• 4417" },
+    funding,
     ...(p.total_budget_tetri !== undefined ? { total_budget_tetri: p.total_budget_tetri } : {}),
     ...(p.period ? { period: p.period } : {}),
     ...(p.per_order_max_tetri !== undefined ? { per_order_max_tetri: p.per_order_max_tetri } : {}),
@@ -104,7 +110,7 @@ export function buildRule(p: Proposal, now = new Date()): Rule {
   };
 }
 
-export async function draftRule(text: string, model: CallModel, now = new Date()): Promise<DraftResult> {
+export async function draftRule(text: string, model: CallModel, now = new Date(), funding: Rule["funding"] = DEMO_FUNDING): Promise<DraftResult> {
   const reply = await model({ system: SYSTEM, tools: [PROPOSE_TOOL, CLARIFY_TOOL], messages: [{ role: "user", content: text }] });
 
   // stop_reason first: a refusal or a plain-text answer carries no rule.
@@ -124,6 +130,6 @@ export async function draftRule(text: string, model: CallModel, now = new Date()
     const noBudget = parsed.error.issues.some(i => i.message === "Set a total or a period budget");
     return { needs_clarification: noBudget ? NEEDS_BUDGET : "წესის ნაწილი ვერ გავარჩიე. დააზუსტეთ თანხები და კატეგორიები." };
   }
-  const rule = buildRule(parsed.data, now);
+  const rule = buildRule(parsed.data, now, funding);
   return { rule, summary: summarize(rule), rule_hash: hashOf(rule) };
 }

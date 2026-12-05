@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import type { KeyObject } from "node:crypto";
 import { connectBank, type BankTools } from "./bank-client";
-import { newState, realModel, runAgent, type AgentEvent, type CallModel } from "./agent";
+import { newState, realModel, resetState, runAgent, type AgentEvent, type CallModel } from "./agent";
 
 export interface AgentIdentity { agent_id: string; publicKeyB64u: string; privateKey: KeyObject }
 
@@ -56,6 +56,11 @@ export function buildAgentApp(identity: AgentIdentity, deps: { model?: CallModel
     }
   });
 
-  app.post("/chat/reset", async () => { state = newState(identity.privateKey); return { ok: true }; });
+  // Forgets the conversation but keeps payments still unknown, so the agent can't pay again until the bank resolves them.
+  app.post("/chat/reset", async (_req, reply) => {
+    if (busy) return reply.code(409).send({ error: { code: "BUSY", message: "The agent is still working on the last message" } });
+    state = resetState(state);
+    return { ok: true };
+  });
   return app;
 }
