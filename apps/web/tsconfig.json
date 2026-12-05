@@ -11,8 +11,10 @@
       "DOM.Iterable"
     ],
     "jsx": "react-jsx",
+    "noUncheckedIndexedAccess": true,
     "types": [
-      "vite/client"
+      "vite/client",
+      "node"
     ]
   }
 }
