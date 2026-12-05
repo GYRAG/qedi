@@ -21,7 +21,7 @@ function cleanSchema(s: unknown): unknown {
 
 type OaMsg =
   | { role: "system" | "user"; content: string }
-  | { role: "assistant"; content: string | null; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[] }
+  | { role: "assistant"; content: string | null; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string }; extra_content?: unknown }[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
 /** Our Anthropic-shaped history → OpenAI-shaped messages. */
@@ -35,6 +35,8 @@ export function toOpenAi(system: string, messages: Message[]): OaMsg[] {
       const calls = blocks.filter((b) => b.type === "tool_use").map((b) => ({
         id: b.id as string, type: "function" as const,
         function: { name: b.name as string, arguments: JSON.stringify(b.input ?? {}) },
+        // Gemini 3 needs its thought signature echoed back on the same tool call.
+        ...(b.extra_content ? { extra_content: b.extra_content } : {}),
       }));
       out.push({ role: "assistant", content: text || null, ...(calls.length ? { tool_calls: calls } : {}) });
     } else {
@@ -47,13 +49,13 @@ export function toOpenAi(system: string, messages: Message[]): OaMsg[] {
   return out;
 }
 
-export function fromOpenAi(choice: { finish_reason?: string; message: { content?: string | null; tool_calls?: { id?: string; function: { name: string; arguments: string } }[] } }): ModelReply {
+export function fromOpenAi(choice: { finish_reason?: string; message: { content?: string | null; tool_calls?: { id?: string; function: { name: string; arguments: string }; extra_content?: unknown }[] } }): ModelReply {
   const content: ModelReply["content"] = [];
   if (choice.message.content) content.push({ type: "text", text: choice.message.content });
   for (const c of choice.message.tool_calls ?? []) {
     let input: Record<string, unknown> = {};
     try { input = JSON.parse(c.function.arguments || "{}"); } catch { /* bad JSON: the bank tool will report it */ }
-    content.push({ type: "tool_use", id: c.id || `call_${randomUUID()}`, name: c.function.name, input });
+    content.push({ type: "tool_use", id: c.id || `call_${randomUUID()}`, name: c.function.name, input, ...(c.extra_content ? { extra_content: c.extra_content } : {}) });
   }
   const hasTools = content.some((b) => b.type === "tool_use");
   return { stop_reason: hasTools ? "tool_use" : "end_turn", content };

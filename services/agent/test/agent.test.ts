@@ -116,3 +116,11 @@ test("Gemini adapter maps tool calls and tool results both ways", () => {
   assert.deepEqual(reply.content[0], { type: "tool_use", id: "x", name: "pay_for_cart", input: { cart_id: "cart_1" } });
   assert.equal(fromOpenAi({ message: { content: "გამარჯობა" } }).stop_reason, "end_turn");
 });
+
+test("Gemini thought signatures survive the round trip", () => {
+  const extra = { google: { thought_signature: "sig123" } };
+  const reply = fromOpenAi({ message: { tool_calls: [{ id: "c1", function: { name: "get_my_limits", arguments: "{}" } , extra_content: extra }] } });
+  const back = toOpenAi("s", [{ role: "assistant", content: reply.content }]);
+  const call = (back[1] as { tool_calls: { extra_content?: unknown }[] }).tool_calls[0];
+  assert.deepEqual(call.extra_content, extra);
+});
