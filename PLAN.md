@@ -185,7 +185,7 @@ Signing = take a fingerprint (hash) of the exact data and stamp it with a secret
 | An over-limit approval | — | Customer | Same passkey, for that one cart |
 | The cart: items, per-item category, prices, fees, total, shop ID, expiry | Cart mandate | Shop | Ed25519 (Node built-in `crypto`) |
 | The payment request | — | Agent | Ed25519, agent's registered key |
-| The receipt: rule hash, cart hash, TBC payment ID, time | Payment mandate | Bank | Ed25519 |
+| The receipt: rule hash, cart hash, approval reference (if over-limit), TBC payment ID, time | Payment mandate | Bank | Ed25519 |
 
 **What each signature proves in a dispute**
 
@@ -193,6 +193,10 @@ Signing = take a fingerprint (hash) of the exact data and stamp it with a secret
 - Shop signature: the shop offered these items at this price; the agent couldn't invent a cart.
 - Bank receipt: this payment was made under this rule for this cart.
 - Solana seal: none of the above was changed afterwards, not even by the bank.
+
+**Same-price swaps are caught too.** The receipt binds the exact cart, not just the total. If an item is swapped after the customer signed — even for a different product at the same price (Uno → Nano, both 28₾) — the cart hash changes and the receipt no longer verifies. A budget check alone would miss this, because the total still fits.
+
+**What the seal proves, and what it doesn't.** The seal is tamper-evidence plus a timestamp for off-chain signatures: it proves the rule, cart and receipt existed and were not changed afterwards. It is not on-chain settlement — money moves through TBC — and it does not prove the customer's unspoken intent, only what they signed. Unclear intent still goes to a human (section 13).
 
 **Sealing**
 
@@ -371,6 +375,8 @@ Your platform is the merchant of record. A saved card works only with the mercha
 | Kill the key for good | `POST /v1/tpay/payments/{recId}/delete` |
 | Pay the shop | Split payment if supported on saved-card charges; otherwise payout in our own ledger (mock) |
 
+**Sandbox reality — confirm with the TBC mentor first.** From TBC's public docs, the E-Commerce API has no open self-service sandbox: testing needs a registered merchant, is capped around 100₾, and charges are real (about 1₾). Saved-card execution and split payment need the bank to switch them on. Until the mentor confirms test access, the demo runs against a TBC-shaped simulator that speaks the same endpoints, lifecycle and callback — clearly labelled, test amounts only. Our results will say exactly which calls ran against the bank and which against the simulator.
+
 ```mermaid
 stateDiagram-v2
     [*] --> Held: execution on saved card
@@ -406,7 +412,7 @@ flowchart LR
 
 ## 13. Disputes
 
-The dispute agent gathers evidence with tools; a fixed liability table makes the call when the facts are clear.
+The dispute agent gathers evidence with tools; a fixed liability table makes the call when the facts are clear. Because the rule and cart are signed by the customer and the shop and sealed on Solana, the case is settled on what each side actually signed — not on the bank's own database, which only one party controls. This protects the customer from a silent swap and the shop from a false claim.
 
 ```mermaid
 flowchart TD
@@ -506,7 +512,7 @@ Measure real numbers live. Don't make them up.
 |---|---|
 | Claude agents, MCP servers, filter, payment checks, budgets | Shops and catalogs (fictional) |
 | Passkeys and Ed25519 signatures | Delivery events |
-| TBC sandbox: saved card, hold, capture, refund (if the sandbox allows) | Shop payouts, if split doesn't work on saved-card charges |
+| TBC sandbox: the calls the mentor enables (saved card, hold, capture, refund) | TBC-shaped simulator for the rest, labelled; shop payouts if split is off |
 | Solana devnet seals (and USDC allowance) | USDC-to-lari conversion |
 | Attack suite and scorecard | Agent pocket (sub-account) |
 | | All money (sandbox and devnet only) |
@@ -606,6 +612,9 @@ Create the repo today: the brief bans projects started before the hackathon, and
 | Who's liable? | The record shows what was agreed and what happened; fixed rules assign who pays; unclear cases go to a human |
 | Can a tricked agent buy junk within the rules? | Yes. Damage is capped by the budget and refundable; the filter and allowed-shops list cut the odds |
 | Doesn't the record just prove what was signed, not what the person wanted? | Correct. We decide whether the purchase matched what was signed, not intent. Clear cases are automatic, unclear ones go to a human |
+| Isn't a same-price swap invisible to a budget check? | Yes, so we bind the exact cart, not just the total. Swapping Uno for a same-price Nano after signing changes the cart hash and fails |
+| What does Solana actually add? | A tamper-evident timestamp of the signatures — no money moves on-chain. It makes disputes neutral; it is not the payment rail |
+| Is this really running on TBC? | Only the calls the mentor enables; the rest runs on a labelled TBC-shaped simulator with test amounts. We say exactly which is which |
 | Merchant category codes are too rough | We don't use them; categories come per item in the shop-signed cart |
 | Banks won't trust third parties | The bank runs it, as its own feature, under its own license |
 | Visa and Mastercard are building this | For card networks. Local rails and small Georgian shops are the gap the brief names; we can work alongside their agent tokens |
