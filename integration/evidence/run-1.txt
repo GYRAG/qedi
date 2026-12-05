@@ -1,0 +1,11 @@
+Qedi | LOCAL SIMULATOR
+FIXTURES: reactive model (not live Claude), authorization core, shop/delivery, identities, local keys.
+REAL: ShoppingAgent loop -> PaymentAuthority -> PaymentEngine -> TbcClient/loopback HTTP -> Rust receipt adapter.
+10400 tetri -> OVER_PER_ORDER; simulator holds=0
+New cart=cart_ac2d8067-16b2-478c-98be-dc8e6bd64d09; 9600 tetri -> held -> captured; holds=1, captures=1
+Receipt matches stored payment/cart/amount/state: PASS; signature=PASS; local Merkle proof=PASS; 9600->10400 tamper=REJECTED
+Refund + same operation replay: simulator refunds=1; refunded=9600 tetri
+Lost hold response: unknown; status reads=2; simulator holds=1
+Agent tools: get_my_limits -> search_products -> create_cart -> request_payment -> refusal:OVER_TASK_BUDGET -> search_products -> create_cart -> request_payment
+Unknown tools: get_my_limits -> search_products -> create_cart -> search_products -> create_cart -> request_payment -> get_payment_status -> get_payment_status
+PASS | trace + signed receipt + source fields + proof: integration/output/latest.json

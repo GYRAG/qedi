@@ -11,6 +11,8 @@ export interface Host {
   preparePayment(cart: ObjectValue): Promise<ObjectValue>;
   // Must durably mark this task submitted BEFORE the bank call. Reject reused tasks.
   claimSubmission(): Promise<void>;
+  // Optional bank-side record of a quote rejected locally; must never dispatch money.
+  recordBudgetDecline?(cart: ObjectValue): Promise<{ reasons: string[] }>;
 }
 const object = (properties: ObjectValue) => ({ type: 'object', properties,
   required: Object.keys(properties), additionalProperties: false });
@@ -102,7 +104,10 @@ export class ShoppingAgent {
         if (!signed) throw new Error('CART_UNKNOWN');
         const c = signed.payload;
         if (Date.parse(c.expires_at) <= Date.now()) throw new Error('CART_EXPIRED');
-        if (c.total_tetri > this.host.max_tetri) return { error: 'OVER_TASK_BUDGET', find_alternative: true };
+        if (c.total_tetri > this.host.max_tetri) {
+          const refusal = await this.host.recordBudgetDecline?.(structuredClone(signed));
+          return { error: 'OVER_TASK_BUDGET', reasons: refusal?.reasons ?? ['OVER_TASK_BUDGET'], find_alternative: true };
+        }
         const request = await this.host.preparePayment(structuredClone(signed));
         await this.host.claimSubmission();
         this.attempted = true;

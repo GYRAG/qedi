@@ -1,0 +1,9 @@
+{
+  "extends": "../services/agent/tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "typeRoots": ["../services/agent/node_modules/@types"]
+  },
+  "include": ["*.mts", "../services/receipt-engine/receipt.mjs"]
+}

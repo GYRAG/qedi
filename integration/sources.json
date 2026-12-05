@@ -1,0 +1,10 @@
+{
+  "payment": { "source": "C:/Users/gagan/Desktop/qedi-engine", "commit": "e5f4e71218e89cd424eeb7f4954129bb841490a2" },
+  "receipt": { "source": "C:/Users/gagan/Desktop/hackaton/qedi-receipts-codex", "commit": "bf6d39f390d449acff22daa062ec007bfc73f6ae" },
+  "agent": {
+    "source": "C:/Users/gagan/Desktop/qedi-engine/services/agent",
+    "original_status": "untracked; no source commit exists",
+    "snapshot_commit_in_integration_clone": "736cb37b8edd856764bd9971e450ebe75886e5a2",
+    "note": "Unchanged source copied without node_modules and committed only in the new clone before integration changes."
+  }
+}
