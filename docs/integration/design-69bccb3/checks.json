@@ -1,0 +1,24 @@
+{
+  "commit": "69bccb33baaf1bbf64d149a9c3acca3c01d76ab2",
+  "npm_run_check": {
+    "tests": 199,
+    "workspace_counts": [
+      7,
+      15,
+      93,
+      3,
+      9,
+      64,
+      2,
+      6
+    ],
+    "failures": 0
+  },
+  "web_build": "PASS",
+  "smoke": {
+    "tests": 11,
+    "failures": 0
+  },
+  "clean_checkout": true,
+  "reduced_motion": "code inspected; OS-level and emulated runtime behavior untested"
+}

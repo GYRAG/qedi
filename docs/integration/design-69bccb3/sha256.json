@@ -1,0 +1,20 @@
+{
+  "before-rule-390.jpg": "ff3b719b58cb2efa50f1dd0ef69c811fb42edc90020bf8f17b28800f31327fdd",
+  "before-rule-1280.jpg": "8303f235aa7fd9aff567d60717d9e53dac27ee5b404f97cb7c63759f0206aacd",
+  "after-rule-390.jpg": "91ee5de80d08b36586acfb09a224f8977ef31da737c3e773884e34f41509eb71",
+  "after-rule-1280.jpg": "519347742ada44d7266bba115e49f08679f6b430c0b6fbff7224a789ef5274db",
+  "before-held-390.jpg": "9b56f73993cd0c7503361e73acfb21327f4e88971b5da8053ea956bdb451ff4f",
+  "before-held-1280.jpg": "8723e52eed1a5b725447c29720cc90fae5d30acb1c088bf96279afaf91713c92",
+  "before-paid-390.jpg": "a53906175cbcd9f52a64dfbef7b2cdb1dd9931880f11c4f3b8de8a2c06e7cfd7",
+  "before-paid-1280.jpg": "65ca63d08a93fa738b99df0525b0822ed53baa7d61997ff5078b9b8157922c81",
+  "after-held-390.jpg": "cd25e3750f8a5fc5cacbbcb4a9951b2a8708b5f36e54551195950c5097b97407",
+  "after-held-1280.jpg": "ebf2b2e623233356a5b7848a7d99a621a37db0881683a1bbf192cffe33af7d81",
+  "after-paid-390.jpg": "87af6c2c05988494cb53935f5cca1c2efe46c9b5ab357ef88236f4d68e4fa30e",
+  "after-paid-1280.jpg": "44f5484bdb4cd3909cad8546cc60243da939d92a15888c9911822104d4db3b6a",
+  "after-verified-390.jpg": "1da0bfb05cf426b7b463c244b2bc64fc040a78256fdf2d4de11c93f1af2868fa",
+  "after-verified-1280.jpg": "bb447f5daacfc41bbb88604aaf12dec878e2059f0c0255856cf3cabc5867a824",
+  "after-retry-390.jpg": "a826134919331ae18ba8d251b7a15f23ddc8a7f2af42bf6cf254e65a6bd9ece3",
+  "after-retry-1280.jpg": "14e8a4db7731dea50df2390699615c53be808582c8fd41a4f96a5fee3fcb84f7",
+  "geometry.json": "7db409db9e1c206341555cae6a0f5913fb2a6c56888d3ee28e2a69fe61175f17",
+  "viewports.json": "832f7832892acdadb525cbb97af5b472e33ab1d50308d92de42acaf41efc451b"
+}

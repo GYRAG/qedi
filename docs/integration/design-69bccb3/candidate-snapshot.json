@@ -1,0 +1,38 @@
+[
+  {
+    "path": "apps/web/src/app.css",
+    "sha256": "ea7ce577f366c663fbdc2a34f6e34c5dedd6b76836d92f61b9aa54e061dcc38b"
+  },
+  {
+    "path": "apps/web/src/components/ui.tsx",
+    "sha256": "6e79d7fb999d04ef8a2bb34c3adae8b49929755bb6170f1c1d07803824437536"
+  },
+  {
+    "path": "apps/web/src/screens/ChatScreen.tsx",
+    "sha256": "66b63614b7affad668ae6bd52c74e743009e1ed196b4c3e100df233f0a181619"
+  },
+  {
+    "path": "apps/web/src/screens/PaymentDetail.tsx",
+    "sha256": "0167edcbcd7d3315be87a294b7332c903039f09168b7b6a6024d72ddcae95199"
+  },
+  {
+    "path": "apps/web/src/screens/RuleSetup.tsx",
+    "sha256": "2f4ea035e9dd65be83318b598e7e327e4fceea4c14d9f44b2a19c81e9ade2618"
+  },
+  {
+    "path": "apps/web/src/strings.ts",
+    "sha256": "39541979e88df3ba94b679898bec21d66346dba94b3a61aaf58714bc55025727"
+  },
+  {
+    "path": "apps/web/src/components/PaymentSummary.tsx",
+    "sha256": "93ea816915554bbb82117eb4fbeaebf32836c3f950410863c701bb8cb5098aaa"
+  },
+  {
+    "path": "apps/web/src/payment-presentation.test.ts",
+    "sha256": "a4a46cbd33983e06572149aa862a0c93e2ec3b76e5fcafe71e3f6ed3a5d5807a"
+  },
+  {
+    "path": "apps/web/src/payment-presentation.ts",
+    "sha256": "62176d0b17042110c98c330a88710006569fa314e1819f65cf430404c04b9e53"
+  }
+]

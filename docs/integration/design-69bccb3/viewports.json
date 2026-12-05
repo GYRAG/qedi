@@ -1,0 +1,58 @@
+{
+  "commit": "69bccb33baaf1bbf64d149a9c3acca3c01d76ab2",
+  "checks": [
+    {
+      "composer": {
+        "bottom": 663.6875152587891,
+        "height": 196.9166717529297,
+        "left": 16,
+        "right": 328.66668701171875,
+        "top": 466.7708435058594,
+        "width": 312.66668701171875,
+        "x": 16,
+        "y": 466.7708435058594
+      },
+      "height": 800,
+      "overflow": false,
+      "screen": "chat retry",
+      "width": 360
+    },
+    {
+      "dialogOverflow": false,
+      "height": 800,
+      "overflow": false,
+      "screen": "expanded receipt",
+      "width": 360
+    },
+    {
+      "dialogOverflow": false,
+      "height": 1024,
+      "overflow": false,
+      "screen": "paid receipt",
+      "width": 768
+    },
+    {
+      "dialogOverflow": false,
+      "height": 900,
+      "overflow": false,
+      "screen": "paid receipt",
+      "width": 1440
+    },
+    {
+      "dialogOverflow": false,
+      "height": 844,
+      "overflow": false,
+      "screen": "verified receipt",
+      "width": 390
+    },
+    {
+      "dialogOverflow": false,
+      "height": 720,
+      "overflow": false,
+      "screen": "verified receipt",
+      "width": 1280
+    }
+  ],
+  "keyboard": "Tab from close to verify: visible cobalt outline; Enter successfully verified receipt",
+  "reducedMotion": "code inspected; OS-level and browser-emulated reduce mode untested; browser reports prefers-reduced-motion false"
+}

@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+import {hashOf,verify,loadKeys} from '@qedi/shared/node';
+const dir='integration/smoke/output/';
+const rt=JSON.parse(readFileSync(dir+'runtime.json','utf8'));
+const get=async(p)=>{const r=await fetch(rt.urls.bank+p);assert.equal(r.status,200);return r.json()};
+const phase=process.argv[2];
+const [payments,rules,counts]=await Promise.all([get('/api/payments'),get('/api/rules'),get('/api/demo/stats')]);
+assert.equal(payments.length,1);const p=payments[0];const receipt=p.receipts.at(-1);
+assert.equal(p.amount_tetri,4900);assert.equal(p.cart.fees_tetri,1000);assert.equal(p.cart.total_tetri,4900);
+assert.equal(p.cart.items.length,1);assert.equal(p.cart.items[0].product_id,'xiaomi-type-c-earphones-white');assert.equal(p.cart.items[0].qty,1);assert.equal(p.cart.items[0].unit_price_tetri,3900);
+assert.equal(counts.execution,1);assert.equal(counts.completion,phase==='held'?0:1);assert.equal(p.state,phase==='held'?'held':'captured');assert.equal(rules[0].remaining.total_tetri,45100);
+assert.ok(verify(receipt,'qedi/receipt/v1',loadKeys('bank').publicKey));
+assert.equal(receipt.payload.payment_id,p.id);assert.equal(receipt.payload.amount_tetri,p.amount_tetri);assert.equal(receipt.payload.cart_hash,hashOf(p.cart));assert.equal(receipt.payload.state,p.state);
+const result=await get('/api/demo/receipts/'+receipt.payload.id+'/verify');assert.equal(result.ok,true);assert.equal(result.signature_valid,true);assert.equal(result.binding_valid,true);
+const canonicalSeal=await get('/api/receipts/'+receipt.payload.id+'/verify');assert.deepEqual(canonicalSeal,{ok:false,merkle_root:null,solana_tx:null,seal:'pending'});
+const provider=await get('/api/demo/payments/'+p.id+'/evidence');assert.equal(provider.payment_id,p.id);assert.equal(provider.amount_tetri,4900);
+const row={phase,payment_count:payments.length,hold:counts.execution,capture:counts.completion,provider,payment_id:p.id,cart_id:p.cart.id,cart_hash:hashOf(p.cart),cart:p.cart,amount_tetri:p.amount_tetri,state:p.state,remaining_tetri:rules[0].remaining.total_tetri,receipt,verification:{node_signature_valid:true,bank_signature_valid:result.signature_valid,bank_binding_valid:result.binding_valid,seal:result.seal,canonical_seal:canonicalSeal},simulator_counts:counts};
+const file=dir+'final-rehearsal.json';const report=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{commit:rt.commit,storefront:rt.shop_a,phases:[]};
+if(phase==='retry'){const prev=report.phases.at(-1);assert.equal(row.payment_id,prev.payment_id);assert.equal(receipt.payload.id,prev.receipt.payload.id);assert.deepEqual(counts,prev.simulator_counts);}
+report.phases.push(row);writeFileSync(file,JSON.stringify(report,null,2));
+console.log(JSON.stringify({phase,payment_count:row.payment_count,hold:row.hold,capture:row.capture,payment_id:p.id,cart_id:p.cart.id,amount_tetri:p.amount_tetri,state:p.state,remaining_tetri:row.remaining_tetri,verification:row.verification},null,2));

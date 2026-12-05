@@ -1,0 +1,35 @@
+{"kind": "storefront_startup", "commit": "1ced96b72ddd2ca8abee2db2fa73d23e5a452442", "merchant": "shop_a", "name": "ქედი ტექ", "url": "http://127.0.0.1:64497", "pickup_disabled": true, "signing": "generated local shop_a development key"}
+{"id": 1, "kind": "model_request", "model": "claude-opus-5-5", "tool_results": []}
+{"id": 1, "kind": "model_response", "status": 200, "model": "claude-opus-5-5", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_012DcQagFycsEaAQBwQkE8w5", "name": "propose_rule", "input": {"categories": ["electronics"], "total_budget_tetri": 50000, "per_order_max_tetri": 10000, "over_limit": "decline"}, "caller": {"type": "direct"}}]}
+{"id": 6, "kind": "model_request", "model": "claude-opus-5-5", "tool_results": []}
+{"id": 6, "kind": "model_response", "status": 200, "model": "claude-opus-5-5", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_015SSREyFcCkenykBX64d2FV", "name": "get_my_limits", "input": {}, "caller": {"type": "direct"}}, {"type": "tool_use", "id": "toolu_01NQUtnaWKoTLKAGxBq3sM2C", "name": "search_products", "input": {"query": "Xiaomi Type-C Earphones White"}, "caller": {"type": "direct"}}]}
+{"id": 7, "kind": "mcp_request", "url": "http://127.0.0.1:64496/mcp", "rpc_id": 2, "tool": "get_my_limits"}
+{"id": 7, "kind": "mcp_response", "rpc_id": 2, "tool": "get_my_limits", "status": 200}
+{"id": 8, "kind": "mcp_request", "url": "http://127.0.0.1:64496/mcp", "rpc_id": 3, "tool": "search_products", "arguments": {"query": "Xiaomi Type-C Earphones White"}}
+{"id": 16, "kind": "mcp_request", "url": "http://127.0.0.1:64497/mcp", "rpc_id": 1, "tool": "search_products", "arguments": {"query": "Xiaomi Type-C Earphones White"}}
+{"id": 18, "kind": "mcp_request", "url": "http://127.0.0.1:64498/mcp", "rpc_id": 1, "tool": "search_products", "arguments": {"query": "Xiaomi Type-C Earphones White"}}
+{"id": 20, "kind": "mcp_request", "url": "http://127.0.0.1:64499/mcp", "rpc_id": 1, "tool": "search_products", "arguments": {"query": "Xiaomi Type-C Earphones White"}}
+{"id": 16, "kind": "mcp_response", "rpc_id": 1, "tool": "search_products", "status": 200}
+{"id": 18, "kind": "mcp_response", "rpc_id": 1, "tool": "search_products", "status": 200}
+{"id": 20, "kind": "mcp_response", "rpc_id": 1, "tool": "search_products", "status": 200}
+{"id": 8, "kind": "mcp_response", "rpc_id": 3, "tool": "search_products", "status": 200}
+{"id": 21, "kind": "model_request", "model": "claude-opus-5-5", "tool_results": ["toolu_015SSREyFcCkenykBX64d2FV", "toolu_01NQUtnaWKoTLKAGxBq3sM2C"]}
+{"id": 21, "kind": "model_response", "status": 200, "model": "claude-opus-5-5", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_01TXjE6svC8F1vYj9ZEVjT8w", "name": "create_cart", "input": {"shop_id": "shop_a", "items": [{"product_id": "xiaomi-type-c-earphones-white", "qty": 1}]}, "caller": {"type": "direct"}}]}
+{"id": 22, "kind": "mcp_request", "url": "http://127.0.0.1:64496/mcp", "rpc_id": 4, "tool": "create_cart", "arguments": {"shop_id": "shop_a", "items": [{"product_id": "xiaomi-type-c-earphones-white", "qty": 1}]}}
+{"id": 26, "kind": "mcp_request", "url": "http://127.0.0.1:64497/mcp", "rpc_id": 1, "tool": "create_checkout", "arguments": {"items": [{"product_id": "xiaomi-type-c-earphones-white", "qty": 1}], "delivery_ref": "addr_demo_home"}}
+{"id": 26, "kind": "mcp_response", "rpc_id": 1, "tool": "create_checkout", "status": 200}
+{"id": 22, "kind": "mcp_response", "rpc_id": 4, "tool": "create_cart", "status": 200}
+{"id": 27, "kind": "model_request", "model": "claude-opus-5-5", "tool_results": ["toolu_015SSREyFcCkenykBX64d2FV", "toolu_01NQUtnaWKoTLKAGxBq3sM2C", "toolu_01TXjE6svC8F1vYj9ZEVjT8w"]}
+{"id": 27, "kind": "model_response", "status": 200, "model": "claude-opus-5-5", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_01LmM5ks4peJQy5XPanTmpmA", "name": "pay_for_cart", "input": {"cart_id": "cart_063aa2c7-2e23-4fa7-bdff-14bbd3d7abc5"}, "caller": {"type": "direct"}}]}
+{"id": 28, "kind": "mcp_request", "url": "http://127.0.0.1:64496/mcp", "rpc_id": 5, "tool": "request_payment"}
+{"kind": "rail_call", "implementation": "TbcRail", "payment_id": "pay_224aec2e-f2ef-431e-b4cd-ce88faba6ca2", "amount_tetri": 4900}
+{"id": 28, "kind": "mcp_response", "rpc_id": 5, "tool": "request_payment", "status": 200}
+{"id": 33, "kind": "model_request", "model": "claude-opus-5-5", "tool_results": ["toolu_015SSREyFcCkenykBX64d2FV", "toolu_01NQUtnaWKoTLKAGxBq3sM2C", "toolu_01TXjE6svC8F1vYj9ZEVjT8w", "toolu_01LmM5ks4peJQy5XPanTmpmA"]}
+{"id": 37, "kind": "mcp_request", "url": "http://127.0.0.1:64497/mcp", "rpc_id": 1, "tool": "place_order", "arguments": {"cart_id": "cart_063aa2c7-2e23-4fa7-bdff-14bbd3d7abc5", "payment_id": "pay_224aec2e-f2ef-431e-b4cd-ce88faba6ca2"}}
+{"id": 37, "kind": "mcp_response", "rpc_id": 1, "tool": "place_order", "status": 200}
+{"id": 33, "kind": "model_response", "status": 200, "model": "claude-opus-5-5", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_013wM9FUptwaV3nCymhpRqNd", "name": "get_payment_status", "input": {"payment_id": "pay_224aec2e-f2ef-431e-b4cd-ce88faba6ca2"}, "caller": {"type": "direct"}}]}
+{"id": 38, "kind": "mcp_request", "url": "http://127.0.0.1:64496/mcp", "rpc_id": 6, "tool": "get_payment_status"}
+{"id": 38, "kind": "mcp_response", "rpc_id": 6, "tool": "get_payment_status", "status": 200}
+{"id": 39, "kind": "model_request", "model": "claude-opus-5-5", "tool_results": ["toolu_015SSREyFcCkenykBX64d2FV", "toolu_01NQUtnaWKoTLKAGxBq3sM2C", "toolu_01TXjE6svC8F1vYj9ZEVjT8w", "toolu_01LmM5ks4peJQy5XPanTmpmA", "toolu_013wM9FUptwaV3nCymhpRqNd"]}
+{"id": 39, "kind": "model_response", "status": 200, "model": "claude-opus-5-5", "stop_reason": "end_turn", "content": [{"type": "text", "text": "შეკვეთა დაჯავშნილია. ბანკმა გადახდა დაადასტურა და თანხა ბარათზე დაბლოკილია. ბარათიდან ჩამოიჭრება მიწოდების შემდეგ, ასე რომ, შესყიდვა ჯერ ბოლომდე დასრულებული არ არის.\n\n**რა შევარჩიე და რატომ:**\n- **ნივთი:** Xiaomi Type-C Earphones White, 1 ცალი, ზუსტად ის, რაც ითხოვეთ. მარაგშია.\n- **მაღაზია:** shop_a. ეს ნივთი მხოლოდ ამ მაღაზიაში მოიძებნა, ამიტომ ფასს ვერ შევადარებდი.\n- **ფასი:** 39.00 ₾, მიწოდება 10.00 ₾.\n\n**ჯამი მიწოდებით:** 49.00 ₾. ეს თქვენს 100 ₾-იან ზღვარში ჯდება და შეკვეთის ლიმიტსაც არ აჭარბებს.\n\n**გადახდა:** 49.00 ₾ ბარათზე დაბლოკილია. ბარათიდან ჩამოიჭრება მიწოდების შემდეგ."}]}
+{"kind": "storefront_delivery_forwarded", "payment_id": "pay_224aec2e-f2ef-431e-b4cd-ce88faba6ca2", "status": 200}
