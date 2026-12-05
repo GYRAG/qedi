@@ -215,7 +215,7 @@ export function PaymentDetail({
             </details>
             )}
 
-            {last && <SealCheck receiptId={last.id} seq={last.seq} />}
+            {last && <SealCheck key={last.id} receiptId={last.id} seq={last.seq} />}
 
             <ErrorText error={action.error} />
           </div>

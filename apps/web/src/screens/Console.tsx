@@ -204,7 +204,7 @@ function Payment({ payment: p }: { payment: PaymentView }) {
       {last && (
         <details className="console-seal">
           <summary>{c.seal.open}</summary>
-          <SealCheck receiptId={last.id} seq={last.seq} />
+          <SealCheck key={last.id} receiptId={last.id} seq={last.seq} />
         </details>
       )}
     </li>
@@ -225,6 +225,8 @@ function Dispute({ dispute: d, payment: p, onDone }: { dispute: DisputeView; pay
       onDone();
     });
   const amount = p ? gel(p.amount_tetri) : "";
+  const refundOutcome = refundsOnConfirm(d.outcome);
+  const willReturnFunds = refundOutcome && (p?.state === "held" || p?.state === "captured");
 
   return (
     <article className="console-dispute">
@@ -252,13 +254,17 @@ function Dispute({ dispute: d, payment: p, onDone }: { dispute: DisputeView; pay
       </p>
       {d.status === "recommended" && (
         <div className="row-actions">
-          <Confirm
-            trigger={c.disputes.confirm}
-            warning={refundsOnConfirm(d.outcome) && p ? c.disputes.confirmRefund(amount) : c.disputes.confirmNoMoney}
-            confirmLabel={c.disputes.confirm}
-            busy={action.busy}
-            onConfirm={() => void answer(true)}
-          />
+          {refundOutcome && !p ? (
+            <p className="q-hint">{c.disputes.paymentUnavailable}</p>
+          ) : (
+            <Confirm
+              trigger={c.disputes.confirm}
+              warning={willReturnFunds ? c.disputes.confirmRefund(amount) : c.disputes.confirmNoMoney}
+              confirmLabel={c.disputes.confirm}
+              busy={action.busy}
+              onConfirm={() => void answer(true)}
+            />
+          )}
           <Confirm
             trigger={c.disputes.reject}
             warning={c.disputes.rejectWarning}
