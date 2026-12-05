@@ -3,7 +3,7 @@ import { api, type PaymentView } from "../api";
 import { ErrorText, Glyph, Loading, Status, Empty, useLoad } from "../components/ui";
 import { dateTime, gel } from "../format";
 import { shopName, t } from "../strings";
-import { cartCategory, categoryGlyph, isVoid, itemCount, OPEN_STATES, paymentStatus } from "../view";
+import { glyphFor, isVoid, itemCount, OPEN_STATES, paymentStatus } from "../view";
 import { PaymentDetail } from "./PaymentDetail";
 
 type Filter = "all" | "attention";
@@ -88,7 +88,7 @@ export function HistoryScreen({ tick, onChange }: { tick: number; onChange: () =
 export function PaymentRow({ payment: p, onOpen }: { payment: PaymentView; onOpen: () => void }) {
   const status = paymentStatus(p);
   const cart = p.cart;
-  const glyph = categoryGlyph[cart ? cartCategory(cart) : "other"];
+  const glyph = glyphFor(cart);
   const amount = gel(p.amount_tetri);
 
   return (

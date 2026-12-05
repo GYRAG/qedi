@@ -17,6 +17,7 @@ export const t = {
 
   loading: "იტვირთება…",
   error: (message: string) => `ვერ მოხერხდა: ${message}`,
+  notAvailable: "ჯერ არ არის ხელმისაწვდომი: ბანკს ეს ფუნქცია ჯერ არ აქვს.",
   cancel: "დატოვება",
   close: "დახურვა",
   back: "უკან",
@@ -107,11 +108,18 @@ export const t = {
     checkHeading: "შეამოწმე წესი",
     checkNote: "ზუსტად ამას შეამოწმებს ბანკი ყოველ გადახდაზე. ერთი დადასტურება მოიცავს წესსაც და აგენტსაც.",
     agent: "აგენტი",
-    issued: "გასაღები გაიცა და აგენტს გადაეცა.",
+    issued: "გასაღები გაიცა.",
+    handoff: {
+      sending: "აგენტს გადაეცემა…",
+      done: "აგენტმა გასაღები მიიღო.",
+      failed: "აგენტს გასაღები ვერ გადაეცა. გასაღები მოქმედია: სცადე ხელახლა, სანამ ეს ფანჯარა ღიაა.",
+    },
+    handoffRetry: "ხელახლა გადაცემა",
     secretOnce: "გასაღები მხოლოდ ახლა ჩანს. ბანკი მას აღარ აჩვენებს.",
   },
 
   approvals: {
+    mismatch: "მოთხოვნის თანხა კალათის ჯამს არ ემთხვევა, ამიტომ დადასტურება შეჩერდა. ბანკს შეატყობინე.",
     none: "დასადასტურებელი არაფერია. როცა აგენტი შენს წესს გადააჭარბებს, მოთხოვნა აქ გამოჩნდება.",
     asks: "აგენტს სურს გადახდა",
     expiresIn: (minutes: number) => `იწურება ${minutes} წთ-ში`,
@@ -192,6 +200,9 @@ export const categoryName: Record<Category, string> = {
 // TODO(shops): use the shop names from A's catalogs once they exist.
 export const shopName = (shopId: string): string =>
   ({ shop_a: "მაღაზია A", shop_b: "მაღაზია B", shop_c: "მაღაზია C" })[shopId] ?? shopId;
+
+/** A reason in Georgian; a code this app doesn't know yet shows as itself, never as "undefined". */
+export const reasonLabel = (code: string): string => reasonText[code as ReasonCode] ?? code;
 
 export const reasonText: Record<ReasonCode, string> = {
   KEY_UNKNOWN: "გასაღები ვერ მოიძებნა",

@@ -1,8 +1,8 @@
 import { useState, type CSSProperties } from "react";
-import { api, type ApprovalView, type PaymentView, type RuleView } from "../api";
+import { api, unlessMissing, type ApprovalView, type PaymentView, type RuleView } from "../api";
 import { FoldedRing } from "../components/FoldedRing";
 import {
-  Button, Chip, CountingMoney, Dialog, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, useAction, useLoad,
+  Button, Chip, CountingMoney, Dialog, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, Unavailable, useAction, useLoad,
 } from "../components/ui";
 import { date, gel } from "../format";
 import { shopName, t } from "../strings";
@@ -16,7 +16,8 @@ const RECENT = 3;
 /** "My rules": the overview. Budget first, then the waiting request beside recent payments. */
 export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => void }) {
   const { data, error } = useLoad(
-    () => Promise.all([api.listCards(), api.listRules(), api.listApprovals(), api.listPayments()]),
+    // Cards and approvals may not be served by the bank yet: those parts then say so, the rest still shows.
+    () => Promise.all([unlessMissing(api.listCards()), api.listRules(), unlessMissing(api.listApprovals()), api.listPayments()]),
     tick,
   );
   const [setupOpen, setSetupOpen] = useState(false);
@@ -29,7 +30,9 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
 
   if (!data) return error ? <ErrorText error={error} /> : <Loading />;
   const [cards, rules, approvals, payments] = data;
-  const card = cards[0];
+  const card = cards?.[0];
+  // Without the cards route, setting up a rule is still offered; the bank says what it can't do yet.
+  const canSetUp = !!card || cards === null;
   const current = rules[0];
   const key = current?.key;
   const keyActive = key?.status === "active";
@@ -75,7 +78,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
         <section className="hero hero-empty">
           <div className="budget">
             <p className="hero-label">{t.rule.none}</p>
-            {card && (
+            {canSetUp && (
               <Button tone="ink" icon="arrow" onClick={() => setSetupOpen(true)}>
                 {t.rule.create}
               </Button>
@@ -87,7 +90,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
 
       <div className="cols">
         <div className="stack">
-          {approvals.map((a) => (
+          {approvals?.map((a) => (
             <RequestCard key={a.id} approval={a} limit={current?.rule.per_order_max_tetri} />
           ))}
 
@@ -95,7 +98,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
             <section className="panel">
               <header className="panel-head">
                 <h2>{t.rule.heading}</h2>
-                {card && (
+                {canSetUp && (
                   <Button tone="quiet" onClick={() => setSetupOpen(true)}>
                     {t.rule.change}
                   </Button>
@@ -188,7 +191,9 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
             <header className="panel-head">
               <h2>{t.card.heading}</h2>
             </header>
-            {card ? (
+            {cards === null ? (
+              <Unavailable />
+            ) : card ? (
               <>
                 <div className="key-row">
                   <Glyph icon="card" shape="ticket" color="var(--q-peach)" />

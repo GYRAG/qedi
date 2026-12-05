@@ -1,8 +1,9 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import type { Rule } from "@qedi/shared";
+import type { Cart, Rule } from "@qedi/shared";
 import { gel } from "./format";
-import { paymentStatus, ruleLines } from "./view";
+import { reasonLabel } from "./strings";
+import { approvedByCustomer, categoryGlyph, glyphFor, paymentStatus, ruleLines, summaryParts } from "./view";
 
 test("gel formats integer tetri without floats", () => {
   assert.equal(gel(10_400), "104 ₾");
@@ -62,4 +63,43 @@ test("rule lines come from the structured rule the bank checks", () => {
   assert.match(text, /მაღაზია A, მაღაზია B/);
   assert.match(text, /მკითხოს/);
   assert.match(text, /•••• 4417/);
+});
+
+const cartWith = (...categories: string[]): Cart =>
+  ({
+    id: "cart_t",
+    shop_id: "shop_a",
+    items: categories.map((category, i) => ({ product_id: `p${i}`, name: "x", category, qty: 1, unit_price_tetri: 100 })),
+    fees_tetri: 0,
+    total_tetri: categories.length * 100,
+    currency: "GEL",
+    delivery_ref: "addr_demo_home",
+    expires_at: "2026-12-05T12:00:00Z",
+  }) as Cart;
+
+test("a cart with an unknown category gets the 'other' icon, never a crash", () => {
+  assert.equal(glyphFor(cartWith("weapons")), categoryGlyph.other);
+  assert.equal(glyphFor(cartWith("constructor", "toString")), categoryGlyph.other);
+  assert.equal(glyphFor(cartWith("weapons", "pharmacy")), categoryGlyph.pharmacy);
+  assert.equal(glyphFor(null), categoryGlyph.other);
+});
+
+test("the one-time approval badge shows only after the customer said yes", () => {
+  assert.equal(approvedByCustomer({ approval_id: "appr_1", state: "pending_approval" }), false);
+  assert.equal(approvedByCustomer({ approval_id: "appr_1", state: "declined" }), false);
+  assert.equal(approvedByCustomer({ state: "held" }), false);
+  assert.equal(approvedByCustomer({ approval_id: "appr_1", state: "held" }), true);
+  assert.equal(approvedByCustomer({ approval_id: "appr_1", state: "captured" }), true);
+});
+
+test("the rule confirmation shows the bank's summary word for word, one term per line", () => {
+  const summary = "თვეში 300.00₾ · შეკვეთაზე მაქსიმუმ 100.00₾ · მაღაზიები: shop_a, shop_b";
+  assert.deepEqual(summaryParts(summary), ["თვეში 300.00₾", "შეკვეთაზე მაქსიმუმ 100.00₾", "მაღაზიები: shop_a, shop_b"]);
+  assert.equal(summaryParts(summary).join(" · "), summary);
+  assert.deepEqual(summaryParts(""), []);
+});
+
+test("a reason code this app doesn't know yet shows as itself", () => {
+  assert.equal(reasonLabel("KEY_EXISTS"), "KEY_EXISTS");
+  assert.notEqual(reasonLabel("PAYMENT_DECLINED"), "PAYMENT_DECLINED");
 });

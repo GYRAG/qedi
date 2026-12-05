@@ -2,8 +2,8 @@ import { useState } from "react";
 import { api, type PaymentView, type SealCheck } from "../api";
 import { BigMoney, Button, Chip, Confirm, Dialog, ErrorText, Facts, Icon, Shape, useAction } from "../components/ui";
 import { dateTime, gel } from "../format";
-import { disputeText, reasonText, shopName, stateText, t } from "../strings";
-import { paymentStatus } from "../view";
+import { disputeText, reasonLabel, shopName, stateText, t } from "../strings";
+import { approvedByCustomer, paymentStatus } from "../view";
 
 const DISPUTABLE = new Set(["held", "captured", "refunded"]);
 
@@ -82,16 +82,16 @@ export function PaymentDetail({
               />
             )}
 
-            {(p.approval_id && p.state !== "declined") || p.reasons.length > 0 ? (
+            {approvedByCustomer(p) || p.reasons.length > 0 ? (
               <p className="tags">
-                {p.approval_id && p.state !== "declined" && (
+                {approvedByCustomer(p) && (
                   <Chip tone="attention" icon="lock">
                     {t.history.oneTimeApproval}
                   </Chip>
                 )}
                 {p.reasons.length > 0 && (
                   <span className="q-hint">
-                    {t.history.reasons}: {p.reasons.map((r) => reasonText[r]).join(", ")}
+                    {t.history.reasons}: {p.reasons.map(reasonLabel).join(", ")}
                   </span>
                 )}
               </p>
@@ -197,8 +197,8 @@ export function PaymentDetail({
                 {t.history.cart} · {t.history.items(cart.items.length)}
               </summary>
               <dl>
-                {cart.items.map((item) => (
-                  <div key={item.product_id}>
+                {cart.items.map((item, i) => (
+                  <div key={`${i}:${item.product_id}`}>
                     <dt>
                       {item.name} {item.qty > 1 && <span className="qty">{t.approvals.qty(item.qty)}</span>}
                     </dt>
@@ -232,7 +232,7 @@ export function PaymentDetail({
                     {seal?.solana_tx && (
                       <>
                         {" "}
-                        <a href={`https://explorer.solana.com/tx/${seal.solana_tx}?cluster=devnet`} target="_blank" rel="noreferrer">
+                        <a href={`https://explorer.solana.com/tx/${encodeURIComponent(seal.solana_tx)}?cluster=devnet`} target="_blank" rel="noreferrer">
                           {t.history.seal.explorer}
                         </a>
                       </>

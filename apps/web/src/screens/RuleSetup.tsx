@@ -4,14 +4,17 @@ import { api, type AgentIdentity, type DraftResult } from "../api";
 import { Button, ErrorText, Icon, Notice, useAction } from "../components/ui";
 import { grantHash } from "../hash";
 import { t } from "../strings";
-import { ruleLines } from "../view";
+import { summaryParts } from "../view";
 
 type Draft = Extract<DraftResult, { rule: unknown }>;
+
+type Handoff = "sending" | "done" | "failed";
 
 type Step =
   | { kind: "write"; question?: string }
   | { kind: "check"; draft: Draft; agent: AgentIdentity }
-  | { kind: "issued"; secret: string };
+  // The secret lives only in this component's memory: never in storage, never sent anywhere but the agent.
+  | { kind: "issued"; keyId: string; secret: string; handoff: Handoff };
 
 /** Georgian text → drafted rule → passkey confirmation → agent key handed to the agent (PLAN.md §6). */
 export function RuleSetup({
@@ -29,6 +32,21 @@ export function RuleSetup({
   const [text, setText] = useState("");
   const [step, setStep] = useState<Step>({ kind: "write" });
   const { busy, error, run } = useAction();
+  const handoff = useAction();
+
+  // Handing the key to the agent is its own step, retried on its own: if it fails, the key
+  // already exists and its secret is on screen, so nothing is lost.
+  const handOver = (keyId: string, secret: string) =>
+    handoff.run(async () => {
+      setStep({ kind: "issued", keyId, secret, handoff: "sending" });
+      try {
+        await api.handKeyToAgent({ key_id: keyId, secret });
+        setStep({ kind: "issued", keyId, secret, handoff: "done" });
+      } catch (err) {
+        setStep({ kind: "issued", keyId, secret, handoff: "failed" });
+        throw err;
+      }
+    });
 
   const draft = () =>
     run(async () => {
@@ -47,11 +65,14 @@ export function RuleSetup({
       // The passkey confirms the RuleGrant: the rule and the agent it's for (AGENTS.md §5).
       const grant: RuleGrant = { rule: s.draft.rule, agent_id: s.agent.agent_id, agent_public_key: s.agent.public_key };
       const assertion = await api.confirmWithPasskey("rule", await grantHash(grant));
+      // TODO(bank): the bank allows one active key, so the old one is revoked first. Gari is adding
+      // an atomic "replace key" to the bank; switch to it when it lands.
       if (replaceKeyId) await api.revokeKey(replaceKeyId);
       const created = await api.createRule({ ...grant, assertion });
-      await api.handKeyToAgent({ key_id: created.key_id, secret: created.secret });
-      setStep({ kind: "issued", secret: created.secret });
+      // Show the secret as soon as the key exists, before the handoff can fail.
+      setStep({ kind: "issued", keyId: created.key_id, secret: created.secret, handoff: "sending" });
       onCreated();
+      void handOver(created.key_id, created.secret);
     });
 
   return (
@@ -89,24 +110,24 @@ export function RuleSetup({
         <>
           <h3 className="setup-sub">{t.setup.checkHeading}</h3>
           <p className="q-hint">{t.setup.checkNote}</p>
-          <ul className="rule-lines">
-            {[...ruleLines(step.draft.rule), { icon: "key" as const, label: t.setup.agent, value: step.agent.agent_id }].map((line) => (
-              <li key={line.label}>
-                <span className="line-icon">
-                  <Icon name={line.icon} />
-                </span>
-                <span>
-                  <small>{line.label}</small>
-                  <b>{line.value}</b>
-                </span>
+          {/* The bank's own summary, word for word: the customer confirms exactly what the checks enforce (AGENTS.md §5). */}
+          <ul className="summary-lines">
+            {summaryParts(step.draft.summary).map((part) => (
+              <li key={part}>
+                <Icon name="check" size="sm" />
+                {part}
               </li>
             ))}
           </ul>
+          <p className="agent-line">
+            <Icon name="key" size="sm" />
+            {t.setup.agent}: <b className="mono">{step.agent.agent_id}</b>
+          </p>
           <div className="sheet-actions">
             <Button tone="quiet" onClick={() => setStep({ kind: "write" })}>
               {t.back}
             </Button>
-            <Button tone="action" icon="lock" busy={busy} onClick={() => confirm(step)}>
+            <Button tone="action" icon="lock" busy={busy} disabled={!step.draft.summary.trim()} onClick={() => confirm(step)}>
               {api.mode === "mock" ? t.passkey.confirmMock : t.passkey.confirm}
             </Button>
           </div>
@@ -120,15 +141,23 @@ export function RuleSetup({
           </Notice>
           <p className="q-hint">{t.setup.secretOnce}</p>
           <code className="secret">{step.secret}</code>
+          <p className="handoff" data-state={step.handoff} role="status">
+            {t.setup.handoff[step.handoff]}
+          </p>
           <div className="sheet-actions">
-            <Button tone="ink" onClick={onDone}>
+            {step.handoff === "failed" && (
+              <Button tone="quiet" busy={handoff.busy} onClick={() => handOver(step.keyId, step.secret)}>
+                {t.setup.handoffRetry}
+              </Button>
+            )}
+            <Button tone="ink" disabled={step.handoff === "sending"} onClick={onDone}>
               {t.done}
             </Button>
           </div>
         </>
       )}
 
-      <ErrorText error={error} />
+      <ErrorText error={error ?? handoff.error} />
     </div>
   );
 }

@@ -3,7 +3,8 @@
 // Nothing here is a real payment check. It only lets the customer app run before the other
 // services exist, and it resets on every page reload.
 
-import type { Cart, CartItem, DisputeDecision, PaymentState, ReasonCode, Receipt, Rule, Signed } from "@qedi/shared";
+import { formatGel, type Cart, type CartItem, type DisputeDecision, type PaymentState, type ReasonCode, type Receipt, type Rule, type Signed } from "@qedi/shared";
+import { categoryName } from "../strings";
 import { ApiError, type ApprovalView, type PaymentView, type QediApi, type RuleView, type SavedCard } from "./types";
 
 const MIN = 60_000;
@@ -11,6 +12,21 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
 type Item = [name: string, category: CartItem["category"], qty: number, unitPriceTetri: number];
+
+// MOCK: the rule summary, written here in the bank's format. Real: services/bank/src/summary.ts
+// writes it from the validated rule, and the customer confirms exactly that text.
+export function mockSummary(rule: Rule): string {
+  const per = rule.period ? (rule.period.kind === "week" ? "კვირაში" : "თვეში") : "";
+  const parts: string[] = [];
+  if (rule.period) parts.push(`${per} ${formatGel(rule.period.budget_tetri)}`);
+  if (rule.total_budget_tetri !== undefined) parts.push(`სულ ${formatGel(rule.total_budget_tetri)}`);
+  if (rule.per_order_max_tetri !== undefined) parts.push(`შეკვეთაზე მაქსიმუმ ${formatGel(rule.per_order_max_tetri)}`);
+  parts.push(`კატეგორიები: ${rule.categories.map((c) => categoryName[c]).join(", ")}`);
+  parts.push(`მაღაზიები: ${rule.shops.join(", ")}`);
+  parts.push(`მოქმედებს ${new Date(Date.parse(rule.expires_at) + 4 * HOUR).toISOString().slice(0, 10)}-მდე`);
+  parts.push(rule.over_limit === "ask" ? "ლიმიტის გადაჭარბებისას შეგეკითხებით" : "ლიმიტის გადაჭარბებისას გადახდა უარყოფილია");
+  return parts.join(" · ");
+}
 
 export interface MockOptions {
   now?: () => Date;
@@ -119,9 +135,11 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     created_at: iso(createdOffset),
   });
 
+  const seeded = makeRule(-7 * DAY);
   let rule: RuleView | null = {
-    rule: makeRule(-7 * DAY),
+    rule: seeded,
     rule_hash: "mock_rule_hash",
+    summary: mockSummary(seeded),
     key: { id: "key_mock_demo", agent_id: "agent_demo", status: "active" },
     remaining: {},
   };
@@ -220,7 +238,6 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
         amount_tetri: p.amount_tetri,
         expires_at: p.cart!.expires_at,
       },
-      grant_hash: `mock_grant_${apprId}`,
       reasons: ["OVER_PER_ORDER"],
     };
   }
@@ -298,7 +315,8 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
       if (text.trim().length < 12) {
         return reply({ needs_clarification: "რამდენის დახარჯვა შეუძლია ასისტენტს, რაში და რა პერიოდში?" });
       }
-      return reply({ rule: makeRule(0), summary: "", rule_hash: "mock_rule_hash" });
+      const drafted = makeRule(0);
+      return reply({ rule: drafted, summary: mockSummary(drafted), rule_hash: "mock_rule_hash" });
     },
 
     agentIdentity: () => reply({ agent_id: "agent_demo", public_key: "MOCK_PUBLIC_KEY" }),
@@ -313,6 +331,7 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
       rule = {
         rule: { ...newRule, id: id("rule"), created_at: nowIso() },
         rule_hash: "mock_rule_hash",
+        summary: mockSummary(newRule),
         key: { id: keyId, agent_id, status: "active" },
         remaining: {},
       };

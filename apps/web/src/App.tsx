@@ -79,11 +79,15 @@ export function App() {
             {TABS.map((name) => link(name, false))}
           </nav>
           <span className="who">
-            {api.mode === "mock" && <span className="q-status">{t.demo}</span>}
-            <span className="safe">
-              <Icon name="shield" size="sm" />
-              {t.passkey.protected}
-            </span>
+            {/* In mock mode there is no passkey yet, so the header says "demo" and makes no passkey claim. */}
+            {api.mode === "mock" ? (
+              <span className="q-status">{t.demo}</span>
+            ) : (
+              <span className="safe">
+                <Icon name="shield" size="sm" />
+                {t.passkey.protected}
+              </span>
+            )}
           </span>
         </div>
       </header>

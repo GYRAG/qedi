@@ -3,8 +3,9 @@ import type { Decision } from "@qedi/shared";
 import { api, type ApprovalView } from "../api";
 import { BigMoney, Button, Chip, Empty, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, useAction, useLoad, useNow } from "../components/ui";
 import { gel, time } from "../format";
-import { reasonText, shopName, t } from "../strings";
-import { cartCategory, categoryGlyph, itemCount, type Tone } from "../view";
+import { grantHash } from "../hash";
+import { reasonLabel, shopName, t } from "../strings";
+import { glyphFor, itemCount, type Tone } from "../view";
 
 const SHOWN_ITEMS = 3;
 
@@ -23,7 +24,7 @@ function resultOf(decision: Decision, limitTetri: number | undefined): Result {
   }
   if (decision.reasons.includes("CUSTOMER_DECLINED")) return { text: t.approvals.declinedByYou, tone: "neutral", icon: "cross" };
   return {
-    text: t.approvals.declinedByBank(decision.reasons.map((r) => reasonText[r]).join(", ")),
+    text: t.approvals.declinedByBank(decision.reasons.map(reasonLabel).join(", ")),
     tone: "negative",
     icon: "stop",
   };
@@ -42,7 +43,9 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
   const answer = async (a: ApprovalView, approve: boolean) => {
     setPressed(approve ? "approve" : "decline");
     await action.run(async () => {
-      const assertion = approve ? await api.confirmWithPasskey("approval", a.grant_hash) : undefined;
+      // The passkey covers the grant this screen shows, hashed here, not a hash the server sends.
+      if (approve && a.grant.amount_tetri !== a.cart.payload.total_tetri) throw new Error(t.approvals.mismatch);
+      const assertion = approve ? await api.confirmWithPasskey("approval", await grantHash(a.grant)) : undefined;
       const decision = await api.answerApproval(a.id, { approve, assertion });
       setResults((list) => [resultOf(decision, limit), ...list]);
       onChange();
@@ -97,7 +100,7 @@ function Approval({
   const over = limit !== undefined ? cart.total_tetri - limit : 0;
   const minutesLeft = Math.ceil((Date.parse(a.grant.expires_at) - now) / 60_000);
   const expired = minutesLeft <= 0;
-  const glyph = categoryGlyph[cartCategory(cart)];
+  const glyph = glyphFor(cart);
   const items = allItems ? cart.items : cart.items.slice(0, SHOWN_ITEMS);
   const hidden = cart.items.length - items.length;
 
@@ -140,7 +143,7 @@ function Approval({
         <div className="q-payment-body">
           {a.reasons.length > 0 && (
             <p className="why">
-              <b>{t.approvals.why}:</b> {a.reasons.map((r) => reasonText[r]).join(", ")}
+              <b>{t.approvals.why}:</b> {a.reasons.map(reasonLabel).join(", ")}
             </p>
           )}
 
@@ -155,8 +158,8 @@ function Approval({
           </div>
 
           <dl className="lines">
-            {items.map((item) => (
-              <div key={item.product_id}>
+            {items.map((item, i) => (
+              <div key={`${i}:${item.product_id}`}>
                 <dt>
                   {item.name} {item.qty > 1 && <span className="qty">{t.approvals.qty(item.qty)}</span>}
                 </dt>

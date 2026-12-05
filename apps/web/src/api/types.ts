@@ -64,8 +64,7 @@ export interface ApprovalView {
   id: string; // appr_…
   payment_id: string;
   cart: Signed<Cart>;
-  grant: ApprovalGrant;
-  grant_hash: string; // sha256Hex(canonical(grant)), sent back with the passkey challenge request
+  grant: ApprovalGrant; // the browser hashes it (sha256Hex(canonical(grant))) for the passkey challenge
   reasons: ReasonCode[]; // the flexible checks that failed, e.g. OVER_PER_ORDER
 }
 
@@ -137,5 +136,23 @@ export class ApiError extends Error {
     message: string,
   ) {
     super(message);
+  }
+}
+
+/** The bank or the agent doesn't serve this route yet (HTTP 404 without the bank's error body). */
+export const NOT_AVAILABLE = "NOT_AVAILABLE";
+
+export const isNotAvailable = (err: unknown): boolean => err instanceof ApiError && err.code === NOT_AVAILABLE;
+
+/**
+ * Resolves to null when the route isn't there yet, so the screen can say "not available yet"
+ * for that one part instead of showing empty data or losing the whole screen.
+ */
+export async function unlessMissing<T>(promise: Promise<T>): Promise<T | null> {
+  try {
+    return await promise;
+  } catch (err) {
+    if (isNotAvailable(err)) return null;
+    throw err;
   }
 }

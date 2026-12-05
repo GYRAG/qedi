@@ -6,7 +6,7 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
-import { ApiError, type QediApi } from "./types";
+import { ApiError, NOT_AVAILABLE, type QediApi } from "./types";
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
@@ -17,6 +17,10 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
+    // A 404 without the bank's { error: { code } } body means the route itself isn't there yet
+    // (Fastify's own 404). The screens say "not available yet" rather than show empty data.
+    // TODO(bank): cards, rule drafts, approvals, cancel, disputes, receipt checks and WebAuthn.
+    if (res.status === 404 && typeof err?.code !== "string") throw new ApiError(NOT_AVAILABLE, `${method} ${path}`);
     throw new ApiError(err?.code ?? `HTTP_${res.status}`, err?.message ?? res.statusText);
   }
   return data as T;
@@ -24,17 +28,6 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
 
 const get = <T>(path: string) => call<T>("GET", path);
 const post = <T>(path: string, body: unknown = {}) => call<T>("POST", path, body);
-
-// TODO(bank): services/bank doesn't serve these lists yet. Until it does, a 404 reads as an
-// empty list, so the screens that also show rules and payments keep working in live mode.
-async function listOrEmpty<T>(path: string): Promise<T[]> {
-  try {
-    return await get<T[]>(path);
-  } catch (err) {
-    if (err instanceof ApiError && err.code === "HTTP_404") return [];
-    throw err;
-  }
-}
 
 // The bank has no "is a passkey registered?" route yet, so the browser remembers that it
 // registered one. Clearing site data means registering again.
@@ -51,7 +44,7 @@ async function ensurePasskey(): Promise<void> {
 export const liveApi: QediApi = {
   mode: "live",
 
-  listCards: () => listOrEmpty("/api/cards"),
+  listCards: () => get("/api/cards"),
   saveCard: () => post("/api/cards/save"),
   removeCard: (recId) => post(`/api/cards/${encodeURIComponent(recId)}/remove`),
 
@@ -67,7 +60,7 @@ export const liveApi: QediApi = {
   listRules: () => get("/api/rules"),
   revokeKey: (keyId) => post(`/api/keys/${encodeURIComponent(keyId)}/revoke`),
 
-  listApprovals: () => listOrEmpty("/api/approvals"),
+  listApprovals: () => get("/api/approvals"),
   answerApproval: (id, body) => post(`/api/approvals/${encodeURIComponent(id)}`, body),
 
   listPayments: () => get("/api/payments"),

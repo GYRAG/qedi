@@ -3,9 +3,16 @@
 
 import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { gel, gelParts } from "../format";
+import { isNotAvailable } from "../api/types";
 import { ICONS, type IconName, type ShapeName } from "../icons";
 import { t } from "../strings";
 import type { StatusView, Tone } from "../view";
+
+/** The text to show for an error. A route the bank doesn't serve yet reads as "not available yet". */
+export function errorText(err: unknown): string {
+  if (isNotAvailable(err)) return t.notAvailable;
+  return err instanceof Error ? err.message : String(err);
+}
 
 /** Loads data, reloads whenever `tick` changes, keeps the last good value while reloading. */
 export function useLoad<T>(load: () => Promise<T>, tick: number) {
@@ -22,7 +29,7 @@ export function useLoad<T>(load: () => Promise<T>, tick: number) {
         setData(value);
         setError(undefined);
       },
-      (err: unknown) => live && setError(err instanceof Error ? err.message : String(err)),
+      (err: unknown) => live && setError(errorText(err)),
     );
     return () => {
       live = false;
@@ -42,7 +49,7 @@ export function useAction() {
     try {
       return await action();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       return undefined;
     } finally {
       setBusy(false);
@@ -213,7 +220,14 @@ export function Dialog({
       className={className ? `q-dialog ${className}` : "q-dialog"}
       aria-label={title ?? label}
       onClose={onClose}
-      onClick={(e) => e.target === e.currentTarget && close()}
+      onClick={(e) => {
+        // Only a click on the backdrop closes it. The dialog's own padding is the dialog element
+        // too, so check the point is outside its box: a stray click must not lose a shown secret.
+        if (e.target !== e.currentTarget) return;
+        const box = e.currentTarget.getBoundingClientRect();
+        const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+        if (!inside) close();
+      }}
     >
       <button type="button" className="close" aria-label={t.close} onClick={close}>
         <Icon name="cross" />
@@ -247,11 +261,22 @@ export function Notice({ tone = "neutral", icon, children }: { tone?: Tone; icon
 }
 
 export function ErrorText({ error }: { error?: string }) {
+  if (error === t.notAvailable) return <Unavailable />;
   return error ? (
     <p className="q-error error" role="alert">
       {t.error(error)}
     </p>
   ) : null;
+}
+
+/** A part of the app the bank doesn't serve yet: said plainly, never shown as empty data. */
+export function Unavailable() {
+  return (
+    <p className="q-hint unavailable" role="status">
+      <Icon name="clock" size="sm" />
+      {t.notAvailable}
+    </p>
+  );
 }
 
 export function Loading() {

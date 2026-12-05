@@ -5,7 +5,7 @@ import type { Cart, Category, PaymentState, ReasonCode, Rule } from "@qedi/share
 import type { RuleView } from "./api/types";
 import { date, gel } from "./format";
 import type { IconName, ShapeName } from "./icons";
-import { categoryName, declinedText, reasonText, shopName, stateText, t } from "./strings";
+import { categoryName, declinedText, reasonLabel, shopName, stateText, t } from "./strings";
 
 /** The design system's status tones (.q-status[data-tone]); "neutral" is the default chip. */
 export type Tone = "positive" | "attention" | "review" | "negative" | "neutral";
@@ -46,7 +46,7 @@ export function paymentStatus(p: {
     }
     if (p.reasons.includes("PAYMENT_DECLINED")) return { ...declinedText.byBank, ...base, key: "declined-bank" };
     const first = p.reasons[0];
-    return { label: stateText.declined.label, note: first ? reasonText[first] : undefined, ...base, key: "declined-bank" };
+    return { label: stateText.declined.label, note: first ? reasonLabel(first) : undefined, ...base, key: "declined-bank" };
   }
   if (p.state === "refunded" && p.refunded_tetri !== undefined && p.refunded_tetri < p.amount_tetri) {
     return { label: declinedText.partialRefund(gel(p.refunded_tetri)), ...base };
@@ -119,10 +119,15 @@ export function budgetView(view: RuleView): BudgetView | undefined {
   return undefined;
 }
 
-/** The category most of a cart's items are in, for its icon. */
+/** True for the five categories of the contract. A declined cart can carry anything. */
+export const isCategory = (value: unknown): value is Category => typeof value === "string" && Object.hasOwn(categoryName, value);
+
+/** The category most of a cart's items are in, for its icon. Unknown categories count as none. */
 export function cartCategory(cart: Cart): Category {
   const counts = new Map<Category, number>();
-  for (const item of cart.items) counts.set(item.category, (counts.get(item.category) ?? 0) + item.qty);
+  for (const item of cart.items) {
+    if (isCategory(item.category)) counts.set(item.category, (counts.get(item.category) ?? 0) + item.qty);
+  }
   let best: Category = "other";
   let most = 0;
   for (const [category, n] of counts) {
@@ -139,6 +144,20 @@ export const categoryGlyph: Record<Category, { icon: IconName; shape: ShapeName;
   electronics: { icon: "bag", shape: "ticket", color: "var(--q-peach)" },
   other: { icon: "bag", shape: "ticket", color: "var(--q-peach)" },
 };
+
+/** The glyph for a cart, or the "other" glyph when there is no cart or no known category. */
+export const glyphFor = (cart: Cart | null) => categoryGlyph[cart ? cartCategory(cart) : "other"];
+
+/** The bank's rule summary, one enforced term per line. The words stay exactly the bank's. */
+export const summaryParts = (summary: string): string[] =>
+  summary.split(" · ").map((part) => part.trim()).filter(Boolean);
+
+/**
+ * The customer said yes to this over-limit payment. Not while it still waits for an answer,
+ * and not after a refusal or an expired cart, which both end in "declined".
+ */
+export const approvedByCustomer = (p: { approval_id?: string; state: PaymentState }) =>
+  !!p.approval_id && p.state !== "pending_approval" && p.state !== "declined";
 
 /** Distinct products in a cart ("7 ნივთი"), not the sum of quantities. */
 export const itemCount = (cart: Cart) => cart.items.length;

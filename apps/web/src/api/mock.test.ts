@@ -68,3 +68,11 @@ test("the budget bar's parts add up to the period budget", async () => {
   assert.equal(budget.held_tetri, 6_550);
   assert.equal(budget.available_tetri, 15_350);
 });
+
+test("the drafted rule comes with a summary in the bank's format", async () => {
+  const api = fresh();
+  const draft = await api.draftRule("ჩემს ასისტენტს ნება მიეცი თვეში 300 ლარამდე დახარჯოს");
+  assert.ok("rule" in draft);
+  assert.match(draft.summary, /შეკვეთაზე მაქსიმუმ 100\.00₾/);
+  assert.ok(draft.summary.includes(" · "));
+});

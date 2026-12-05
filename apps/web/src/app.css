@@ -110,6 +110,16 @@ main.wrap { padding-bottom: 72px; }
 .setup-sub { font: 500 16px var(--q-font); }
 .setup textarea { resize: vertical; line-height: 1.55; }
 .secret { display: block; padding: 12px 14px; border-radius: var(--q-radius-input); background: var(--q-neutral-bg); font-family: var(--q-mono); word-break: break-all; }
+.summary-lines li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--q-line); font-weight: var(--q-control-weight); line-height: 1.45; }
+.summary-lines li:last-child { border-bottom: 0; }
+.summary-lines .icon { margin-top: 3px; color: var(--q-positive); }
+.agent-line { display: flex; align-items: center; gap: 8px; color: var(--q-muted); }
+.agent-line b { color: var(--q-ink); }
+.handoff { font-size: 14px; color: var(--q-muted); }
+.handoff[data-state="done"] { color: var(--q-positive); }
+.handoff[data-state="failed"] { color: var(--q-negative); }
+.unavailable { display: flex; align-items: flex-start; gap: 8px; }
+.unavailable .icon { margin-top: 3px; flex: none; }
 
 /* ---- rules: budget hero (design system overview hero) ------------------------------------ */
 
