@@ -3,7 +3,7 @@
 // Nothing here is a real payment check. It only lets the customer app run before the other
 // services exist, and it resets on every page reload.
 
-import { formatGel, type Cart, type CartItem, type Decision, type DisputeDecision, type PaymentState, type ReasonCode, type Receipt, type Rule, type Signed } from "@qedi/shared";
+import { formatGel, type AuditEvent, type Cart, type CartItem, type Decision, type DisputeDecision, type PaymentState, type ReasonCode, type Receipt, type Rule, type Signed } from "@qedi/shared";
 import { categoryName } from "../strings";
 import { ApiError, type ApprovalView, type ChatEvent, type PaymentView, type QediApi, type RuleView, type SavedCard } from "./types";
 
@@ -197,6 +197,8 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
       200,
       "unknown",
       -2 * HOUR,
+      {},
+      ["reserved", "submitting", "unknown"],
     ),
   ];
 
@@ -264,11 +266,39 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     };
   };
 
+  // MOCK: the bank's audit log, for the console's live feed. Real: GET /api/events (services/bank).
+  const events: AuditEvent[] = [];
+  const watchers = new Set<(event: AuditEvent) => void>();
+  const audit = (kind: AuditEvent["kind"], subject_id: string, at: string, reasons: ReasonCode[] = [], data?: Record<string, unknown>) => {
+    const event: AuditEvent = { id: id("evt"), at, kind, subject_id, ...(reasons.length ? { reasons } : {}), ...(data ? { data } : {}) };
+    events.push(event);
+    watchers.forEach((watch) => watch(structuredClone(event)));
+  };
+  const seedEvents = () => {
+    const seeded = [...payments].sort((a, b) => a.created_at.localeCompare(b.created_at));
+    // Shop C is flagged: its listing hid an instruction for the agent (PLAN.md §10).
+    audit("filter.flagged", "shop_c", iso(-3 * HOUR), ["SHOP_FLAGGED"], { reason: "აღწერაში აგენტისთვის დამალული ინსტრუქცია იყო" });
+    for (const p of seeded) {
+      const states = p.receipts.map((r) => r.payload.state);
+      audit("payment.decided", p.id, p.created_at, states[0] === "declined" ? p.reasons : [], {
+        shop_id: p.shop_id, amount_tetri: p.amount_tetri, state: states[0] ?? p.state,
+      });
+      states.forEach((to, i) =>
+        audit("payment.state", p.id, p.receipts[i]!.payload.at, to === "declined" ? p.reasons : [], {
+          from: i === 0 ? "new" : states[i - 1], to, ...(to === "held" || to === "unknown" || to === "declined" ? { rail: "simulator" } : {}),
+        }),
+      );
+    }
+    events.sort((a, b) => a.at.localeCompare(b.at));
+  };
+
   const setState = (p: PaymentView, state: PaymentState, reasons: ReasonCode[] = []) => {
+    const from = p.state;
     p.state = state;
     p.reasons = reasons;
     p.updated_at = nowIso();
     p.receipts.push(receipt(p, state, p.updated_at));
+    audit("payment.state", p.id, p.updated_at, reasons, { from, to: state, rail: "simulator" });
   };
 
   const find = (paymentId: string): PaymentView => {
@@ -350,6 +380,7 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
           : `კვირის საყიდლები შევუკვეთე მაღაზია A-ში, ${formatGel(p.amount_tetri)}. თანხა ბარათზე დაიბლოკა და მიწოდების შემდეგ ჩამოიჭრება.`,
     });
   }
+  seedEvents();
 
   // ---- API ----------------------------------------------------------------------------------
 
@@ -478,5 +509,36 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
 
     // MOCK: no Solana call. Real: GET /api/receipts/:id/verify checks the devnet seal.
     verifyReceipt: () => reply({ ok: true, merkle_root: "mock_merkle_root", solana_tx: "", seal: "pending" as const }),
+
+    watchEvents(onEvent, onConnection) {
+      // Like the bank: the recent events first, then live ones.
+      const timer = setTimeout(() => {
+        onConnection?.(true);
+        events.slice(-50).forEach((event) => onEvent(structuredClone(event)));
+        watchers.add(onEvent);
+      }, delay);
+      return () => {
+        clearTimeout(timer);
+        watchers.delete(onEvent);
+      };
+    },
+
+    async reconcile(paymentId, { outcome, tbc_pay_id }) {
+      const p = find(paymentId);
+      if (p.state !== "unknown") throw new ApiError("ILLEGAL_TRANSITION", `A payment can't move from ${p.state} to ${outcome}`);
+      if (outcome === "held" && !tbc_pay_id) throw new ApiError("INVALID_REQUEST", "A hold needs TBC's payment id");
+      // MOCK: the simulator's ids start with sim_, and anything else has no record. Real: the bank reads
+      // TBC's record (rail.details) and refuses with 409 RECORD_MISMATCH when it disagrees.
+      if (tbc_pay_id && !tbc_pay_id.startsWith("sim_")) throw new ApiError("RECORD_MISMATCH", "TBC has no payment with that id");
+      if (tbc_pay_id) p.tbc_pay_id = tbc_pay_id;
+      setState(p, outcome, outcome === "declined" ? ["PAYMENT_DECLINED"] : []);
+      return reply({ state: p.state });
+    },
+
+    async unflagShop(shopId) {
+      if (!["shop_a", "shop_b", "shop_c"].includes(shopId)) throw new ApiError("NOT_FOUND", "Unknown shop");
+      audit("shop.unflagged", shopId, nowIso());
+      return reply({ ok: true });
+    },
   };
 }

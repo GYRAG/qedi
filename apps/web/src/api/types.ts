@@ -7,6 +7,7 @@
 
 import type {
   ApprovalGrant,
+  AuditEvent,
   Cart,
   Category,
   Decision,
@@ -141,6 +142,14 @@ export interface QediApi {
   cancelHold(paymentId: string): Promise<{ state: PaymentState }>;
   fileDispute(body: { payment_id: string; text: string }): Promise<DisputeDecision>;
   verifyReceipt(receiptId: string): Promise<SealCheck>;
+
+  // Bank console (/console), for the bank's analysts.
+  /** GET /api/events: the recent audit events, then live ones. Returns a function that stops watching. */
+  watchEvents(onEvent: (event: AuditEvent) => void, onConnection?: (open: boolean) => void): () => void;
+  /** POST /api/payments/:id/reconcile: an analyst settles an unknown payment. The bank checks TBC's record first. */
+  reconcile(paymentId: string, body: { outcome: "held" | "declined"; tbc_pay_id?: string }): Promise<{ state: PaymentState }>;
+  /** POST /api/shops/:id/unflag: an analyst clears a false flag. */
+  unflagShop(shopId: string): Promise<{ ok: boolean }>;
 }
 
 export class ApiError extends Error {

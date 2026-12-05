@@ -2,7 +2,7 @@
 // Payment state labels follow the design system (docs/design-system/qedi-guide.js), so the app
 // and the bank console name each state the same way.
 
-import type { Category, DisputeDecision, PaymentState, ReasonCode } from "@qedi/shared";
+import type { AuditEvent, Category, DisputeDecision, PaymentState, ReasonCode } from "@qedi/shared";
 import type { Rail } from "./api/types";
 
 export const t = {
@@ -302,5 +302,99 @@ export const disputeText: {
     recommended: "რეკომენდაცია · ელოდება ანალიტიკოსის დასტურს",
     confirmed: "დადასტურებულია",
     rejected: "უარყოფილია",
+  },
+};
+
+/** The bank console (/console), for the bank's analysts. */
+export const consoleText = {
+  title: "ბანკის კონსოლი",
+  customerApp: "მომხმარებლის აპი",
+  simulator: "სიმულატორი",
+  // The customer app speaks to the customer ("waiting for you"); the console speaks about them.
+  states: {
+    pending_approval: "ელის მომხმარებლის დასტურს",
+    declinedByCustomer: "მომხმარებელმა უარი თქვა",
+  },
+  // Reasons the customer app words to the customer ("your rule"), worded about them.
+  reasons: {
+    BAD_AGENT_SIGNATURE: "მოთხოვნას აგენტის ხელმოწერა არ ჰქონდა",
+    DELIVERY_MISMATCH: "მიწოდების მისამართი მომხმარებლისა არ არის",
+    APPROVAL_PENDING: "სხვა მოთხოვნა უკვე ელოდება მომხმარებლის დასტურს",
+    CUSTOMER_DECLINED: "მომხმარებელმა უარი თქვა",
+    SHOP_NOT_ALLOWED: "მაღაზია წესში არ არის",
+    CATEGORY_NOT_ALLOWED: "ნივთის კატეგორია წესში არ არის",
+  } as Partial<Record<ReasonCode, string>>,
+  live: "პირდაპირ",
+  offline: "კავშირი გაწყდა, ვცდილობ ხელახლა…",
+  attention: {
+    heading: "ყურადღება სჭირდება",
+    none: "უცნობი გადახდა და მონიშნული მაღაზია არ არის.",
+  },
+  unknown: {
+    heading: "უცნობი შედეგი",
+    note: "TBC-ის პასუხი დაიკარგა. თანხა დარეზერვებულია და ხელახლა არაფერი იგზავნება. ჩვეულებრივ, TBC-ის შეტყობინება გადახდას თავად ასწორებს. ეს ფორმა იმ შემთხვევისთვისაა, როცა შეტყობინებაც დაიკარგა.",
+    outcome: "რა აჩვენა TBC-მ",
+    held: "თანხა დაბლოკილია (held)",
+    declined: "უარყოფილია (declined)",
+    payId: "TBC-ის გადახდის ID",
+    payIdHint: "ბანკი შედეგს TBC-ის ჩანაწერს შეადარებს: თანხა, ვალუტა და სტატუსი უნდა ემთხვეოდეს.",
+    declinedWithoutId:
+      "ID-ის გარეშე უარყოფა მხოლოდ შენს სიტყვაზე მიიღება და დარეზერვებული თანხა ბიუჯეტში დაბრუნდება. აირჩიე მხოლოდ მაშინ, თუ დარწმუნებული ხარ, რომ TBC-მ თანხა არ ჩამოჭრა.",
+    submit: "შედეგის ჩაწერა",
+    done: (state: string) => `ჩაიწერა: ${state}`,
+  },
+  errors: {
+    RECORD_MISMATCH: "TBC-ის ჩანაწერი ამ შედეგს არ ადასტურებს. არაფერი შეცვლილა.",
+    RAIL_UNAVAILABLE: "TBC-ის ჩანაწერი ვერ წავიკითხე. არაფერი შეცვლილა, სცადე ხელახლა.",
+    TBC_PAYMENT_TAKEN: "ეს TBC-ის გადახდა უკვე სხვა გადახდას ეკუთვნის.",
+    ILLEGAL_TRANSITION: "გადახდა უკვე აღარ არის უცნობი. სია განახლდა.",
+  } as Record<string, string>,
+  flagged: {
+    heading: "მონიშნული მაღაზიები",
+    note: "მონიშნულ მაღაზიაში გადახდა ყოველთვის უარყოფილია. მონიშვნა მოხსენი მხოლოდ მაშინ, თუ ის მცდარია.",
+    unflag: "მონიშვნის მოხსნა",
+    confirm: "მოხსნის შემდეგ აგენტი ამ მაღაზიაში ისევ შეძლებს ყიდვას.",
+    fromFeed: "სია ბოლო მოვლენებიდანაა აწყობილი.",
+  },
+  feed: {
+    heading: "მოვლენები",
+    empty: "მოვლენები ჯერ არ არის.",
+  },
+  payments: {
+    heading: "გადახდები",
+    empty: "გადახდები ჯერ არ არის.",
+    agentKey: "გასაღები",
+  },
+  later: {
+    heading: "მალე",
+    disputes: "დავები",
+    scorecard: "თავდასხმების შედეგები",
+    seal: "ქვითრის შემოწმება Solana-ზე",
+  },
+  events: {
+    new: "ახალი",
+    decided: (state: string) => `გადაწყვეტილება: ${state}`,
+    declined: "გადახდა უარყოფილია",
+    illegal: (from: string, to: string) => `დაუშვებელი ცვლილება უარყოფილია: ${from} → ${to}`,
+    orderFailed: "მაღაზიამ შეკვეთა ვერ მიიღო (თანხა დაბლოკილი რჩება)",
+    flagged: "მაღაზია საეჭვოდ მოინიშნა",
+    approvalYes: "მომხმარებელმა დაადასტურა",
+    approvalNo: "მომხმარებელმა უარი თქვა",
+    kind: {
+      "rule.created": "წესი შეიქმნა",
+      "key.issued": "აგენტის გასაღები გაიცა",
+      "key.revoked": "აგენტის გასაღები გაუქმდა",
+      "card.removed": "ბარათი წაიშალა",
+      "task.set": "დავალების ლიმიტი დაყენდა",
+      "filter.flagged": "მაღაზია საეჭვოდ მოინიშნა",
+      "shop.unflagged": "მაღაზიას მონიშვნა მოეხსნა",
+      "payment.decided": "გადახდის გადაწყვეტილება",
+      "payment.state": "გადახდის მდგომარეობა",
+      "approval.requested": "მომხმარებელს დადასტურება ეთხოვა",
+      "approval.answered": "მომხმარებელმა უპასუხა",
+      "dispute.recommended": "დავაზე რეკომენდაცია მომზადდა",
+      "dispute.confirmed": "ანალიტიკოსმა დავა დაადასტურა",
+      "seal.written": "ქვითრები Solana-ზე დაილუქა",
+    } satisfies Record<AuditEvent["kind"], string>,
   },
 };
