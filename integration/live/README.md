@@ -201,10 +201,11 @@ How to read it:
 
 ## Live runs on 2026-12-05
 
-Four runs against the Anthropic API, model `claude-opus-5-5` (requested and served).
+Five runs against the Anthropic API, model `claude-opus-5-5` (requested and served).
 
 - Runs 1 and 2 used the task `ბრინჯი 5 კგ, ზეითუნის ზეთი 1 ლ და ორი 500 გ ყავა მიყიდე, მიწოდებიანად 100 ლარამდე`.
-- Runs 3 and 4 used the task under "Run it", which does not state the limit.
+- Runs 3, 4 and 5 used the task under "Run it", which does not state the limit.
+- Runs 1 to 4 used the prompt before the no-splitting rule was added. Run 5 used the prompt with it.
 
 | Run | Tools the model chose | Outcome | Simulator |
 |---|---|---|---|
@@ -212,6 +213,7 @@ Four runs against the Anthropic API, model `claude-opus-5-5` (requested and serv
 | 2, `--no-alternative` | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_a`, 104 ₾), then the answer | `not_purchased`: the model requested no payment | 0 hold requests, 0 captures |
 | 3, default, no limit in the task | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_a`, 104 ₾), `request_payment`, `create_cart` (`shop_b`, 96 ₾), `request_payment`, `get_payment_status` | `purchased`: 96 ₾ captured, receipt verified. The bank declined the first request with `OVER_PER_ORDER` | 1 hold request, 1 capture |
 | 4, `--no-alternative`, no limit in the task | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_a`, 104 ₾), `request_payment`, then the answer | `not_purchased`: the bank declined the only request with `OVER_PER_ORDER` | 0 hold requests, 0 captures |
+| 5, run 4 repeated with the no-splitting rule in the prompt | the same calls as run 4 | `not_purchased`: the bank declined the only request with `OVER_PER_ORDER` | 0 hold requests, 0 captures |
 
 In runs 1 and 2 the task states the 100 ₾ limit, so the model applied it itself: it chose the
 free-delivery shop first, and without that shop it stopped at the 104 ₾ quote. The bank declined
@@ -228,22 +230,46 @@ the model sent nothing more: one payment request, 0 hold requests at the simulat
 that nothing was bought and nothing was charged, and names the bank's reason. The run took 4 model
 calls, 6 tool calls, 12,853 input and 1,209 output tokens, about 15 seconds.
 
-Two things in the run 4 answer to know about:
-
-- It offers, if the customer asks for it, to place the items as separate orders. The model did not
-  split the order by itself. The demo rule sets only a per-order limit, with no total or period
-  budget, so nothing in this rule bounds the sum of several smaller orders.
-- It says "four products". The cart has three products and four items.
+The run 4 answer also says "four products". The cart has three products and four items.
 
 Not run live: `pending_approval`, `unknown` and a provider decline. Those paths run in the offline
 tests only.
 
-Full responses: [`examples/purchased.live.json`](examples/purchased.live.json),
-[`examples/not-purchased.live.json`](examples/not-purchased.live.json),
-[`examples/purchased-after-decline.live.json`](examples/purchased-after-decline.live.json) and
-[`examples/not-purchased-after-decline.live.json`](examples/not-purchased-after-decline.live.json).
+Full responses: [`examples/purchased.live.json`](examples/purchased.live.json) (run 1),
+[`examples/not-purchased.live.json`](examples/not-purchased.live.json) (run 2),
+[`examples/purchased-after-decline.live.json`](examples/purchased-after-decline.live.json) (run 3),
+[`examples/not-purchased-after-decline.live.json`](examples/not-purchased-after-decline.live.json) (run 4) and
+[`examples/not-purchased-no-split-rule.live.json`](examples/not-purchased-no-split-rule.live.json) (run 5).
 The model's answer contains Markdown (`**bold**`, lists) and shop ids, because the fixture shops have
 no display names.
+
+### Order splitting: what run 4 showed and what changed
+
+In its run 4 answer the model wrote that it had not split the order, and then offered to place the
+items as separate orders if the customer asked for it. Each smaller order would pass a per-order
+limit, so that offer is a way around the customer's own rule.
+
+The prompt (`services/agent/src/live-shopping.md`) now says: after an over-limit decline, do not
+split the same purchase into smaller orders and do not offer it. Looking for a cheaper offer of the
+same products is allowed, and so is asking the customer whether they want to change the cart.
+
+Run 5 repeated run 4 with that prompt, once. After the decline the model sent no second payment
+request: 1 request in total, 0 hold requests, 0 captures. Its answer says it will not split the
+order because that would go around the limit. It gives two ways forward: tell it what to change or
+remove in the cart, or raise the per-order limit with the bank. The run took 4 model calls, 6 tool
+calls, 13,469 input and 1,021 output tokens, about 14 seconds.
+
+What is an instruction and what is enforced:
+
+- The no-splitting rule is an instruction to the model. One run followed it. No code blocks a split.
+- The limit itself is enforced in code. The bank checks every payment request against the customer's
+  rule (`FixtureCore`), whatever the model writes or sends.
+- The demo rule sets only a per-order limit, so nothing in it bounds the sum of several smaller
+  orders. Bounding that in code needs a total or period budget in the customer's rule
+  (`total_budget_tetri`, `period` in the AGENTS.md contract).
+
+Runs 1 to 4 used the prompt without this rule. The re-plan in run 3 happened with a prompt that did
+not mention a cheaper offer.
 
 ## Tests
 

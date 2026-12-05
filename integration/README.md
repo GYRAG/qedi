@@ -103,6 +103,6 @@ node --experimental-strip-types --test services/bank/src/rails/*.test.mts
 ```
 
 Integration: 2 სცენარი; live რეჟიმი: 11 ოფლაინ ტესტი (მოდელი MOCK script-ია);
-receipt: 5 ტესტი; agent: TypeScript + 32 ტესტი (აქედან 15 live რეჟიმზე).
+receipt: 5 ტესტი; agent: TypeScript + 33 ტესტი (აქედან 16 live რეჟიმზე).
 ფაქტობრივი ორჯერ გაშვების stdout ინახება `evidence/run-1.txt` და `run-2.txt`-ში.
 დეტალური JSON traces არის ignored `output/run-1.json`, `output/run-2.json`.
