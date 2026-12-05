@@ -260,6 +260,42 @@ main.wrap { padding-bottom: 72px; }
 
 /* ---- small screens ---------------------------------------------------------------------- */
 
+/* Agent chat. The customer's words on the right; the agent's steps quiet, the bank's decision in its tone. */
+.chat { gap: 20px; }
+.chat-intro { display: grid; gap: 14px; justify-items: start; }
+.chat-suggestion { display: inline-flex; align-items: center; gap: 8px; min-height: var(--q-hit); padding: 9px 16px; border: 0; border-radius: var(--q-radius-pill); background: var(--q-neutral-bg); color: var(--q-ink); font: inherit; font-size: 15px; cursor: pointer; }
+.chat-suggestion:hover { background: #e2e2db; }
+.chat-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
+.chat-turn { display: grid; gap: 12px; }
+.chat-you { justify-self: end; max-width: 85%; margin: 0; padding: 11px 16px; border-radius: 20px 20px 6px 20px; background: var(--q-ink); color: #fff; font-size: 15.5px; line-height: 1.5; white-space: pre-wrap; }
+.chat-agent { display: grid; gap: 8px; }
+.chat-step { margin: 0; padding-left: 18px; position: relative; color: var(--q-muted); font-size: 14px; line-height: 1.5; }
+.chat-step::before { content: ""; position: absolute; left: 4px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--q-line); }
+.chat-working { margin: 0; padding-left: 18px; color: var(--q-muted); font-size: 14px; animation: q-fade var(--q-dur-gentle) var(--q-ease) infinite alternate; }
+.chat-answer { margin: 6px 0 0; font-size: 16px; line-height: 1.6; white-space: pre-wrap; }
+.chat-decision { margin: 6px 0; padding: 16px 18px; border-radius: 18px; background: var(--q-neutral-bg); display: grid; gap: 6px; font-size: 15px; line-height: 1.5; }
+.chat-decision[data-tone="positive"] { background: var(--q-positive-bg); }
+.chat-decision[data-tone="attention"] { background: var(--q-attention-bg); }
+.chat-decision[data-tone="review"] { background: var(--q-review-bg); }
+.chat-decision[data-tone="negative"] { background: var(--q-negative-bg); }
+.chat-decision header { display: flex; align-items: center; gap: 10px; }
+.chat-decision header b { font-weight: var(--q-emphasis-weight); }
+.chat-decision-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--q-surface); flex: none; }
+.chat-decision[data-tone="positive"] .chat-decision-icon { color: var(--q-positive); }
+.chat-decision[data-tone="attention"] .chat-decision-icon { color: var(--q-attention); }
+.chat-decision[data-tone="review"] .chat-decision-icon { color: var(--q-review); }
+.chat-decision[data-tone="negative"] .chat-decision-icon { color: var(--q-negative); }
+.chat-amount { margin-left: auto; font: 700 20px/1 var(--q-display-font); }
+.chat-decision p { margin: 0; }
+.chat-shop { color: var(--q-muted); font-size: 14px; }
+.chat-reasons { margin: 2px 0 0; padding-left: 20px; }
+.chat-now { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chat-links { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 4px !important; }
+.chat-links a { color: var(--q-ink); font-weight: var(--q-control-weight); min-height: 32px; display: inline-flex; align-items: center; }
+.chat-compose { position: sticky; bottom: 16px; display: grid; gap: 10px; padding: 14px; border-radius: 22px; background: var(--q-surface); box-shadow: 0 10px 30px #191a241a; }
+.chat-compose textarea { resize: vertical; min-height: 64px; }
+.chat-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.chat-actions .q-button { white-space: nowrap; }
 /* ---- bank console (/console) ------------------------------------------------------------ */
 .console-title { font: 700 20px/1 var(--q-display-font); color: var(--q-muted); margin-right: auto; }
 .console .who { display: flex; align-items: center; gap: 12px; }
@@ -357,6 +393,7 @@ main.wrap { padding-bottom: 72px; }
   .stamp .icon-lg { width: 24px; height: 24px; }
 
   .actionbar { bottom: 88px; }
+  .chat-compose { bottom: 88px; padding: 12px; }
   .actionbar .q-button { padding-inline: 16px; font-size: 14.5px; }
   .filters button { padding-inline: 14px; }
 }
@@ -374,4 +411,5 @@ main.wrap { padding-bottom: 72px; }
   .prow:active, .filters button:active { scale: none; }
   .prow:hover .glyph .q-shape { rotate: none; }
   .stamp, .mnav a[aria-current="page"] .q-shape { animation: q-fade var(--q-fast) var(--q-ease) both; }
+  .chat-working { animation: none; }
 }

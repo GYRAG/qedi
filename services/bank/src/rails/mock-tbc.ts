@@ -4,8 +4,9 @@
 //
 // Simulator-only switches (none of these exist at TBC):
 //   POST /admin/next         { "outcome": "ok" | "decline" | "decline_400" | "unlisted_400" | "drop"
-//                                         | "drop_request" | "timeout" | "error_500" | "duplicate_callback",
+//                                         | "drop_no_callback" | "drop_request" | "timeout" | "error_500" | "duplicate_callback",
 //                              "on"?: "execution" | "completion" | "cancel" | "details" }
+//   drop_no_callback is execution-only: one hold, lost answer and lost automatic callback.
 //   GET  /admin/stats        request counters
 //   GET  /admin/payments?merchantPaymentId=pay_…
 //   POST /admin/advance-day

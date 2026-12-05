@@ -1,12 +1,15 @@
 // Test fixtures: in-memory database, throwaway Ed25519 keys, a fake shop and a fake rail.
+import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID, type KeyObject } from "node:crypto";
 import {
   DELIVERY_REF, newId, publicKeyToB64u, sign,
   type Cart, type CartItem, type PaymentRequest, type Rule, type Signed,
 } from "@qedi/shared/node";
+import { MEMO_PATTERN } from "@qedi/seal";
 import { createBank, type BankDeps } from "./bank";
 import { openDb } from "./db";
 import type { HoldResult, ShopClient } from "./ports";
+import type { ChangeInput, ChangeResult, RailRecord } from "./rails/rail";
 
 export const T0 = new Date("2026-12-05T10:00:00.000Z");
 export const MIN = 60_000;
@@ -26,7 +29,7 @@ export const baseRule = {
 
 const CATALOG: Record<string, CartItem> = { milk: { ...item("food", 450), product_id: "milk", name: "რძე" } };
 
-export function makeDeps(opts: { shopPublicKey?: () => KeyObject; railTimeoutMs?: number } = {}) {
+export function makeDeps(opts: Pick<BankDeps, "railTimeoutMs" | "savedCard" | "ruleModel" | "chain"> & { shopPublicKey?: () => KeyObject } = {}) {
   const shopKeys = generateKeyPairSync("ed25519");
   const agentKeys = generateKeyPairSync("ed25519");
   const bankKeys = generateKeyPairSync("ed25519");
@@ -37,6 +40,12 @@ export function makeDeps(opts: { shopPublicKey?: () => KeyObject; railTimeoutMs?
     calls: 0,
     next: "held" as "held" | "declined" | "throw",
     gate: undefined as Promise<void> | undefined,
+    records: new Map<string, RailRecord>(),     // what details() finds at the provider
+    async details(tbc_pay_id: string) { return rail.records.get(tbc_pay_id); },
+    change: "done" as "done" | "declined" | "throw",  // what TBC does with the next capture or cancel
+    changes: [] as string[],                           // "capture:pay_…", one per call
+    capture: (p: ChangeInput) => change("capture", p),
+    cancel: (p: ChangeInput) => change("cancel", p),
     async executeHold(): Promise<HoldResult> {
       rail.calls++;
       await rail.gate;
@@ -44,6 +53,21 @@ export function makeDeps(opts: { shopPublicKey?: () => KeyObject; railTimeoutMs?
       return rail.next === "held" ? { outcome: "held", tbc_pay_id: "tbc_" + rail.calls } : { outcome: "declined" };
     },
   };
+
+  // "throw" still does it at TBC (the answer is lost); "declined" does nothing.
+  async function change(kind: "capture" | "cancel", p: ChangeInput): Promise<ChangeResult> {
+    rail.changes.push(`${kind}:${p.payment_id}`);
+    await rail.gate;
+    if (rail.change === "declined") return { outcome: "declined", reason: "test_refusal" };
+    const record: RailRecord = {
+      tbc_pay_id: p.tbc_pay_id, payment_id: p.payment_id, status: kind === "capture" ? "succeeded" : "returned", currency: "GEL",
+      amount_tetri: p.amount_tetri, captured_tetri: kind === "capture" ? p.amount_tetri : 0, returned_tetri: kind === "cancel" ? p.amount_tetri : 0,
+      pre_auth: true, card_masked: undefined,
+    };
+    rail.records.set(p.tbc_pay_id, record);
+    if (rail.change === "throw") throw new Error("response lost");
+    return { outcome: "done", record };
+  }
 
   const makeCart = (items: CartItem[], over: Partial<Cart> = {}): Signed<Cart> => {
     const cart: Cart = {
@@ -69,6 +93,7 @@ export function makeDeps(opts: { shopPublicKey?: () => KeyObject; railTimeoutMs?
   const deps: BankDeps = {
     db: openDb(":memory:"), rail, shops, bankPrivateKey: bankKeys.privateKey,
     shopPublicKey: opts.shopPublicKey ?? (() => shopKeys.publicKey), now: () => clock, railTimeoutMs: opts.railTimeoutMs,
+    savedCard: opts.savedCard, ruleModel: opts.ruleModel, chain: opts.chain,
   };
   return {
     deps, rail, shops, makeCart, request,
@@ -85,3 +110,20 @@ export function setup(opts: Parameters<typeof makeDeps>[0] & { rule?: Partial<Re
   const { key_id, secret } = bank.createRule({ rule: { ...baseRule, ...opts.rule }, agent_id: "agent_demo", agent_public_key: k.agentPublicKey });
   return { ...k, bank, key_id, secret, pay: (r: Signed<PaymentRequest>) => bank.requestPayment(key_id, r) };
 }
+
+// MOCK: a chain in memory. Real: Solana devnet (@qedi/seal/devnet).
+export function fakeChain() {
+  const txs = new Map<string, { memo: string; finalized: boolean }>();
+  return {
+    txs, failNext: false,
+    async write(memo: string) {
+      if (this.failNext) { this.failNext = false; throw new Error("devnet unreachable"); }
+      assert.match(memo, MEMO_PATTERN);
+      const tx = `tx_${txs.size + 1}`;
+      txs.set(tx, { memo, finalized: false });
+      return tx;
+    },
+    async read(tx: string) { return txs.get(tx); },
+  };
+}
+

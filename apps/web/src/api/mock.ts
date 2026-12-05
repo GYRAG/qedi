@@ -3,9 +3,9 @@
 // Nothing here is a real payment check. It only lets the customer app run before the other
 // services exist, and it resets on every page reload.
 
-import { formatGel, type AuditEvent, type Cart, type CartItem, type DisputeDecision, type PaymentState, type ReasonCode, type Receipt, type Rule, type Signed } from "@qedi/shared";
+import { formatGel, type AuditEvent, type Cart, type CartItem, type Decision, type DisputeDecision, type PaymentState, type ReasonCode, type Receipt, type Rule, type Signed } from "@qedi/shared";
 import { categoryName } from "../strings";
-import { ApiError, type ApprovalView, type PaymentView, type QediApi, type RuleView, type SavedCard } from "./types";
+import { ApiError, type ApprovalView, type ChatEvent, type PaymentView, type QediApi, type RuleView, type SavedCard } from "./types";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -320,6 +320,66 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
   const reply = <T>(value: T): Promise<T> =>
     new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), delay));
 
+  // MOCK: a scripted agent turn. Real: services/agent, Claude over the bank's MCP tools, streamed by POST /agent/chat.
+  // A budget above the per-order limit asks the customer (Shop A's 104 ₾ basket, as in the demo script);
+  // "drop" in the message plays a lost TBC response, so the payment stays unknown.
+  let chatBusy = false;
+  const weekBasket: Item[] = [
+    ["პური", "food", 2, 150], ["რძე, 1 ლ", "food", 2, 390], ["კვერცხი, 10 ც", "food", 1, 400],
+    ["ბოსტნეულის ნაკრები", "food", 1, 1_080], ["ქათამი, 1 კგ", "food", 1, 1_290], ["ბრინჯი", "food", 2, 490],
+  ];
+  const bigBasket: Item[] = [
+    ["საქონლის ხორცი, 1 კგ", "food", 1, 2_800], ["ქათამი, 1 კგ", "food", 2, 1_290], ["სულგუნი", "food", 1, 1_750],
+    ["ბოსტნეულის ნაკრები", "food", 1, 1_080], ["პური", "food", 4, 150], ["რძე, 1 ლ", "food", 1, 390], ["კვერცხი, 10 ც", "food", 1, 400],
+  ];
+
+  async function chatTurn(message: string, emit: (e: ChatEvent) => void, signal?: AbortSignal) {
+    const pause = () =>
+      new Promise<void>((resolve, reject) => {
+        if (signal?.aborted) return reject(new DOMException("aborted", "AbortError"));
+        setTimeout(resolve, delay * 3);
+      });
+    const say = async (e: ChatEvent) => {
+      await pause();
+      emit(e);
+    };
+    const asked = Number(/(\d+(?:[.,]\d+)?)/.exec(message)?.[1]?.replace(",", ".") ?? "60") * 100;
+    const limit = rule?.rule.per_order_max_tetri;
+    const over = limit !== undefined && asked > limit;
+    const lost = /drop/i.test(message);
+    const items = over ? bigBasket : weekBasket;
+
+    await say({ type: "step", text: "ვამოწმებ ჩემს ლიმიტებს" });
+    await say({ type: "step", text: "ლიმიტები მიღებულია" });
+    for (const query of ["პური", "რძე", "ბოსტნეული"]) await say({ type: "step", text: `ვეძებ: „${query}“` });
+    await say({ type: "step", text: `ვქმნი კალათას მაღაზიაში shop_a (${items.length} პოზიცია)` });
+    const p = payment("shop_a", items, over ? 800 : 400, over ? "pending_approval" : lost ? "unknown" : "held", now().getTime() - t0);
+    p.updated_at = p.created_at;
+    await say({ type: "step", text: `კალათა მზადაა: ${formatGel(p.amount_tetri)} (მიწოდება ${formatGel(p.cart!.fees_tetri)})` });
+    await say({ type: "step", text: "ვთხოვ ბანკს გადახდას" });
+
+    payments.push(p);
+    let decision: Decision;
+    if (over) {
+      const approval = approvalFor(p);
+      approvals = [...approvals, approval];
+      p.receipts = [receipt(p, "pending_approval", p.created_at)];
+      decision = { payment_id: p.id, status: "pending_approval", reasons: ["OVER_PER_ORDER"], approval_id: approval.id };
+    } else {
+      const states: PaymentState[] = lost ? ["reserved", "submitting", "unknown"] : ["reserved", "submitting", "held"];
+      p.receipts = states.map((s) => receipt(p, s, p.created_at));
+      decision = { payment_id: p.id, status: lost ? "unknown" : "approved", reasons: [] };
+    }
+    await say({ type: "decision", text: "ბანკის პასუხი", data: decision });
+    await say({
+      type: "done",
+      text: over
+        ? `კალათა ${formatGel(p.amount_tetri)} ღირს, ეს ერთი შეკვეთის ლიმიტზე მეტია. ბანკმა შენი დადასტურება მოითხოვა.`
+        : lost
+          ? "ბანკის პასუხი ვერ მივიღე. ხელახლა არ ვიხდი: ბანკი შედეგს ამოწმებს."
+          : `კვირის საყიდლები შევუკვეთე მაღაზია A-ში, ${formatGel(p.amount_tetri)}. თანხა ბარათზე დაიბლოკა და მიწოდების შემდეგ ჩამოიჭრება.`,
+    });
+  }
   seedEvents();
 
   // ---- API ----------------------------------------------------------------------------------
@@ -377,6 +437,22 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     revokeKey() {
       revoke();
       return reply({ ok: true, held_payment_ids: payments.filter((p) => p.state === "held").map((p) => p.id) });
+    },
+
+    async chat(message, onEvent, signal) {
+      if (rule?.key?.status !== "active") throw new ApiError("NO_KEY", "The customer app hasn't handed the agent a key yet");
+      if (chatBusy) throw new ApiError("BUSY", "The agent is still working on the last message");
+      chatBusy = true;
+      try {
+        await chatTurn(message, onEvent, signal);
+      } finally {
+        chatBusy = false;
+      }
+    },
+
+    async resetChat() {
+      if (chatBusy) throw new ApiError("BUSY", "The agent is still working on the last message");
+      return reply({ ok: true });
     },
 
     listApprovals: () => reply(approvals),

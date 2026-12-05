@@ -92,6 +92,13 @@ export interface PaymentView {
   dispute?: DisputeDecision; // PROPOSAL
 }
 
+/** One server-sent event of POST /agent/chat. A `decision` carries the bank's Decision in `data`. */
+export interface ChatEvent {
+  type: "step" | "decision" | "done" | "error";
+  text: string;
+  data?: unknown;
+}
+
 export interface RevokeResult {
   ok: boolean;
   held_payment_ids: string[];
@@ -117,10 +124,16 @@ export interface QediApi {
   agentIdentity(): Promise<AgentIdentity>;
   /** Asks the customer to confirm with a passkey and returns the WebAuthn assertion. */
   confirmWithPasskey(purpose: PasskeyPurpose, hash: string): Promise<unknown>;
-  createRule(body: { rule: Rule; agent_id: string; agent_public_key: string; assertion: unknown }): Promise<RuleCreated>;
+  /** assertion is left out on the confirm-button fallback (src/passkey.ts). */
+  createRule(body: { rule: Rule; agent_id: string; agent_public_key: string; assertion?: unknown }): Promise<RuleCreated>;
   handKeyToAgent(body: { key_id: string; secret: string }): Promise<{ ok: boolean }>;
   listRules(): Promise<RuleView[]>;
   revokeKey(keyId: string): Promise<RevokeResult>;
+
+  /** POST /agent/chat: streams one turn of the agent, event by event. Resolves when the stream ends. */
+  chat(message: string, onEvent: (event: ChatEvent) => void, signal?: AbortSignal): Promise<void>;
+  /** POST /agent/chat/reset: the agent forgets the conversation. 409 BUSY while a turn runs. */
+  resetChat(): Promise<{ ok: boolean }>;
 
   listApprovals(): Promise<ApprovalView[]>;
   answerApproval(id: string, body: { approve: boolean; assertion?: unknown }): Promise<Decision>;

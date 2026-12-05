@@ -7,7 +7,7 @@ Run these only in a new disposable checkout. Node 22 and npm are required. Nothi
 ```powershell
 git clone https://github.com/GYRAG/qedi.git qedi-demo-smoke
 cd qedi-demo-smoke
-git switch codex/demo-smoke
+git switch codex/callback-loss-smoke
 npm ci
 npm run keys
 npx tsx --test integration/smoke/offline.test.mts integration/smoke/mcp.test.mts
@@ -34,7 +34,20 @@ To test only normal startup without any model/API credits, use a second PowerShe
 npx tsx integration/smoke/bank-probe.mts
 ```
 
-For the lost-response variant use `--drop` in another fresh checkout. This probe uses the running bank MCP and real shop services, requires exactly one HTTP hold and zero captures, and checks the preserved budget and identical retry. Database reopen is covered separately by `mcp.test.mts`. Do not run this and the live probe on the same database.
+Use a fresh disposable checkout/database for each scenario:
+
+```powershell
+# Lost execution response; the normal callback independently checks details and recovers held.
+npx tsx integration/smoke/bank-probe.mts --drop
+# Lost execution response AND automatic callback; stays unknown with its reservation.
+npx tsx integration/smoke/bank-probe.mts --drop-no-callback
+# Same lost-callback scenario, then an analyst reconciles held with the exact provider reference.
+npx tsx integration/smoke/bank-probe.mts --drop-no-callback --reconcile-held
+```
+
+Each probe uses the normal running bank MCP and real shop services, requires exactly one HTTP hold and zero captures, and verifies the receipt and 1,320-tetri reservation (8,680 remaining). `--drop` waits up to five seconds for the callback; it distinguishes the first Decision from the latest bank state. Replaying an operation must keep its payment ID and dispatch count; its status may legitimately advance from `unknown` to `approved` after reconciliation. `--drop-no-callback` additionally requires zero callbacks and `unknown`. The optional analyst step uses the simulator-only `/admin/payments` lookup to obtain its reference; **TBC does not provide that lookup**. The bank still verifies the supplied record before marking held. This is status reconciliation, not Qedi over-limit approval or bank SCA.
+
+Database reopen is covered separately by `mcp.test.mts`. Do not run multiple probes or the live probe on the same database. Evidence is saved as `output/startup-result.json` and, for the optional analyst step, `output/reconcile-result.json`.
 
 For one live agent request instead, in a second PowerShell terminal at the same checkout:
 
@@ -47,6 +60,10 @@ This is an **opt-in live Anthropic request** and can incur API cost. It sends ex
 `output/runtime.json`, `trace.jsonl`, `agent-result.json`, and `mcp-{ok,drop}.json` are ignored local evidence. Traces contain model IDs/tool-use IDs, following tool-result IDs, ordered MCP call names/JSON-RPC IDs, selected rail calls, and final public model text. No authorization headers or model thinking blocks are recorded. The browser is checked manually: do not confuse calling `/chat` with submitting from a chat UI.
 
 ## Independently observed baseline
+
+The historical baseline below predates #19. The current follow-up is based on #19
+`a6822816042f92d19a80cc43dae09ef425911218`, which selects `TbcRail` and mounts the callback.
+It changes only the simulator, its regression and this probe/documentation, not bank authorization.
 
 Tested PR #12 head: `9c6ff928d2bde0ccee632cda5b88c28d1830fce8`. Squash-merged main: `3d0f888c16c7cf111af77dd7aadd97a7c44d8534` (identical product tree). This includes #13's agent via main `5671fdd2799b04812d1264e43504df5284c9eea5`; Tamar's merged #4 UI is present, but her shopping-chat follow-up was not uploaded at this snapshot.
 
