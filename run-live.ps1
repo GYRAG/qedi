@@ -1,6 +1,7 @@
 # Qedi live shopping agent: a Georgian task in, real Claude tool choices, payment on the LOCAL SIMULATOR.
 #   .\run-live.ps1 "<task in Georgian>" [--no-alternative] [--model <id>] [--json] [--help]
-# Needs ANTHROPIC_API_KEY in this terminal. Without it the script stops; it never runs a scripted model.
+# Needs ANTHROPIC_API_KEY in this terminal or in a .env file next to this script (a value set in the
+# terminal wins). Without a key the script stops; it never runs a scripted model.
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $utf8 = [System.Text.UTF8Encoding]::new($false)
@@ -21,5 +22,8 @@ if (Get-Command cargo -ErrorAction SilentlyContinue) {
     throw 'The receipt engine is not built and cargo is not installed.'
 }
 
-node --disable-warning=ExperimentalWarning --experimental-strip-types (Join-Path $root 'integration/live/run.mts') @args
+$nodeArgs = @('--disable-warning=ExperimentalWarning', '--experimental-strip-types')
+$envFile = Join-Path $root '.env'
+if (Test-Path $envFile) { $nodeArgs = @("--env-file=$envFile") + $nodeArgs }
+node @nodeArgs (Join-Path $root 'integration/live/run.mts') @args
 exit $LASTEXITCODE
