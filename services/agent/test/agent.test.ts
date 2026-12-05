@@ -89,7 +89,7 @@ test("the loop stops at the step cap", async () => {
   const events: AgentEvent[] = [];
   await runAgent({ message: "x", bank, model, state: newState(), emit: (e) => events.push(e), maxSteps: 3 });
   assert.equal(events.at(-1)?.type, "error");
-  assert.equal(events.filter((e) => e.type === "step").length, 3);
+  assert.equal(events.filter((e) => e.type === "step" && (e.data as { input?: unknown })?.input !== undefined).length, 3);
 });
 
 test("a refusal ends the turn with an error event", async () => {

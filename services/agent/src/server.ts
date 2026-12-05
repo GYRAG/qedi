@@ -1,5 +1,8 @@
 import { pathToFileURL } from "node:url";
 import Fastify from "fastify";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { connectBank, type BankTools } from "./bank-client.js";
 import { newState, realModel, runAgent, type AgentEvent, type CallModel } from "./agent.js";
 import { AGENT_ID } from "./payment.js";
@@ -62,6 +65,22 @@ export function buildApp(deps: { model?: CallModel; connect?: (secret: string) =
   });
 
   app.post("/chat/reset", async () => { state = newState(); return { ok: true }; });
+
+  // ---- DEV: demo viewer at http://localhost:4200/dev, plus a proxy to the shop's admin routes (same origin, no CORS) ----
+  const viewer = join(dirname(fileURLToPath(import.meta.url)), "..", "dev", "viewer.html");
+  app.get("/dev", async (_req, reply) => reply.type("text/html; charset=utf-8").send(readFileSync(viewer, "utf8")));
+  const SHOP_ADMIN = `http://127.0.0.1:${PORTS.shop_a}/admin`;
+  app.get("/dev/shop/state", async (_req, reply) => {
+    try { return await (await fetch(`${SHOP_ADMIN}/state`)).json(); }
+    catch { return reply.code(502).send({ error: { code: "SHOP_DOWN", message: "Shop is not running on :4101" } }); }
+  });
+  app.post<{ Params: { path: string }; Body: unknown }>("/dev/shop/*", async (req, reply) => {
+    const path = (req.params as Record<string, string>)["*"];
+    try {
+      const r = await fetch(`${SHOP_ADMIN}/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(req.body ?? {}) });
+      return reply.code(r.status).send(await r.json());
+    } catch { return reply.code(502).send({ error: { code: "SHOP_DOWN", message: "Shop is not running on :4101" } }); }
+  });
 
   return app;
 }

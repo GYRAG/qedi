@@ -110,6 +110,11 @@ export async function runAgent(opts: {
       emit({ type: "step", text: describe(u.name, u.input), data: { tool: u.name, input: u.input } });
       const r = await runTool(u.name, u.input, bank, state);
       if (u.name === "pay_for_cart" && r.ok) emit({ type: "decision", text: decisionText(r.data), data: r.data });
+      if (u.name === "create_cart" && r.ok) {
+        const c = (r.data as Signed<Cart>).payload;
+        emit({ type: "step", text: `კალათა მზადაა: ${(c.total_tetri / 100).toFixed(2)} ₾ (მიწოდება ${(c.fees_tetri / 100).toFixed(2)} ₾)`, data: { tool: "create_cart", cart: c } });
+      }
+      if (u.name === "get_my_limits" && r.ok) emit({ type: "step", text: "ლიმიტები მიღებულია", data: { tool: "get_my_limits", limits: r.data } });
       if (!r.ok) emit({ type: "step", text: `შეცდომა: ${r.error.code}`, data: r.error });
       results.push({
         type: "tool_result", tool_use_id: u.id,

@@ -112,6 +112,7 @@ export function buildApp() {
     try { shop.inject(req.params.id, String(req.body?.text ?? "")); return { ok: true }; } catch (e) { return adminErr(reply, e); }
   });
   app.post("/admin/reset", async () => { shop.reset(); return { ok: true }; });
+  app.get("/admin/state", async () => ({ shop_id: SHOP_ID, ...shop.state() }));
   app.get("/admin/public-key", async () => ({ shop_id: SHOP_ID, public_key: loadKeys(SHOP_ID).publicKeyB64u }));
 
   return app;

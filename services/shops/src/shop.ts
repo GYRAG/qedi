@@ -126,6 +126,14 @@ export class Shop {
     p.description = `${p.description} ${text}`;
   }
 
+  /** Demo panel view: every slot (open or not) and a short product list. */
+  state() {
+    return {
+      slots: this.cfg.slots,
+      products: this.cfg.products.map(({ product_id, name, price_tetri, in_stock, description }) => ({ product_id, name, price_tetri, in_stock, description })),
+    };
+  }
+
   reset() {
     this.cfg = this.makeConfig();
     this.carts.clear();
