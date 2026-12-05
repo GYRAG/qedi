@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { api, type PaymentView, type SealCheck } from "../api";
+import { api, ApiError, type PaymentView } from "../api";
+import { SealCheck } from "../components/Seal";
 import { BigMoney, Button, Chip, Confirm, Dialog, ErrorText, Facts, Icon, Shape, useAction } from "../components/ui";
 import { dateTime, gel } from "../format";
 import { disputeText, reasonLabel, shopName, stateText, t } from "../strings";
 import { approvedByCustomer, paymentStatus } from "../view";
 
-const DISPUTABLE = new Set(["held", "captured", "refunded"]);
+// Like the bank: only money that's held or captured can be disputed.
+const DISPUTABLE = new Set(["held", "captured"]);
 
 /** Everything about one payment: what happened, in order, and what the customer can do now. */
 export function PaymentDetail({
@@ -22,17 +24,10 @@ export function PaymentDetail({
   const shop = shopName(p.shop_id ?? cart?.shop_id ?? "");
   const receipts = [...p.receipts].sort((a, b) => a.payload.seq - b.payload.seq);
   const last = receipts.at(-1)?.payload;
-  const [seal, setSeal] = useState<SealCheck | undefined>(undefined);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportText, setReportText] = useState("");
   const [checked, setChecked] = useState(false);
   const action = useAction();
-  const sealAction = useAction();
-
-  const verify = (receiptId: string) =>
-    sealAction.run(async () => {
-      setSeal(await api.verifyReceipt(receiptId));
-    });
 
   const cancelHold = () =>
     action.run(async () => {
@@ -42,7 +37,14 @@ export function PaymentDetail({
 
   const report = () =>
     action.run(async () => {
-      await api.fileDispute({ payment_id: p.id, text: reportText });
+      try {
+        await api.fileDispute({ payment_id: p.id, text: reportText });
+      } catch (err) {
+        const ours = err instanceof ApiError ? t.history.reportErrors[err.code] : undefined;
+        if (!ours) throw err;
+        if (err instanceof ApiError && err.code === "DISPUTE_EXISTS") onChange(); // the existing one shows up
+        throw new Error(ours);
+      }
       setReportOpen(false);
       onChange();
     });
@@ -213,39 +215,9 @@ export function PaymentDetail({
             </details>
             )}
 
-            {last && (
-              <div className="seal">
-                <span className="line-icon">
-                  <Icon name="shield" />
-                </span>
-                <span className="seal-text">
-                  <b>{t.history.seal.heading}</b>
-                  <small>
-                    {seal
-                      ? // A receipt can only match its seal once the seal is written.
-                        seal.seal === "pending"
-                        ? t.history.seal.pending
-                        : seal.ok
-                          ? t.history.seal.ok
-                          : t.history.seal.bad
-                      : t.history.seal.note(last.seq)}
-                    {seal?.solana_tx && (
-                      <>
-                        {" "}
-                        <a href={`https://explorer.solana.com/tx/${encodeURIComponent(seal.solana_tx)}?cluster=devnet`} target="_blank" rel="noreferrer">
-                          {t.history.seal.explorer}
-                        </a>
-                      </>
-                    )}
-                  </small>
-                </span>
-                <Button tone="quiet" busy={sealAction.busy} onClick={() => verify(last.id)}>
-                  {t.history.seal.verify}
-                </Button>
-              </div>
-            )}
+            {last && <SealCheck key={last.id} receiptId={last.id} seq={last.seq} />}
 
-            <ErrorText error={action.error ?? sealAction.error} />
+            <ErrorText error={action.error} />
           </div>
         </section>
       )}
