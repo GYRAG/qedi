@@ -39,11 +39,10 @@ Approval for 104 GEL applies to that basket alone. The next order still has a 10
 
 | Owner | Responsibility | Handoff |
 | --- | --- | --- |
-| **Gari** | Technical lead. Owns the bank core, agent keys, consent, budget reservations and signed receipts. | Sends Aleksandre an authorized attempt with a stable ID. Issues a receipt after checking the verified result. |
+| **Gari** | Technical lead. Owns the bank core, agent keys, consent, budget reservations and signed receipts, plus end-to-end tests, Solana Devnet receipt verification and the reproducible demo. | Sends Aleksandre an authorized attempt with a stable ID. Issues a receipt after checking the verified result. Gives the team test results, a receipt verifier and the Explorer link for a confirmed Devnet record. |
 | **Toka** | Builds the shopping agent and supermarket MCP service. Handles stock changes, delivery options and signed quotes. | Gives Gari a verifiable basket and Tamar the agent’s explanation for its choice. |
 | **Tamar** | Builds the Georgian customer interface for rules, one-time approvals, revocation and transaction history. | Shows the exact basket and total to the customer. Sends the decision for Gari to verify. |
 | **Aleksandre** | Owns the TBC API adapter, provider simulator, callbacks, status reconciliation and refunds. | Returns the provider reference, verified amount, currency and outcome to Gari. Labels each run with its environment. |
-| **Giorgi** | Owns end-to-end tests, Solana Devnet receipt verification and the reproducible demo. | Gives the team test results, a receipt verifier and the Explorer link for a confirmed Devnet record. |
 
 ## Refunds and receipt verification
 
@@ -61,7 +60,7 @@ flowchart TD
     Result -->|Uncertain| Wait["Check the original request before retrying"]
 ```
 
-**Solana’s role.** Giorgi publishes a fingerprint of the signed receipt, or a batch of receipts, on Devnet. During a dispute, the agent can ask whether a presented receipt matches that record. Changing an item while keeping its price changes the fingerprint. Physical delivery still requires delivery evidence. Personal details and basket contents stay off-chain.
+**Solana’s role.** Gari publishes a fingerprint of the signed receipt, or a batch of receipts, on Devnet. During a dispute, the agent can ask whether a presented receipt matches that record. Changing an item while keeping its price changes the fingerprint. Physical delivery still requires delivery evidence. Personal details and basket contents stay off-chain.
 
 ## What the demo must prove
 
