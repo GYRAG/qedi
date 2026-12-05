@@ -1,6 +1,7 @@
 # TBC rail (`services/bank/src/rails`)
 
-Owner: C (Aleksandre). This folder is the bank's way to the card-payment provider. It decides
+Owner: C (Aleksandre). This folder is the bank's way to the payment provider: TBC Checkout for a
+saved card, and an account simulator for a linked account with no card (direct account payment). It decides
 nothing about who may spend what: the bank (owner B) owns authorization, the reservation, the
 payment state machine, receipts and the audit log. Rails turns one provider call into one of
 three answers, and never treats an uncertain answer as a failure.
@@ -15,7 +16,7 @@ against any TBC environment, and the production host is refused in every mode.
 | `executeHold` sees | It returns | The bank records |
 |---|---|---|
 | A hold for the exact amount in GEL, status `WaitingConfirm` | `{ outcome: "held", tbc_pay_id }` | `held` |
-| `400` with a decline code TBC documents, a record with status `Failed` or `Expired`, or nothing could be sent (no token, funding that is not a saved card) | `{ outcome: "declined" }` | `declined`, budget freed |
+| `400` with a decline code TBC documents, a record with status `Failed` or `Expired`, or nothing could be sent (no token, funding this rail has no provider for) | `{ outcome: "declined" }` | `declined`, budget freed |
 | A timeout, a dropped connection, a `5xx`, a `400` with any other code, a different amount or currency, a status that is not final | throws | `unknown`: reservation kept, nothing sent again |
 
 One call is at most one provider submission. Nothing is retried.
@@ -58,7 +59,7 @@ Invoke-RestMethod http://127.0.0.1:4300/admin/stats
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4300/admin/next -ContentType application/json -Body '{"outcome":"drop"}'
 ```
 
-- `npm run check` runs the 15 rails tests with the bank's own. `rail.test.ts` drives a whole
+- `npm run check` runs the 20 rails tests with the bank's own. `rail.test.ts` drives a whole
   payment: the real bank, this rail and the simulator over HTTP.
 - `npm run dev:tbc` (also started by `npm run dev`) is the simulator on `127.0.0.1:4300`.
 - `POST /admin/next` sets the next outcome: `ok`, `decline`, `decline_400`, `unlisted_400`,
@@ -149,24 +150,77 @@ To confirm with the TBC mentor before `TBC_MODE=sandbox` means anything:
 production host), `TBC_API_KEY`, `TBC_CLIENT_ID` and `TBC_CLIENT_SECRET`. Any other value is an
 error when the rail is created.
 
+## Direct account payment (`tbc_account`)
+
+A rule can be funded by a linked account instead of a saved card:
+`{ kind: "tbc_account", account_id, masked }`. For such a rule `executeHold` sends one request
+to the account simulator, `POST /account-sim/v1/holds`, with `accountId`, `amountTetri`,
+`currency` and `merchantPaymentId`. No card number, card mask or `recId` is involved, and the
+Checkout paths are not called at all. The answers map as above: a hold for the exact amount is
+`held`; `INSUFFICIENT_FUNDS`, `UNKNOWN_ACCOUNT` and the other listed refusals are `declined`;
+a lost answer, a timeout or a `5xx` is `unknown`. With nobody listening on the port the request
+was never submitted, so that is a `declined` too.
+
+The bank decides everything else exactly as for a card: the agent's Ed25519 signature, the cart,
+the limits and the reservation all run before the rail is called.
+
+**MOCK.** The account simulator (`account-simulator.ts`) is not a TBC API. It runs inside the
+simulator process on `127.0.0.1:4300`, with one fake account (`MOCK_TEST_ACCOUNT`, 1,000.00 GEL)
+and its own counters and request log:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:4300/admin/account/stats
+```
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:4300/admin/account/requests
+```
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4300/admin/account/next -ContentType application/json -Body '{"outcome":"drop"}'
+```
+
+**Real: none today.** Read from TBC's documentation on 2026-12-06 (https://developers.tbcbank.ge/llms.txt),
+not verified by calling TBC:
+
+- Checkout charges without the customer present only through a saved card (`recId`). Its
+  "Internet Bank Login" method (code 7) is documented by name only and has the customer present.
+- Open Banking has payment initiation from an account (`POST /v1/payments/{payment-product}`,
+  test host `test-openbanking.tbcbank.ge`), for licensed providers with a certificate, and each
+  initiation carries the customer's own authorisation. Its recurring payments are a fixed amount
+  on a schedule, with no spending limit, and the docs do not say an execution skips that step.
+- Business transfers (BIS, DBI) move money from the caller's own business account.
+
+So no documented call lets this layer hold a customer's account within a limit the customer set
+once. In production it would be the bank's own core-banking call. Outside `TBC_MODE=mock` there
+is no account provider, and the rail declines `tbc_account` funding without sending anything.
+
+Not built: linking the account (the customer choosing and confirming it), callbacks for account
+holds, and a balance that changes outside this simulator.
+
 ## Real, simulator, not wired
 
 | Piece | File | Status |
 |---|---|---|
 | `Rail` port implementation, callback handler | `rail.ts`, `callback.ts` | real; the bank does not start with them yet |
 | TBC Checkout adapter | `tbc-client.ts`, `provider.ts`, `provider-config.ts` | real code, run only against the simulator |
+| Direct account payment | `account-simulator.ts` | **MOCK**: local HTTP account-hold service with one fake account. No real service exists behind it |
 | TBC Checkout | `tbc-simulator.ts`, `mock-tbc.ts` | **MOCK**: local HTTP simulator with failure switches, fixed public credentials and one fake saved card |
 | Shop cart, customer and agent keys in tests | `../test-helpers.ts` (the bank's) | test fixtures |
 
 ## Tests
 
-15 tests in two files. Each test that needs a provider starts its own simulator on a free
+20 tests in three files. Each test that needs a provider starts its own simulator on a free
 loopback port, and the bank runs on its in-memory database.
 
 - `rail.test.ts`: through the real bank. Over the limit never reaches the provider; one hold
   for the exact amount with a bank-signed receipt; decline frees the budget; a lost answer,
   timeout, `5xx` or undocumented refusal code is `unknown` and keeps it; two orders racing for
   one budget; a key revoked before sending; capture, cancel and details; callbacks.
+- `account-rail.test.ts`: through the real bank, a rule funded by a linked account. The limit and
+  the agent signature refuse first; then exactly one request to the account simulator with no
+  card reference and none to Checkout; a lost answer is `unknown` and is not sent again; an
+  unknown account and an empty balance are refused; capture, refund and release.
 - `tbc-client.test.ts`: exact tetri conversion, documented endpoints and fields only, refused
   against uncertain, the documented decline codes, credentials never in an error, production
   refused, the simulator refusing fractional tetri.

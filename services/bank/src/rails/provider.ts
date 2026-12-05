@@ -1,4 +1,5 @@
-// Provider port: what the rail needs from a card-payment provider.
+// Provider port: what the rail needs from a payment provider. Two exist: TBC Checkout for a saved
+// card (tbc-client.ts) and the account simulator for a linked account (account-simulator.ts).
 // Shaped after what TBC Checkout documents (https://developers.tbcbank.ge/llms.txt,
 // read 2026-12-05) so the simulator cannot promise more than the bank does:
 //   - a payment is addressed by the provider's own id (TBC `payId`), never by ours;
@@ -44,7 +45,10 @@ export interface HoldRequest {
   paymentId: string;          // our pay_… id; sent as merchantPaymentId and extra2
   amountTetri: number;
   currency: "GEL";
-  /** Saved-card reference (TBC recId). Server-side only: never logged, stored or shown by rails. */
+  /**
+   * What to charge: the saved-card reference (TBC recId) for the card provider, the account id
+   * for the account provider. Server-side only: never logged, stored or shown by rails.
+   */
   fundingRef: string;
 }
 
@@ -58,6 +62,8 @@ export interface Provider {
   cancel(providerPaymentId: string, amountTetri: number): Promise<void>;
   /** Authoritative record for one provider payment id. Undefined when the provider has none. */
   details(providerPaymentId: string): Promise<ProviderPayment | undefined>;
+  /** True when this provider issued the id. Lets one rail carry a card and an account provider. */
+  owns?(providerPaymentId: string): boolean;
   /** Simulator only. Absent on the TBC adapter, so a lost hold response stays unknown there. */
   findByMerchantReference?(paymentId: string): Promise<ProviderPayment | undefined>;
 }

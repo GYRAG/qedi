@@ -5,6 +5,8 @@
 // adapter is exercised over real HTTP. It moves no money and knows no real card.
 // Everything under /admin is simulator-only and does not exist at TBC, in particular the
 // lookup by merchantPaymentId: never treat a result from it as something TBC can supply.
+// The same server also carries the account simulator (account-simulator.ts) under /account-sim
+// and /admin/account. That one is not a TBC API at all and shares nothing with the paths here.
 //
 // Our reading of TBC's rules, to confirm with the mentor on a test merchant:
 //   - a pre-authorised payment is WaitingConfirm until completed or cancelled;
@@ -14,6 +16,7 @@ import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { MockAccountClient, MockAccounts } from "./account-simulator";
 import { TbcClient, parsePayment } from "./tbc-client";
 import type { ProviderInfo, ProviderPayment } from "./provider";
 
@@ -77,6 +80,8 @@ export class MockTbc {
   readonly stats: MockTbcStats = { token: 0, execution: 0, completion: 0, cancel: 0, details: 0, callbacks: 0 };
   /** Every request received, without credentials: method, path, body. For checking the wire format. */
   readonly requests: { method: string; path: string; body: unknown }[] = [];
+  /** MOCK: account holds for "tbc_account" funding. Its own paths, counters and request log. */
+  readonly accounts = new MockAccounts();
   private payments = new Map<string, SimPayment>();
   private queue: { outcome: MockOutcome; on?: Endpoint }[] = [];
   private tokens = new Set<string>();
@@ -155,6 +160,7 @@ export class MockTbc {
     const raw = await readBody(req);
     const method = req.method ?? "GET";
 
+    if (MockAccounts.owns(path)) return this.accounts.handle(method, url, raw, req, res);
     if (path.startsWith("/admin/")) return this.admin(method, path, url, raw, res);
     // Simulator-only liveness check, kept from the stub this file replaces.
     if (method === "GET" && path === "/health") return send(res, 200, { ok: true, service: "mock-tbc" });
@@ -322,11 +328,14 @@ export class MockTbcClient extends TbcClient {
   }
 }
 
-/** Start a simulator on a free local port and return an adapter connected to it. */
+/** Start a simulator on a free local port and return the card and the account adapters connected to it. */
 export async function startMockTbc(options: MockTbcOptions & { port?: number; timeoutMs?: number } = {}) {
   const sim = new MockTbc(options);
   const url = await sim.listen(options.port ?? 0);
-  return { sim, url, provider: new MockTbcClient(url, options.timeoutMs), close: () => sim.close() };
+  return {
+    sim, url, provider: new MockTbcClient(url, options.timeoutMs),
+    accounts: new MockAccountClient(url, options.timeoutMs), close: () => sim.close(),
+  };
 }
 
 /**

@@ -4,6 +4,7 @@
 // "sandbox" needs a non-production host confirmed by the TBC mentor. The documented host,
 // api.tbcbank.ge, is production and is refused. There is no "live" mode in this codebase.
 import { PORTS } from "@qedi/shared";
+import { MockAccountClient } from "./account-simulator";
 import { MockTbcClient } from "./tbc-simulator";
 import { TbcClient } from "./tbc-client";
 import type { Provider } from "./provider";
@@ -26,4 +27,14 @@ export function createProvider(env: Env = process.env): Provider {
     mode: "sandbox", baseUrl: env.TBC_BASE_URL!, apiKey: env.TBC_API_KEY!,
     clientId: env.TBC_CLIENT_ID!, clientSecret: env.TBC_CLIENT_SECRET!,
   });
+}
+
+/**
+ * The provider for "tbc_account" funding (direct account payment).
+ * MOCK: the account simulator, in mock mode only. Real: none. TBC documents no call that holds a
+ * customer's account without that customer authorising the payment, so outside mock mode there
+ * is no account provider and the rail declines such funding without sending anything.
+ */
+export function createAccountProvider(env: Env = process.env): Provider | undefined {
+  return tbcMode(env) === "mock" ? new MockAccountClient(MOCK_TBC_URL) : undefined;
 }

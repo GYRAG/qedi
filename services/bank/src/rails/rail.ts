@@ -1,5 +1,7 @@
 // The bank's Rail port (../ports.ts) on top of the provider adapter: TbcClient against the local
 // simulator (TBC_MODE=mock, the default) or a mentor-confirmed test host (TBC_MODE=sandbox).
+// A rule funded by a linked account ("tbc_account") goes to a second provider, the account
+// simulator, with the account id and no card reference. That provider exists in mock mode only.
 //
 // Stateless on purpose. The bank owns authorization, the reservation, the payment state machine,
 // receipts and the audit log; this file only turns one provider call into one of three answers:
@@ -10,7 +12,7 @@
 // One call here is at most one provider submission. Nothing is retried.
 import { isTetri } from "@qedi/shared";
 import type { HoldResult, Rail } from "../ports";
-import { createProvider } from "./provider-config";
+import { createAccountProvider, createProvider } from "./provider-config";
 import { ProviderDeclined, ProviderUncertain } from "./provider";
 import type { Provider, ProviderPayment, ProviderStatus } from "./provider";
 
@@ -45,20 +47,24 @@ const declined = (reason: string): ChangeResult => ({ outcome: "declined", reaso
 export class TbcRail implements Rail {
   readonly label: Rail["label"];
   private readonly provider: Provider;
+  private readonly accounts: Provider | undefined;
 
-  constructor(provider: Provider) {
+  /** `provider` charges saved cards. `accounts`, when given, holds money on linked accounts. */
+  constructor(provider: Provider, accounts?: Provider) {
     this.provider = provider;
+    this.accounts = accounts;
     this.label = provider.info.label;
   }
 
   /** Pre-authorise the amount on the saved card. "held" only when the provider's answer is that exact hold. */
   async executeHold(p: HoldInput): Promise<HoldResult> {
     // Nothing is sent for funding this rail cannot charge or for an amount that is not whole tetri.
-    if (p.funding.kind !== "tbc_saved_card" || !isTetri(p.amount_tetri) || p.amount_tetri === 0) return { outcome: "declined" };
+    const source = this.source(p.funding);
+    if (!source || !isTetri(p.amount_tetri) || p.amount_tetri === 0) return { outcome: "declined" };
     let record: ProviderPayment;
     try {
-      record = await this.provider.hold({
-        paymentId: p.payment_id, amountTetri: p.amount_tetri, currency: "GEL", fundingRef: p.funding.rec_id,
+      record = await source.provider.hold({
+        paymentId: p.payment_id, amountTetri: p.amount_tetri, currency: "GEL", fundingRef: source.ref,
       });
     } catch (error) {
       if (error instanceof ProviderDeclined) return { outcome: "declined" };
@@ -83,7 +89,7 @@ export class TbcRail implements Rail {
     if (before.status !== "held") return declined(`not_submitted:provider_status:${before.status}`);
     if (p.amount_tetri > before.amount_tetri) return declined("not_submitted:amount_exceeds_hold");
     try {
-      await this.provider.capture(p.tbc_pay_id, p.amount_tetri);
+      await this.providerOf(p.tbc_pay_id).capture(p.tbc_pay_id, p.amount_tetri);
     } catch (error) {
       if (error instanceof ProviderDeclined) return declined(error.code);
       throw error;
@@ -109,7 +115,7 @@ export class TbcRail implements Rail {
       return declined(`not_submitted:provider_status:${before.status}`);
     }
     try {
-      await this.provider.cancel(p.tbc_pay_id, p.amount_tetri);
+      await this.providerOf(p.tbc_pay_id).cancel(p.tbc_pay_id, p.amount_tetri);
     } catch (error) {
       if (error instanceof ProviderDeclined) return declined(error.code);
       throw error;
@@ -123,10 +129,23 @@ export class TbcRail implements Rail {
   /** The provider's record for one of its payment ids. Undefined when it has none. Throws when it cannot be read. */
   async details(tbc_pay_id: string): Promise<RailRecord | undefined> {
     if (typeof tbc_pay_id !== "string" || !PROVIDER_ID.test(tbc_pay_id)) return undefined;
-    const record = await this.provider.details(tbc_pay_id);
+    const record = await this.providerOf(tbc_pay_id).details(tbc_pay_id);
     if (!record) return undefined;
     if (record.providerPaymentId !== tbc_pay_id) throw new ProviderUncertain("provider_payment_id_mismatch");
     return recordOf(record);
+  }
+
+  /** Which provider takes the money for this funding, and by which reference. Undefined: none here can. */
+  private source(funding: HoldInput["funding"]): { provider: Provider; ref: string } | undefined {
+    if (funding.kind === "tbc_saved_card") return { provider: this.provider, ref: funding.rec_id };
+    // A linked account: the account id is the whole reference. No card and no recId is involved.
+    if (funding.kind === "tbc_account" && this.accounts) return { provider: this.accounts, ref: funding.account_id };
+    return undefined;
+  }
+
+  /** The provider that issued this id: the account provider for its own holds, the card provider otherwise. */
+  private providerOf(tbc_pay_id: string): Provider {
+    return this.accounts?.owns?.(tbc_pay_id) ? this.accounts : this.provider;
   }
 
   /** Before a change is sent: the record must exist and must not name another payment. A string is why nothing was sent. */
@@ -168,9 +187,12 @@ export function judgeHold(record: RailRecord, expected: { payment_id: string; am
   return open(`provider_status:${record.status}`);
 }
 
-/** The rail the bank service should start with: chosen by TBC_MODE, the local simulator by default. */
+/**
+ * The rail the bank service should start with: chosen by TBC_MODE, the local simulator by default.
+ * In mock mode it also takes "tbc_account" funding, on the account simulator.
+ */
 export function createRail(env: Record<string, string | undefined> = process.env): TbcRail {
-  return new TbcRail(createProvider(env));
+  return new TbcRail(createProvider(env), createAccountProvider(env));
 }
 
 function recordOf(p: ProviderPayment): RailRecord {
