@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { RuleGrant } from "@qedi/shared";
-import { api, type AgentIdentity, type DraftResult } from "../api";
+import { api, passkeys, type AgentIdentity, type DraftResult } from "../api";
+import { PasskeyButton, PasskeyFallbackNote } from "../components/Passkey";
 import { Button, ErrorText, Icon, Notice, useAction } from "../components/ui";
 import { grantHash } from "../hash";
 import { t } from "../strings";
@@ -74,11 +75,12 @@ export function RuleSetup({
     run(async () => {
       // The passkey confirms the RuleGrant: the rule and the agent it's for (AGENTS.md §5).
       const grant: RuleGrant = { rule: s.draft.rule, agent_id: s.agent.agent_id, agent_public_key: s.agent.public_key };
-      const assertion = await api.confirmWithPasskey("rule", await grantHash(grant));
+      const confirmed = await passkeys.confirm("rule", await grantHash(grant));
+      if (!confirmed) return; // no passkey routes yet: the button turns into a plain confirm
       // TODO(bank): the bank allows one active key, so the old one is revoked first. Gari is adding
       // an atomic "replace key" to the bank; switch to it when it lands.
       if (replaceKeyId) await api.revokeKey(replaceKeyId);
-      const created = await api.createRule({ ...grant, assertion });
+      const created = await api.createRule({ ...grant, ...confirmed });
       // Show the secret as soon as the key exists, before the handoff can fail.
       setStep({ kind: "issued", keyId: created.key_id, secret: created.secret, handoff: "sending" });
       onCreated();
@@ -133,13 +135,12 @@ export function RuleSetup({
             <Icon name="key" size="sm" />
             {t.setup.agent}: <b className="mono">{step.agent.agent_id}</b>
           </p>
+          <PasskeyFallbackNote />
           <div className="sheet-actions">
             <Button tone="quiet" onClick={() => setStep({ kind: "write" })}>
               {t.back}
             </Button>
-            <Button tone="action" icon="lock" busy={busy} disabled={!step.draft.summary.trim()} onClick={() => confirm(step)}>
-              {api.mode === "mock" ? t.passkey.confirmMock : t.passkey.confirm}
-            </Button>
+            <PasskeyButton busy={busy} disabled={!step.draft.summary.trim()} onClick={() => confirm(step)} />
           </div>
         </>
       )}
