@@ -6,7 +6,7 @@
 
 [Detailed design](./PLAN.md) · [Team rules and who owns what](./AGENTS.md#2-who-owns-what) · [UI design guide and offline kit](./docs/design-system/README.md) · [Team plan in Georgian](./TEAM_PLAN.md)
 
-**PR #31 selected demo:** saved card → spending rule → shopping agent → hold → simulated delivery/capture or cancellation. Account payments (#21/#22) remain parked. The weekly catalog is 104.00 GEL at A and 93.20 GEL at B including delivery; 96 GEL/free delivery remains an unconfirmed proposal. The optional Qedi Tech storefront rehearsal uses 39 GEL earphones plus 10 GEL courier delivery. See the [integration recipe and evidence](./docs/integration/README.md).
+**Integrated MVP:** saved card → spending rule → shopping agent → hold → simulated delivery/capture or cancellation. Account payments (#21/#22) remain parked. The weekly catalog is 104.00 GEL at A and 93.20 GEL at B including delivery; 96 GEL/free delivery remains an unconfirmed proposal. The optional Qedi Tech storefront rehearsal uses 39 GEL earphones plus 10 GEL courier delivery. See the [current MVP startup and component map](./docs/MVP.md) and [historical integration evidence](./docs/integration/README.md).
 
 ## Run it
 

@@ -1,10 +1,11 @@
 import { useState, type CSSProperties } from "react";
 import { api, unlessMissing, type ApprovalView, type PaymentView, type RuleView } from "../api";
+import { RuleLimits } from "../components/PaymentSummary";
 import { FoldedRing } from "../components/FoldedRing";
 import {
   Button, Chip, CountingMoney, Dialog, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, Unavailable, useAction, useLoad,
 } from "../components/ui";
-import { date, gel } from "../format";
+import { date, gel, maskedAccount } from "../format";
 import { methodOf } from "../passkey";
 import { shopName, t } from "../strings";
 import { budgetView, ruleLines, type BudgetView } from "../view";
@@ -37,6 +38,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
   const current = rules[0];
   const key = current?.key;
   const keyActive = key?.status === "active";
+  const unresolved = payments.filter(p => ["unknown", "submitting", "reserved"].includes(p.state));
   const held = payments.filter((p) => p.state === "held");
   const budget = current ? budgetView(current) : undefined;
   const shown = payments.find((p) => p.id === openPayment);
@@ -89,14 +91,19 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
         </section>
       )}
 
-      <div className="cols">
+      <div className="overview-status" data-tone={approvals?.length ? "attention" : unresolved.length ? "review" : "neutral"} role="status">
+        <Icon name={approvals?.length ? "ask" : unresolved.length ? "search" : held.length ? "clock" : "check"} />
+        <span>{approvals?.length ? t.overview.waiting(approvals.length) : unresolved.length ? t.overview.unresolved(unresolved.length) : held.length ? t.overview.held(held.length) : approvals !== null ? t.overview.clear : t.tabs.approvals}</span>
+        <a href={approvals?.length || approvals === null ? "#approvals" : "#history"}>{t.overview.view}<Icon name="arrow" size="sm" /></a>
+      </div>
+      <div className="cols dashboard-cols">
         <div className="stack">
           {approvals?.map((a) => (
             <RequestCard key={a.id} approval={a} limit={current?.rule.per_order_max_tetri} />
           ))}
 
           {current && (
-            <section className="panel">
+            <section className="panel active-rule">
               <header className="panel-head">
                 <h2>{t.rule.heading}</h2>
                 {canSetUp && (
@@ -105,9 +112,10 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
                   </Button>
                 )}
               </header>
+              <RuleLimits rule={current.rule} />
               {budget && <BudgetSplit budget={budget} />}
               <ul className="rule-lines">
-                {ruleLines(current.rule).map((line) => (
+                {ruleLines(current.rule).filter(line => line.label !== t.rule.total && line.label !== t.rule.perOrder).map((line) => (
                   <li key={line.label}>
                     <span className="line-icon">
                       <Icon name={line.icon} />
@@ -144,7 +152,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
           )}
 
           {key && (
-            <section className="panel">
+            <section className="panel agent-access">
               <header className="panel-head">
                 <h2>{t.key.heading}</h2>
                 <Chip tone={keyActive ? "positive" : "negative"} icon={keyActive ? "check" : "stop"}>
@@ -188,7 +196,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
             </section>
           )}
 
-          <section className="panel">
+          <section className="panel linked-account">
             <header className="panel-head">
               <h2>{t.card.heading}</h2>
             </header>
@@ -197,9 +205,9 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
             ) : card ? (
               <>
                 <div className="key-row">
-                  <Glyph icon="card" shape="ticket" color="var(--q-peach)" />
+                  <img className="account-art" src="/art/qedi/account-linked.svg" width="44" height="44" alt="" />
                   <span>
-                    <b className="mono">{card.masked}</b>
+                    <b className="account-digits">{maskedAccount(card.masked)}</b><small>{t.overview.accountLinked}</small>
                   </span>
                   <Button tone="quiet" onClick={() => setRemoveOpen(true)}>
                     {t.card.remove}
@@ -211,7 +219,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
               <>
                 <p>{t.card.none}</p>
                 <p className="q-hint">{t.card.saveNote}</p>
-                <Button tone="action" icon="card" busy={action.busy} onClick={saveCard}>
+                <Button tone="action" icon="wallet" busy={action.busy} onClick={saveCard}>
                   {t.card.save}
                 </Button>
               </>
@@ -264,7 +272,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
                     : t.key.revokeNoneHeld}
                 </li>
                 <li data-tone="neutral">
-                  <Icon name="card" />
+                  <Icon name="wallet" />
                   {t.key.revokeCard}
                 </li>
               </ul>
@@ -293,7 +301,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
         <Dialog title={t.card.removeTitle} className="danger-sheet" onClose={() => setRemoveOpen(false)}>
           {(close) => (
             <>
-              <p className="q-hint mono">{card.masked}</p>
+              <p className="q-hint mono">{maskedAccount(card.masked)}</p>
               <p>{t.card.removeWarning}</p>
               <div className="sheet-actions">
                 <Button tone="quiet" onClick={close}>

@@ -23,6 +23,7 @@ export const ICONS = {
   list: "M5 6h14M5 12h14M5 18h10",
   tune: "M3 7h5m4 0h9M3 17h11m4 0h3M9 4v6m6 4v6",
   key: "M7.5 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z M11 12h10 M17.5 12v3 M20.5 12v2",
+  wallet: "M4 7V5a2 2 0 0 1 2-2h12v4 M4 7h16v14H4V7Z M15 11h5v6h-5v-6Z M17 14h.01",
   card: "M3 6h18v12H3z M3 10h18 M7 15h3",
   shield: "M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Z m-3 9 2 2 4-4",
   store: "M4 9h16l-1-4H5L4 9Z M5 9v10h14V9 M10 19v-5h4v5",

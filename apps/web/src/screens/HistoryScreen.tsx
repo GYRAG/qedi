@@ -42,7 +42,7 @@ export function HistoryScreen({ tick, onChange, focus }: { tick: number; onChang
   const open = payments.find((p) => p.id === openId);
 
   return (
-    <div className="narrow">
+    <div className="narrow history-screen">
       <div className="filters" role="group">
         {(["all", "attention"] as const).map((name) => (
           <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}>

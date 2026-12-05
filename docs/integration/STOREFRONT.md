@@ -1,4 +1,4 @@
-# Pinned storefront rehearsal (Draft #31 only)
+# Optional pinned storefront rehearsal
 
 Toka's original [handoff](https://github.com/GYRAG/qedi/pull/13#issuecomment-7443220368)
 supersedes #5 with #13's three grocery MCP services. His separate uploaded storefront is
@@ -25,12 +25,12 @@ as “მაღაზია A/B/C” in Tamar's UI; the trace identifies Qedi Te
 
 ```powershell
 $demo = Join-Path $env:TEMP ("qedi-judges-" + [guid]::NewGuid().ToString("N"))
-git clone --branch codex/final-hackathon-integration https://github.com/GYRAG/qedi.git $demo
+git clone --branch main https://github.com/GYRAG/qedi.git $demo
 git clone --branch toka/qedi-tech-shop --single-branch https://github.com/GYRAG/qedi.git "$demo-store"
 git -C "$demo-store" checkout --detach 1ced96b72ddd2ca8abee2db2fa73d23e5a452442
 npm ci --prefix "$demo-store"
 Set-Location $demo
-# Pin HEAD to the exact full SHA in the #31 rehearsal comment before testing.
+# Pin HEAD to the exact release SHA if reproducing a recorded rehearsal.
 npm ci
 npm run keys
 npm run check

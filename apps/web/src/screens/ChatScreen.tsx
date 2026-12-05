@@ -96,13 +96,14 @@ export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => v
     });
 
   return (
-    <div className="narrow chat">
+    <div className="narrow chat" data-empty={list.length === 0}>
       {list.length === 0 ? (
         <div className="chat-intro">
-          <p className="q-hint">{t.chat.intro}</p>
+          <p className="chat-instruction">{t.chat.intro}</p><p className="q-hint">{t.chat.guardrail}</p>
           <button type="button" className="chat-suggestion" onClick={() => setText(t.chat.suggestion)}>
             <Icon name="cart" size="sm" />
-            {t.chat.suggestion}
+            <span><small>{t.chat.exampleLabel}</small><span>{t.chat.suggestion}</span></span>
+            <Icon name="arrow" size="sm" />
           </button>
         </div>
       ) : (

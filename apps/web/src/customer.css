@@ -1,0 +1,184 @@
+
+/* Customer layout. Artwork in public/art/qedi is owned by Claude.
+   These styles keep the established typography, navigation and payment states. */
+.customer-app { position: relative; isolation: isolate; overflow: clip; }
+.customer-app > main { position: relative; }
+.customer-app .top { background: var(--q-paper); }
+.customer-app .wrap { max-width: 1200px; padding-inline: 40px; }
+.customer-app .top-row { height: 80px; }
+.customer-app .brand { font-size: 36px; }
+.customer-app .nav a { padding-inline: 20px; }
+.customer-app .nav a[aria-current="page"] { background: var(--q-ink); color: white; }
+.customer-app :is(a, button, summary, textarea):focus-visible { outline: 3px solid var(--q-cobalt); outline-offset: 4px; }
+.customer-app .pagehead { padding: 28px 0 22px; }
+.customer-app .pagehead h1 { font-size: clamp(36px, 4.2vw, 56px); }
+.customer-app .today { font-size: 12px; }
+
+/* One quiet line. Operator settings occupy space only when requested. */
+.demo-mode { position: relative; display: block; margin-top: 18px; padding: 0 0 12px; border-bottom: 1px solid var(--q-line); font-size: 12px; }
+.demo-label { padding-right: 190px; display: flex; align-items: center; gap: 8px; min-height: 36px; flex-wrap: wrap; }
+.demo-label b { font-weight: 500; }
+.demo-label > span:last-child { color: var(--q-muted); }
+.demo-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--q-cobalt); flex: none; }
+.demo-settings { display: block; }
+.demo-settings summary { position: absolute; top: 0; right: 0; min-height: 36px; display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; padding-inline: 4px; }
+.demo-settings summary::-webkit-details-marker { display: none; }
+.disclosure-plus { font: 400 20px/1 var(--q-font); }
+.demo-settings[open] .disclosure-plus { transform: rotate(45deg); }
+.demo-settings-body { grid-column: 1 / -1; padding: 18px 20px; margin-top: 12px; border-radius: 18px; background: #eeece7; line-height: 1.6; }
+.demo-scenarios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 10px; }
+.demo-mode details .demo-scenarios button { margin: 0; padding: 12px 14px; display: flex; align-items: center; gap: 10px; min-height: 48px; text-align: left; border: 1px solid #b6b4b8; border-radius: 12px; font-size: 13px; background: var(--q-paper); }
+.demo-scenarios button[aria-pressed="true"] { background: var(--q-ink) !important; color: white; border-color: var(--q-ink) !important; }
+.demo-scenarios button:disabled { cursor: wait; opacity: .6; }
+.scenario-index { font: 400 12px/1 var(--q-font); opacity: .8; flex: none; }
+.scenario-explanation { min-height: 21px; }
+.demo-facts { margin-top: 12px; padding-top: 12px; border-top: 1px solid #d3d0d3; color: var(--q-muted); display: grid; gap: 4px; }
+
+/* The budget is the anchor; the quiet strip below points to the next action. */
+.customer-app .hero { min-height: 248px; border-radius: 24px 86px 24px 24px; }
+.customer-app .budget { padding: 28px 36px; }
+.customer-app .amount { font-size: clamp(80px, 8.5vw, 116px); }
+.customer-app .hero-label { font-size: 15px; }
+.overview-status { display: flex; align-items: center; gap: 10px; padding: 16px 2px; font-size: 13px; border-bottom: 1px solid var(--q-line); }
+.overview-status > .icon { color: var(--q-positive); }
+.overview-status a { margin-left: auto; display: flex; align-items: center; gap: 8px; min-height: 32px; text-decoration: none; }
+.dashboard-cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; margin-top: 26px; }
+.dashboard-cols .stack { gap: 22px; }
+.active-rule { padding: 26px; }
+.active-rule .panel-head { margin-bottom: 18px; }
+.active-rule .rule-limits { background: transparent; border-radius: 0; gap: 18px; margin-bottom: 22px; }
+.active-rule .rule-limits > div { padding: 0; background: transparent; color: var(--q-ink); }
+.active-rule .rule-limits .rule-allowance dt { color: var(--q-muted); }
+.active-rule .rule-limits .rule-order-cap { border-left: 1px solid var(--q-line); padding-left: 18px; }
+.active-rule .rule-limits .rule-allowance dd { font-size: 48px; }
+.active-rule .rule-limits .rule-order-cap dd { font-size: 36px; }
+.active-rule .rule-limits .rule-order-cap small { display: inline; margin-left: 8px; }
+.active-rule .rule-limits:has(> :only-child) { grid-template-columns: 1fr; }
+.overview-status[data-tone="attention"] { color: var(--q-attention); background: var(--q-attention-bg); border-radius: 0 0 16px 16px; padding-inline: 14px; }
+.overview-status[data-tone="review"] { color: var(--q-review); background: var(--q-review-bg); border-radius: 0 0 16px 16px; padding-inline: 14px; }
+.overview-status[data-tone="attention"] > .icon, .overview-status[data-tone="review"] > .icon { color: inherit; }
+.active-rule .rule-lines { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
+.active-rule .rule-lines li { align-items: start; gap: 10px; padding: 14px 0; font-size: 14px; }
+.active-rule .rule-lines b { line-height: 1.6; display: block; }
+.active-rule .rule-lines small { font-size: 12px; margin-bottom: 2px; }
+.active-rule .line-icon { width: 32px; height: 32px; border-radius: 10px; }
+.active-rule > .q-hint { font-size: 12px; padding-top: 10px; }
+.active-rule .q-budget-split { font-size: 12px; }
+.customer-app .linked-account { background: #f2e5dd; border-radius: 22px 22px 52px 22px; order: -1; }
+.linked-account .key-row { flex-wrap: wrap; margin: 14px 0 6px; gap: 12px; }
+.linked-account .key-row > span:nth-child(2) { min-width: 96px; }
+.linked-account .q-button { padding: 9px 14px; font-size: 12px; }
+.linked-account .account-digits { font: 400 24px/1.4 var(--q-font); letter-spacing: .06em; white-space: nowrap; }
+.linked-account .q-hint { font-size: 12px; max-width: 42ch; }
+.linked-account small { margin-top: 3px; font-size: 11px; }
+.customer-app .agent-access { background: transparent; border-radius: 0; padding: 18px 0 0; border-top: 1px solid var(--q-line); }
+.agent-access .key-row { margin-bottom: 10px; }
+.agent-access .q-button { font-size: 12px; min-height: 40px; padding-block: 8px; }
+.agent-access .key-row small { font-size: 11px; line-height: 1.65; }
+.customer-app .activity .prow { padding-block: 17px; }
+.customer-app .panel-head h2, .customer-app .sect h2 { font-size: 24px; }
+
+/* A writing space, with the example and composer together on the first screen. */
+.customer-app .narrow.chat { max-width: 800px; }
+.chat-instruction { font-size: 20px; line-height: 1.65; max-width: 32ch; }
+.chat-intro > .q-hint { font-size: 13px; margin-top: 8px; max-width: 58ch; }
+.customer-app .chat-suggestion { margin-top: 20px; border: 1px solid var(--q-line); background: #eeece5; border-radius: 16px; padding: 14px 16px; align-items: center; gap: 12px; font-size: 14px; line-height: 1.6; text-align: left; width: 100%; }
+.chat-suggestion > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.chat-suggestion small { display: block; font-size: 11px; color: var(--q-muted); margin-bottom: 3px; }
+.customer-app .chat[data-empty="true"] .chat-compose { position: relative; bottom: auto; margin-top: 4px; }
+.customer-app .chat-compose { border: 1px solid #bdbcc6; border-radius: 20px; box-shadow: 0 6px 24px #191a2408; }
+.customer-app .chat-compose textarea { min-height: 94px; background: transparent; }
+.customer-app .chat-actions .q-button { min-height: 44px; }
+.customer-app .chat-instruction + .q-hint { margin-bottom: 0; }
+
+/* Empty approvals feel intentional, with room reserved for the supplied illustration. */
+.customer-app .approvals-screen { max-width: 100%; }
+.approvals-screen > .approval { max-width: 640px; }
+.approval-empty { min-height: 330px; display: grid; grid-template-columns: minmax(180px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 36px; padding: 42px 54px; background: #efede6; border-radius: 24px 72px 24px 24px; }
+.empty-art { display: grid; place-items: center; min-width: 0; }
+.empty-art .glyph { width: 132px; height: 132px; }
+.empty-art .icon { width: 48px; height: 48px; }
+.empty-copy h2 { font: 700 clamp(28px, 3vw, 40px)/1.3 var(--q-display-font); }
+.empty-copy p { max-width: 38ch; margin: 14px 0 22px; font-size: 14px; line-height: 1.8; color: var(--q-muted); }
+.empty-copy a { text-decoration: none; font-size: 13px; }
+
+/* Ledger rhythm instead of another grid of cards. */
+.customer-app .history-screen { max-width: 940px; }
+.history-screen .group { border-top: 1px solid var(--q-line); padding-top: 12px; }
+.history-screen .group h2 { margin-bottom: 10px; font-size: 12px; }
+.history-screen .prow { padding: 20px 10px; border-radius: 12px; }
+.history-screen .prow:hover { background: #eeece5; }
+.history-screen .names b { font-size: 16px; }
+.history-screen .end { font: 700 30px/1.2 var(--q-display-font); }
+.customer-app .q-button { white-space: normal; line-height: 1.5; }
+@media (max-width: 900px) {
+  .customer-app .wrap { padding-inline: 28px; }
+  .dashboard-cols { gap: 22px; }
+  .active-rule { padding: 22px; }
+  .active-rule .rule-lines { grid-template-columns: 1fr; }
+  .linked-account .key-row .q-button { margin-left: 56px; }
+}
+@media (max-width: 720px) {
+  .customer-app .wrap { padding-inline: 20px; }
+  .customer-app .top-row { height: 60px; }
+  .customer-app .brand { font-size: 30px; }
+  .customer-app .pagehead { padding: 23px 0 18px; align-items: center; }
+  .customer-app .pagehead h1 { font-size: 36px; }
+  .customer-app .today { display: none; }
+  .demo-mode { margin-top: 10px; gap: 0 6px; padding-bottom: 9px; font-size: 10px; }
+  .demo-label { padding-right: 145px; gap: 3px 6px; align-content: center; line-height: 1.5; }
+  .demo-label > span:last-child { flex-basis: 100%; padding-left: 13px; font-size: 9px; }
+  .demo-settings summary { min-height: 40px; gap: 6px; font-size: 10px; }
+  .demo-settings-body { padding: 14px; font-size: 12px; }
+  .demo-scenarios { grid-template-columns: 1fr; }
+  .demo-mode details .demo-scenarios button { min-height: 44px; }
+  .customer-app .hero { min-height: 226px; border-radius: 20px 58px 20px 20px; }
+  .customer-app .budget { padding: 23px 20px; }
+  .customer-app .hero-label { font-size: 12px; max-width: 170px; }
+  .customer-app .amount { font-size: 84px; }
+  .customer-app .figure { left: 44%; }
+  .customer-app .period { max-width: 158px; line-height: 1.6; }
+  .overview-status { font-size: 11px; gap: 8px; padding-block: 10px; }
+  .overview-status a { font-size: 11px; }
+  .dashboard-cols { grid-template-columns: 1fr; margin-top: 20px; }
+  .active-rule .rule-lines { grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  .active-rule .rule-lines li { font-size: 13px; gap: 8px; }
+  .active-rule .rule-lines .line-icon { display: none; }
+  .active-rule .rule-limits .rule-order-cap small { display: block; margin-left: 0; margin-top: 4px; }
+  .active-rule .rule-limits .rule-order-cap dd { font-size: 32px; }
+  .linked-account .key-row .q-button { margin-left: 0; }
+  .chat-instruction { font-size: 19px; }
+  .chat-intro > .q-hint { font-size: 12px; }
+  .customer-app .chat-suggestion { font-size: 13px; margin-top: 16px; }
+  .customer-app .chat-compose { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .customer-app .chat-compose textarea { min-height: 84px; font-size: 16px; }
+  .approval-empty { grid-template-columns: 1fr; text-align: center; padding: 28px 22px 32px; gap: 22px; border-radius: 22px 55px 22px 22px; }
+  .empty-art .glyph { width: 112px; height: 112px; }
+  .empty-copy p { margin: 12px auto 20px; font-size: 13px; }
+  .empty-copy h2 { font-size: 30px; }
+  .history-screen .prow { padding-inline: 0; column-gap: 10px; }
+  .history-screen .end { font-size: 26px; }
+  .history-screen .names b { font-size: 14px; }
+}
+@media (max-width: 380px) {
+  .customer-app .wrap { padding-inline: 16px; }
+  .customer-app .amount { font-size: 76px; }
+  .linked-account .key-row .q-button { margin-left: 56px; }
+  .customer-app .chat-suggestion { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .customer-app *, .customer-app *::before, .customer-app *::after { scroll-behavior: auto; }
+}
+
+/* Claude's supplied static artwork (#44), outside the reading surface. */
+.qedi-margin-art { position: absolute; inset: 0; z-index: -1; pointer-events: none; display: none; }
+.qedi-margin-art img { position: absolute; height: auto; }
+.qedi-margin-fold { left: 0; top: 600px; width: min(240px, calc(50% - 600px)); }
+.qedi-margin-contour { left: calc(50% + 600px); top: 970px; width: min(156px, calc(50% - 600px)); }
+.customer-app .empty-art img { display: block; width: 144px; height: auto; }
+.account-art { flex: none; width: 44px; height: 44px; }
+@media (min-width: 1360px) { .customer-app[data-screen="rules"] .qedi-margin-art { display: block; } }
+@media (max-width: 720px) {
+  .customer-app .empty-art img { width: 72px; }
+  .account-art { width: 40px; height: 40px; }
+}
