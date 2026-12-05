@@ -1,0 +1,34 @@
+{
+  "name": "qedi",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*",
+    "redteam",
+    "evals"
+  ],
+  "scripts": {
+    "dev": "concurrently -k \"npm run dev:engine\" \"npm run dev -w apps/web\"",
+    "check": "npm run check --workspaces --if-present",
+    "keys": "tsx packages/shared/src/gen-keys.ts",
+    "redteam": "npm start -w redteam",
+    "eval": "npm start -w evals",
+    "dev:engine": "tsx integration/web/server.mts",
+    "test:integration": "tsx --test integration/web/*.test.mts integration/live/live.test.mts integration/integration.test.mts",
+    "build": "npm run build -w apps/web"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "concurrently": "^10.1.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "fastify": "^5.6.0"
+  }
+}
