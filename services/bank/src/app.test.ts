@@ -59,3 +59,11 @@ test("/tbc/callback answers 200 to anything, as TBC asks", async () => {
     assert.deepEqual([res.statusCode, res.json()], [200, { ok: true }]);
   }
 });
+
+test("approval routes are mounted", async () => {
+  const { app } = buildApp(makeDeps().deps);
+  const list = await app.inject({ method: "GET", url: "/api/approvals" });
+  assert.deepEqual([list.statusCode, list.json()], [200, []]);
+  const answer = await app.inject({ method: "POST", url: "/api/approvals/appr_none", payload: { approve: true } });
+  assert.deepEqual([answer.statusCode, answer.json().error.code], [404, "NOT_FOUND"]);
+});
