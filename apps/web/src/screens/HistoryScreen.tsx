@@ -57,7 +57,7 @@ export function HistoryScreen({ tick, onChange }: { tick: number; onChange: () =
           group.entries.length > 0 && (
             <section key={group.title} className="group">
               <h2>{group.title}</h2>
-              <ul className="panel rows">
+              <ul className="rows">
                 {group.entries.map((entry) =>
                   entry.kind === "key_revoked" ? (
                     <li key="key_revoked" className="prow event">
@@ -84,19 +84,21 @@ export function HistoryScreen({ tick, onChange }: { tick: number; onChange: () =
   );
 }
 
-function PaymentRow({ payment: p, onOpen }: { payment: PaymentView; onOpen: () => void }) {
+/** One payment in a list: merchant, when, how many items, its state, and the amount. */
+export function PaymentRow({ payment: p, onOpen }: { payment: PaymentView; onOpen: () => void }) {
   const status = paymentStatus(p);
-  const cart = p.cart.payload;
-  const glyph = categoryGlyph[cartCategory(cart)];
+  const cart = p.cart;
+  const glyph = categoryGlyph[cart ? cartCategory(cart) : "other"];
   const amount = gel(p.amount_tetri);
 
   return (
     <button type="button" className="prow" onClick={onOpen}>
       <Glyph icon={glyph.icon} shape={glyph.shape} color={glyph.color} />
       <span className="names">
-        <b>{shopName(cart.shop_id)}</b>
+        <b>{shopName(p.shop_id ?? cart?.shop_id ?? "")}</b>
         <small>
-          {dateTime(p.created_at)} · {t.history.items(itemCount(cart))}
+          {dateTime(p.created_at)}
+          {cart && ` · ${t.history.items(itemCount(cart))}`}
         </small>
         <Status status={status} />
       </span>

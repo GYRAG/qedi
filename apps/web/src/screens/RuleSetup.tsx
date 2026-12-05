@@ -15,10 +15,13 @@ type Step =
 
 /** Georgian text → drafted rule → passkey confirmation → agent key handed to the agent (PLAN.md §6). */
 export function RuleSetup({
+  replaceKeyId,
   onCreated,
   onDone,
   onCancel,
 }: {
+  /** The active key the new rule replaces. The bank allows one active key, so it is revoked first. */
+  replaceKeyId?: string;
   onCreated: () => void;
   onDone: () => void;
   onCancel: () => void;
@@ -44,6 +47,7 @@ export function RuleSetup({
       // The passkey confirms the RuleGrant: the rule and the agent it's for (AGENTS.md §5).
       const grant: RuleGrant = { rule: s.draft.rule, agent_id: s.agent.agent_id, agent_public_key: s.agent.public_key };
       const assertion = await api.confirmWithPasskey("rule", await grantHash(grant));
+      if (replaceKeyId) await api.revokeKey(replaceKeyId);
       const created = await api.createRule({ ...grant, assertion });
       await api.handKeyToAgent({ key_id: created.key_id, secret: created.secret });
       setStep({ kind: "issued", secret: created.secret });

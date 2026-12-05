@@ -1,9 +1,9 @@
-// Response shapes the customer app expects from the bank layer (B) and the demo agent (A).
+// Response shapes the customer app reads from the bank layer (B) and the demo agent (A).
 //
-// AGENTS.md §5 names these routes but only describes some of their responses in words
-// ("rules with remaining budgets", "pending approvals", "payments with state and receipts").
-// The shapes below are this app's PROPOSAL for those. They need B's agreement in a
-// `contract:` PR before the live bank layer can rely on them.
+// GET /api/rules and GET /api/payments follow what services/bank returns today (bank-core).
+// Fields marked PROPOSAL, and the routes the bank doesn't have yet (cards, rule drafts,
+// approvals, cancel, disputes, receipt checks, WebAuthn), are this app's proposal. They need
+// B's agreement in a `contract:` PR before the live bank layer relies on them.
 
 import type {
   ApprovalGrant,
@@ -39,17 +39,20 @@ export interface RuleCreated {
   secret: string; // agk_…, shown once
 }
 
-/** PROPOSAL: one item of GET /api/rules. */
+/** One item of GET /api/rules, newest first. */
 export interface RuleView {
-  rule: Rule;
+  rule: Rule; // funding.rec_id arrives masked
   rule_hash: string;
-  key: { id: string; agent_id: string; status: "active" | "revoked"; revoked_at?: string } | null;
+  summary?: string; // the bank's own wording of the rule
+  key: { id: string; agent_id: string; status: "active" | "revoked"; revoked_at?: string /* PROPOSAL */ } | null;
   remaining: {
     total_tetri?: Tetri;
     period_tetri?: Tetri;
+    period_kind?: "week" | "month";
+    per_order_tetri?: Tetri;
     categories_tetri?: Partial<Record<Category, Tetri>>;
   };
-  /** How the used part of this period's budget splits, for the budget bar. Optional. */
+  /** PROPOSAL: how the used part of this period's budget splits, for the budget bar. */
   period_usage?: {
     held_tetri: Tetri; // reserved, submitting, unknown or held: counted, not yet captured
     spent_tetri: Tetri; // captured, minus refunds
@@ -67,22 +70,26 @@ export interface ApprovalView {
 }
 
 /** Which payment rail ran the call. The UI labels every payment with it (AGENTS.md §6, Mocks). */
-export type Rail = "tbc" | "simulator";
+export type Rail = "TBC" | "simulator";
 
-/** PROPOSAL: one item of GET /api/payments. */
+/** One item of GET /api/payments, newest first. */
 export interface PaymentView {
   id: string; // pay_…
+  key_id?: string;
+  rule_id?: string;
   state: PaymentState;
   reasons: ReasonCode[];
-  cart: Signed<Cart>;
+  shop_id: string | null;
+  cart: Cart | null; // null when the request was refused before its cart could be read
   amount_tetri: Tetri;
   refunded_tetri?: Tetri;
-  approval_id?: string;
+  tbc_pay_id?: string | null;
   rail: Rail;
   created_at: string;
   updated_at: string;
   receipts: Signed<Receipt>[];
-  dispute?: DisputeDecision;
+  approval_id?: string; // PROPOSAL: set when the customer approved an over-limit payment
+  dispute?: DisputeDecision; // PROPOSAL
 }
 
 export interface RevokeResult {

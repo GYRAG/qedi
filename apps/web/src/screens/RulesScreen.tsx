@@ -1,11 +1,19 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { api, type ApprovalView, type PaymentView, type RuleView } from "../api";
-import { Button, Chip, Dialog, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, useAction, useLoad } from "../components/ui";
+import { FoldedRing } from "../components/FoldedRing";
+import {
+  Button, Chip, CountingMoney, Dialog, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, useAction, useLoad,
+} from "../components/ui";
 import { date, gel } from "../format";
 import { shopName, t } from "../strings";
-import { budgetView, ruleLines } from "../view";
+import { budgetView, ruleLines, type BudgetView } from "../view";
+import { PaymentRow } from "./HistoryScreen";
+import { PaymentDetail } from "./PaymentDetail";
 import { RuleSetup } from "./RuleSetup";
 
+const RECENT = 3;
+
+/** "My rules": the overview. Budget first, then the waiting request beside recent payments. */
 export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => void }) {
   const { data, error } = useLoad(
     () => Promise.all([api.listCards(), api.listRules(), api.listApprovals(), api.listPayments()]),
@@ -14,6 +22,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
   const [setupOpen, setSetupOpen] = useState(false);
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
+  const [openPayment, setOpenPayment] = useState<string | undefined>(undefined);
   const [message, setMessage] = useState<string | undefined>(undefined);
   const [heldAfterRevoke, setHeldAfterRevoke] = useState<PaymentView[] | undefined>(undefined);
   const action = useAction();
@@ -25,6 +34,8 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
   const key = current?.key;
   const keyActive = key?.status === "active";
   const held = payments.filter((p) => p.state === "held");
+  const budget = current ? budgetView(current) : undefined;
+  const shown = payments.find((p) => p.id === openPayment);
 
   const saveCard = () =>
     action.run(async () => {
@@ -59,10 +70,10 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
   return (
     <>
       {current ? (
-        <BudgetHero view={current} />
+        <BudgetHero view={current} budget={budget} />
       ) : (
         <section className="hero hero-empty">
-          <div className="hero-copy">
+          <div className="budget">
             <p className="hero-label">{t.rule.none}</p>
             {card && (
               <Button tone="ink" icon="arrow" onClick={() => setSetupOpen(true)}>
@@ -70,10 +81,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
               </Button>
             )}
           </div>
-          <div className="hero-art" aria-hidden="true">
-            <Shape shape="arch" className="art-a" />
-            <Shape shape="pebble" className="art-b" />
-          </div>
+          <Shape shape="arch" className="hero-shape" />
         </section>
       )}
 
@@ -93,6 +101,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
                   </Button>
                 )}
               </header>
+              {budget && <BudgetSplit budget={budget} />}
               <ul className="rule-lines">
                 {ruleLines(current.rule).map((line) => (
                   <li key={line.label}>
@@ -112,6 +121,24 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
         </div>
 
         <div className="stack">
+          {payments.length > 0 && (
+            <section className="activity">
+              <header className="sect">
+                <h2>{t.recent.heading}</h2>
+                <a className="more" href="#history">
+                  {t.recent.all} ↗
+                </a>
+              </header>
+              <ul className="rows">
+                {payments.slice(0, RECENT).map((p) => (
+                  <li key={p.id}>
+                    <PaymentRow payment={p} onOpen={() => setOpenPayment(p.id)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {key && (
             <section className="panel">
               <header className="panel-head">
@@ -144,7 +171,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
                       {heldAfterRevoke.map((p) => (
                         <li key={p.id}>
                           <span>
-                            {shopName(p.cart.payload.shop_id)} · <Money>{gel(p.amount_tetri)}</Money>
+                            {shopName(p.shop_id ?? p.cart?.shop_id ?? "")} · <Money>{gel(p.amount_tetri)}</Money>
                           </span>
                           <Button tone="quiet" busy={action.busy} onClick={() => cancelHold(p.id)}>
                             {t.history.cancelHold}
@@ -190,10 +217,13 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
         </div>
       </div>
 
+      {shown && <PaymentDetail payment={shown} onChange={onChange} onClose={() => setOpenPayment(undefined)} />}
+
       {setupOpen && (
         <Dialog title={t.setup.heading} onClose={() => setSetupOpen(false)}>
           {(close) => (
             <RuleSetup
+              replaceKeyId={keyActive ? key?.id : undefined}
               onCreated={onChange}
               onCancel={close}
               onDone={() => {
@@ -282,55 +312,64 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
   );
 }
 
-/** The cobalt hero: what the agent can still spend, and where the rest of the budget is. */
-function BudgetHero({ view }: { view: RuleView }) {
-  const budget = budgetView(view);
+/** The cobalt hero from the design system: remaining budget, the period limit and the folded ring. */
+function BudgetHero({ view, budget }: { view: RuleView; budget?: BudgetView }) {
   const stopped = view.key?.status !== "active";
-  const parts = budget
-    ? ([
-        ["available", budget.available_tetri],
-        ["held", budget.held_tetri ?? 0],
-        ["spent", budget.spent_tetri],
-      ] as const)
-    : [];
+  const fill = budget && budget.limit_tetri > 0 ? Math.round((budget.available_tetri / budget.limit_tetri) * 100) : 0;
 
   return (
-    <section className={stopped ? "hero hero-stopped" : "hero"} aria-label={t.budget.canSpend}>
-      <div className="hero-copy">
-        <p className="hero-label">{stopped ? t.budget.stopped : t.budget.canSpend}</p>
+    <section className={stopped ? "hero hero-stopped" : "hero"} aria-label={t.budget.remaining}>
+      <div className="budget">
+        <p className="hero-label">{stopped ? t.budget.stopped : t.budget.remaining}</p>
         {budget && (
           <>
-            <p className="hero-amount">
-              <Money>{gel(budget.available_tetri)}</Money>
+            <p className="amount">
+              <CountingMoney tetri={budget.available_tetri} />
             </p>
-            <div className="split" role="img" aria-label={parts.map(([part, n]) => `${t.budget.parts[part]} ${gel(n)}`).join(", ")}>
-              <div className="split-track">
-                {parts.map(([part, n]) => (n > 0 ? <i key={part} data-part={part} style={{ flex: n }} /> : null))}
-              </div>
-              <div className="split-key">
-                {parts.map(([part, n]) =>
-                  part === "held" && budget.held_tetri === undefined ? null : (
-                    <span key={part} data-part={part}>
-                      {t.budget.parts[part]} {gel(n)}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-            <p className="hero-period">{t.budget.limit(budget.kind, gel(budget.limit_tetri))}</p>
+            <p className="period">
+              <i className="ticks" aria-hidden="true" style={{ "--fill": `${fill}%` } as CSSProperties} />
+              {t.budget.limit(budget.kind)} <b>{gel(budget.limit_tetri)}</b>
+            </p>
           </>
         )}
       </div>
-      <div className="hero-art" aria-hidden="true">
-        <Shape shape="arch" className="art-a" />
-        <Shape shape="pebble" className="art-b" />
-        <Shape shape="ripple" className="art-c" />
+      <div className="figure" aria-hidden="true">
+        <FoldedRing turn={budget?.available_tetri} />
       </div>
     </section>
   );
 }
 
-/** The peach card that points to a waiting approval. */
+/** Where the period's budget is: available, reserved (incl. payments still being checked) and spent. */
+function BudgetSplit({ budget }: { budget: BudgetView }) {
+  const parts =
+    budget.held_tetri === undefined
+      ? ([
+          ["available", budget.available_tetri],
+          ["used", budget.spent_tetri],
+        ] as const)
+      : ([
+          ["available", budget.available_tetri],
+          ["held", budget.held_tetri],
+          ["spent", budget.spent_tetri],
+        ] as const);
+  return (
+    <div className="q-budget-split">
+      <div className="q-budget-track" aria-hidden="true">
+        {parts.map(([part, n]) => (n > 0 ? <i key={part} data-part={part === "used" ? "spent" : part} style={{ flex: n }} /> : null))}
+      </div>
+      <div className="q-budget-key">
+        {parts.map(([part, n]) => (
+          <span key={part} data-part={part === "used" ? "spent" : part}>
+            {t.budget.parts[part]} {gel(n)}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The peach card that points to a waiting approval (design system: customer review). */
 function RequestCard({ approval, limit }: { approval: ApprovalView; limit?: number }) {
   const cart = approval.cart.payload;
   const over = limit !== undefined ? cart.total_tetri - limit : 0;
@@ -344,8 +383,11 @@ function RequestCard({ approval, limit }: { approval: ApprovalView; limit?: numb
         {t.request.waiting}
       </p>
       <h2>{shopName(cart.shop_id)}</h2>
-      <p>{over > 0 ? t.request.over(gel(cart.total_tetri), gel(over)) : gel(cart.total_tetri)}</p>
-      <a className="q-button request-go" href="#approvals">
+      <p>
+        <b>{gel(cart.total_tetri)}</b>
+        {over > 0 && ` · ${t.request.over(gel(over))}`}
+      </p>
+      <a className="review" href="#approvals">
         {t.request.review}
         <Icon name="arrow" />
       </a>

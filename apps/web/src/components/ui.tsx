@@ -2,6 +2,7 @@
 // q-status, q-shape, q-dialog and q-money, plus the app's own loading helpers.
 
 import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+import { gel, gelParts } from "../format";
 import { ICONS, type IconName, type ShapeName } from "../icons";
 import { t } from "../strings";
 import type { StatusView, Tone } from "../view";
@@ -105,6 +106,51 @@ export function Money({ children, className }: { children: string; className?: s
   return <span className={className ? `q-money ${className}` : "q-money"}>{children}</span>;
 }
 
+/** A large amount: the number in Galio Bold with a smaller ₾ beside it, as in the design system. */
+export function BigMoney({ tetri }: { tetri: number }) {
+  const { number, sign } = gelParts(tetri);
+  return (
+    <span className="q-money big-money">
+      {number}
+      <small>{sign}</small>
+    </span>
+  );
+}
+
+/**
+ * A balance that counts to its new figure in 600 ms with an ease-out, never a spring, so it never
+ * shows an amount the budget didn't hold (design system, Motion). Reduced motion jumps straight there.
+ */
+export function CountingMoney({ tetri }: { tetri: number }) {
+  const [shown, setShown] = useState(tetri);
+  const from = useRef(tetri);
+
+  useEffect(() => {
+    const start = from.current;
+    from.current = tetri;
+    if (start === tetri || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(tetri);
+      return;
+    }
+    const t0 = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, (now - t0) / 600);
+      setShown(Math.round(start + (tetri - start) * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [tetri]);
+
+  return (
+    <>
+      <span aria-hidden="true">
+        <BigMoney tetri={shown} />
+      </span>
+      <span className="sr-only">{gel(tetri)}</span>
+    </>
+  );
+}
+
 type ButtonTone = "ink" | "action" | "quiet" | "danger";
 
 export function Button({
@@ -124,8 +170,14 @@ export function Button({
       aria-busy={busy || undefined}
       {...rest}
     >
-      {icon && <Icon name={icon} />}
-      {children}
+      {busy ? (
+        t.working
+      ) : (
+        <>
+          {icon && <Icon name={icon} />}
+          {children}
+        </>
+      )}
     </button>
   );
 }

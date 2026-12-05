@@ -25,6 +25,17 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
 const get = <T>(path: string) => call<T>("GET", path);
 const post = <T>(path: string, body: unknown = {}) => call<T>("POST", path, body);
 
+// TODO(bank): services/bank doesn't serve these lists yet. Until it does, a 404 reads as an
+// empty list, so the screens that also show rules and payments keep working in live mode.
+async function listOrEmpty<T>(path: string): Promise<T[]> {
+  try {
+    return await get<T[]>(path);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "HTTP_404") return [];
+    throw err;
+  }
+}
+
 // The bank has no "is a passkey registered?" route yet, so the browser remembers that it
 // registered one. Clearing site data means registering again.
 const PASSKEY_FLAG = "qedi.passkey.registered";
@@ -40,7 +51,7 @@ async function ensurePasskey(): Promise<void> {
 export const liveApi: QediApi = {
   mode: "live",
 
-  listCards: () => get("/api/cards"),
+  listCards: () => listOrEmpty("/api/cards"),
   saveCard: () => post("/api/cards/save"),
   removeCard: (recId) => post(`/api/cards/${encodeURIComponent(recId)}/remove`),
 
@@ -56,7 +67,7 @@ export const liveApi: QediApi = {
   listRules: () => get("/api/rules"),
   revokeKey: (keyId) => post(`/api/keys/${encodeURIComponent(keyId)}/revoke`),
 
-  listApprovals: () => get("/api/approvals"),
+  listApprovals: () => listOrEmpty("/api/approvals"),
   answerApproval: (id, body) => post(`/api/approvals/${encodeURIComponent(id)}`, body),
 
   listPayments: () => get("/api/payments"),

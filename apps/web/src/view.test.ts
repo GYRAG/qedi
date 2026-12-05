@@ -6,9 +6,9 @@ import { paymentStatus, ruleLines } from "./view";
 
 test("gel formats integer tetri without floats", () => {
   assert.equal(gel(10_400), "104 ₾");
-  assert.equal(gel(4_250), "42,50 ₾");
-  assert.equal(gel(5), "0,05 ₾");
-  assert.equal(gel(153_500), "1 535 ₾");
+  assert.equal(gel(4_250), "42.50 ₾");
+  assert.equal(gel(5), "0.05 ₾");
+  assert.equal(gel(153_500), "1535 ₾");
   assert.equal(gel(-1_200), "-12 ₾");
   assert.throws(() => gel(10.5));
 });

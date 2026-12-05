@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Decision } from "@qedi/shared";
 import { api, type ApprovalView } from "../api";
-import { Button, Chip, Empty, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, useAction, useLoad, useNow } from "../components/ui";
+import { BigMoney, Button, Chip, Empty, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, useAction, useLoad, useNow } from "../components/ui";
 import { gel, time } from "../format";
 import { reasonText, shopName, t } from "../strings";
 import { cartCategory, categoryGlyph, itemCount, type Tone } from "../view";
@@ -32,19 +32,23 @@ function resultOf(decision: Decision, limitTetri: number | undefined): Result {
 export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () => void }) {
   const { data, error } = useLoad(() => Promise.all([api.listApprovals(), api.listRules()]), tick);
   const [results, setResults] = useState<Result[]>([]);
+  const [pressed, setPressed] = useState<"approve" | "decline" | undefined>(undefined);
   const action = useAction();
 
   if (!data) return error ? <ErrorText error={error} /> : <Loading />;
   const [approvals, rules] = data;
   const limit = rules[0]?.rule.per_order_max_tetri;
 
-  const answer = (a: ApprovalView, approve: boolean) =>
-    action.run(async () => {
+  const answer = async (a: ApprovalView, approve: boolean) => {
+    setPressed(approve ? "approve" : "decline");
+    await action.run(async () => {
       const assertion = approve ? await api.confirmWithPasskey("approval", a.grant_hash) : undefined;
       const decision = await api.answerApproval(a.id, { approve, assertion });
       setResults((list) => [resultOf(decision, limit), ...list]);
       onChange();
     });
+    setPressed(undefined);
+  };
 
   return (
     <div className="narrow">
@@ -61,7 +65,13 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
       )}
 
       {approvals.map((a) => (
-        <Approval key={a.id} approval={a} limit={limit} busy={action.busy} onAnswer={(approve) => answer(a, approve)} />
+        <Approval
+          key={a.id}
+          approval={a}
+          limit={limit}
+          pressed={action.busy ? pressed : undefined}
+          onAnswer={(approve) => answer(a, approve)}
+        />
       ))}
 
       <ErrorText error={action.error ?? error} />
@@ -72,12 +82,13 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
 function Approval({
   approval: a,
   limit,
-  busy,
+  pressed,
   onAnswer,
 }: {
   approval: ApprovalView;
   limit?: number;
-  busy: boolean;
+  /** The answer being sent, if any: that button says "მუშავდება…", both stay still and disabled. */
+  pressed?: "approve" | "decline";
   onAnswer: (approve: boolean) => void;
 }) {
   const now = useNow();
@@ -91,7 +102,8 @@ function Approval({
   const hidden = cart.items.length - items.length;
 
   return (
-    <article className="approval q-rise">
+    // No entrance motion here: the amount being decided and its buttons never move (design system, Motion).
+    <article className="approval">
       <section className="q-payment">
         <div className="q-payment-banner ask-banner">
           <Shape shape="ripple" />
@@ -104,10 +116,10 @@ function Approval({
               {expired ? t.approvals.expired : t.approvals.expiresIn(minutesLeft)}
             </span>
           </div>
-          <h3>{t.approvals.asks}</h3>
+          <h3>{shopName(cart.shop_id)}</h3>
           <div className="amount-row">
             <p className="q-payment-amount">
-              <Money>{gel(cart.total_tetri)}</Money>
+              <BigMoney tetri={cart.total_tetri} />
             </p>
             {over > 0 && <span className="sticker">{t.approvals.overSticker(gel(over))}</span>}
           </div>
@@ -135,7 +147,7 @@ function Approval({
           <div className="cart-head">
             <Glyph icon={glyph.icon} shape={glyph.shape} color={glyph.color} />
             <span>
-              <b>{t.approvals.cart(shopName(cart.shop_id), itemCount(cart))}</b>
+              <b>{t.approvals.cart(itemCount(cart))}</b>
               <Chip tone="positive" icon="shield">
                 {t.approvals.signed}
               </Chip>
@@ -179,7 +191,7 @@ function Approval({
             <ul>
               <li>
                 <Icon name="cart" size="sm" />
-                {t.approvals.scopeCart(gel(cart.total_tetri))}
+                {t.approvals.scopeCart(shopName(cart.shop_id), gel(cart.total_tetri))}
               </li>
               <li>
                 <Icon name="check" size="sm" />
@@ -202,10 +214,10 @@ function Approval({
 
       <div className="actionbar">
         <div className="actionbar-buttons">
-          <Button tone="quiet" busy={busy} onClick={() => onAnswer(false)}>
+          <Button tone="quiet" busy={pressed === "decline"} disabled={!!pressed} onClick={() => onAnswer(false)}>
             {t.approvals.decline}
           </Button>
-          <Button tone="action" icon="lock" busy={busy} disabled={expired} onClick={() => onAnswer(true)}>
+          <Button tone="action" icon="lock" busy={pressed === "approve"} disabled={expired || !!pressed} onClick={() => onAnswer(true)}>
             {api.mode === "mock" ? t.passkey.confirmMock : t.passkey.confirm}
           </Button>
         </div>

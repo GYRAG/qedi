@@ -4,7 +4,7 @@
 // services exist, and it resets on every page reload.
 
 import type { Cart, CartItem, DisputeDecision, PaymentState, ReasonCode, Receipt, Rule, Signed } from "@qedi/shared";
-import type { ApprovalView, PaymentView, QediApi, RuleView, SavedCard } from "./types";
+import { ApiError, type ApprovalView, type PaymentView, type QediApi, type RuleView, type SavedCard } from "./types";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -60,7 +60,7 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
       seq: ++seq,
       payment_id: p.id,
       rule_hash: "mock_rule_hash",
-      cart_hash: `mock_hash_${p.cart.payload.id}`,
+      cart_hash: `mock_hash_${p.cart?.id}`,
       ...(p.approval_id ? { approval_id: p.approval_id } : {}),
       amount_tetri: p.amount_tetri,
       ...(p.refunded_tetri ? { refunded_tetri: p.refunded_tetri } : {}),
@@ -68,6 +68,9 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
       tbc_pay_id: `sim_${p.id}`,
       at,
     });
+
+  // The shop-signed carts, by cart id, for approvals (the payment list carries the plain cart).
+  const signedCarts = new Map<string, Signed<Cart>>();
 
   const payment = (
     shopId: string,
@@ -79,12 +82,16 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     receiptStates: PaymentState[] = [],
   ): PaymentView => {
     const c = cart(shopId, items, feesTetri, iso(createdOffset + 10 * MIN));
+    signedCarts.set(c.payload.id, c);
     const p: PaymentView = {
       id: id("pay"),
       state,
       reasons: [],
-      cart: c,
+      shop_id: shopId,
+      cart: c.payload,
       amount_tetri: c.payload.total_tetri,
+      refunded_tetri: 0,
+      tbc_pay_id: null,
       rail: "simulator",
       created_at: iso(createdOffset),
       updated_at: iso(createdOffset + 5 * MIN),
@@ -183,7 +190,7 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     outcome: "shop_refunds",
     status: "confirmed",
     reasoning: "იოგურტის ნაცვლად სხვა პროდუქტი მოვიდა. მიწოდების ჩანაწერი ამას ადასტურებს, ამიტომ მაღაზია აბრუნებს 12 ₾-ს.",
-    evidence: [refunded.cart.payload.id, ...refunded.receipts.map((r) => r.payload.id), "evt_mock_wrong_item"],
+    evidence: [refunded.cart!.id, ...refunded.receipts.map((r) => r.payload.id), "evt_mock_wrong_item"],
   };
 
   // The 96 ₾ basket that delivery turned into 104 ₾: waiting for the customer.
@@ -205,13 +212,13 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     return {
       id: apprId,
       payment_id: p.id,
-      cart: p.cart,
+      cart: signedCarts.get(p.cart!.id)!,
       grant: {
-        cart_hash: `mock_hash_${p.cart.payload.id}`,
+        cart_hash: `mock_hash_${p.cart!.id}`,
         rule_hash: "mock_rule_hash",
         key_id: rule?.key?.id ?? "key_mock_demo",
         amount_tetri: p.amount_tetri,
-        expires_at: p.cart.payload.expires_at,
+        expires_at: p.cart!.expires_at,
       },
       grant_hash: `mock_grant_${apprId}`,
       reasons: ["OVER_PER_ORDER"],
@@ -299,8 +306,9 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     // MOCK: no passkey prompt. Real: WebAuthn assertion over the bank's challenge.
     confirmWithPasskey: () => reply({ mock_assertion: true }),
 
-    createRule({ rule: newRule, agent_id }) {
-      revoke(); // MVP: one active rule and key per customer.
+    async createRule({ rule: newRule, agent_id }) {
+      // Like services/bank: one active key per customer, so the old key must be revoked first.
+      if (rule?.key?.status === "active") throw new ApiError("KEY_EXISTS", "Revoke the active agent key before creating a new rule");
       const keyId = id("key");
       rule = {
         rule: { ...newRule, id: id("rule"), created_at: nowIso() },
@@ -362,7 +370,7 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
         reasoning: notDelivered
           ? "მაღაზიისგან მიწოდების დადასტურება არ არის, ამიტომ რეკომენდაციაა, რომ მაღაზიამ თანხა დააბრუნოს."
           : "მტკიცებულება საკმარისი არ არის. საქმეს ანალიტიკოსი განიხილავს.",
-        evidence: [p.cart.payload.id, ...p.receipts.map((r) => r.payload.id)],
+        evidence: [...(p.cart ? [p.cart.id] : []), ...p.receipts.map((r) => r.payload.id)],
       };
       p.dispute = decision;
       return reply(decision);

@@ -21,6 +21,7 @@ export const t = {
   close: "დახურვა",
   back: "უკან",
   done: "მზადაა",
+  working: "მუშავდება…",
 
   passkey: {
     confirm: "დაადასტურე passkey-ით",
@@ -29,16 +30,17 @@ export const t = {
   },
 
   budget: {
-    canSpend: "აგენტს კიდევ შეუძლია დახარჯოს",
-    limit: (kind: "week" | "month" | "total", amount: string) =>
-      `${kind === "month" ? "თვის" : kind === "week" ? "კვირის" : "მთლიანი"} ლიმიტი ${amount}`,
-    parts: { available: "ხელმისაწვდომი", held: "რეზერვი", spent: "ხარჯი" },
+    remaining: "აგენტის დარჩენილი ბიუჯეტი",
+    limit: (kind: "week" | "month" | "total") => (kind === "month" ? "თვის ლიმიტი" : kind === "week" ? "კვირის ლიმიტი" : "მთლიანი ლიმიტი"),
+    parts: { available: "ხელმისაწვდომი", held: "რეზერვი", spent: "ხარჯი", used: "გამოყენებული" },
     stopped: "გასაღები გაუქმებულია. აგენტი ვეღარაფერს გადაიხდის.",
   },
 
+  recent: { heading: "ბოლო გადახდები", all: "ყველა" },
+
   request: {
     waiting: "ელის შენს დასტურს",
-    over: (amount: string, over: string) => `${amount} · ლიმიტზე ${over}-ით მეტი`,
+    over: (over: string) => `ლიმიტზე ${over}-ით მეტი`,
     review: "განხილვა",
   },
 
@@ -117,7 +119,7 @@ export const t = {
     overSticker: (over: string) => `+${over} ლიმიტზე მეტი`,
     limit: "ლიმიტი ერთ შეკვეთაზე",
     why: "რატომ გეკითხები",
-    cart: (shop: string, items: number) => `${shop} · ${items} ნივთი`,
+    cart: (items: number) => `კალათა · ${items} ნივთი`,
     signed: "კალათა ხელმოწერილია მაღაზიის მიერ",
     moreItems: (n: number) => `კიდევ ${n} ნივთი`,
     qty: (n: number) => `× ${n}`,
@@ -125,7 +127,7 @@ export const t = {
     free: "უფასო",
     total: "ჯამი",
     scopeHeading: "რას ადასტურებ",
-    scopeCart: (total: string) => `მხოლოდ ამ კალათას, ამ მაღაზიაში, ${total}-ად.`,
+    scopeCart: (shop: string, total: string) => `მხოლოდ ამ კალათას, ${shop}-ში, ${total}-ად.`,
     scopeOnce: "ერთხელ: თანხმობა პირველივე გადახდაზე იწურება.",
     scopeUntil: (time: string) => `მოქმედებს ${time}-მდე, სანამ კალათა ძალაშია.`,
     scopeLimit: (limit: string) => `შენი წესი არ იცვლება: შემდეგ შეკვეთებზე ლიმიტი ისევ ${limit} იქნება.`,
@@ -144,7 +146,7 @@ export const t = {
     items: (n: number) => `${n} ნივთი`,
     keyRevoked: "აგენტის გასაღები გაუქმდა",
     oneTimeApproval: "ერთჯერადი თანხმობით",
-    rail: (rail: Rail) => (rail === "tbc" ? "TBC" : "TBC სიმულატორი"),
+    rail: (rail: Rail) => (rail === "TBC" ? "TBC" : "TBC სიმულატორი"),
     reasons: "მიზეზი",
     cart: "კალათა",
     timeline: "რა მოხდა",
@@ -161,6 +163,12 @@ export const t = {
       bad: "ქვითარი ბეჭედს არ ემთხვევა.",
       explorer: "Explorer",
     },
+    unknownReserved: (amount: string) =>
+      `ბანკის პასუხი დაგვიანდა. ${amount} კვლავ დარეზერვებულია და ხელახლა არ გაიგზავნება, სანამ შედეგი არ დაზუსტდება.`,
+    checkStatus: "სტატუსის შემოწმება",
+    stillUnknown: "შემოწმებულია · ბანკის საბოლოო პასუხს ჯერ ველით. რეზერვი ძალაშია.",
+    reviewRequest: "მოთხოვნის განხილვა",
+    noCart: "კალათა ვერ წაიკითხა: მოთხოვნა უარყოფილია მანამდე.",
     cancelHold: "ბლოკირების გაუქმება",
     cancelHoldWarning: (amount: string) => `გაუქმების შემდეგ ${amount} ბიუჯეტში გათავისუფლდება და მაღაზია თანხას ვერ მიიღებს.`,
     cancelHoldConfirm: "გაუქმება",

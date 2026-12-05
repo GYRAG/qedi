@@ -1,21 +1,23 @@
 // Display formatting only. Money stays in integer tetri everywhere; this turns it into text.
-// TODO(shared): switch to packages/shared's money helpers if they gain a display formatter.
 
-import type { Tetri } from "@qedi/shared";
+import { formatGel, type Tetri } from "@qedi/shared";
 
-const NBSP = " ";
+const NBSP = "\u00a0";
 
-/** 10400 → "104 ₾", 4250 → "42,50 ₾", 153500 → "1 535 ₾". */
+/**
+ * 10400 → "104 ₾", 4250 → "42.50 ₾", 5 → "0.05 ₾". Built on shared's formatGel (AGENTS.md: use the
+ * shared money helpers), with the design system's spacing: whole lari drop ".00" and ₾ stays
+ * beside its amount.
+ */
 export function gel(tetri: Tetri): string {
-  if (!Number.isInteger(tetri)) throw new Error(`tetri must be an integer, got ${tetri}`);
-  const sign = tetri < 0 ? "-" : "";
-  const abs = Math.abs(tetri);
-  const lari = Math.trunc(abs / 100)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
-  const rest = abs % 100;
-  const fraction = rest === 0 ? "" : `,${rest.toString().padStart(2, "0")}`;
-  return `${sign}${lari}${fraction}${NBSP}₾`;
+  const text = formatGel(tetri); // "104.00₾", throws unless tetri is a safe integer
+  return `${text.slice(0, -1).replace(/\.00$/, "")}${NBSP}₾`;
+}
+
+/** Splits gel()'s text into the number and the currency sign, for amounts set large. */
+export function gelParts(tetri: Tetri): { number: string; sign: string } {
+  const text = gel(tetri);
+  return { number: text.slice(0, -2), sign: "₾" };
 }
 
 // Many browsers ship without Georgian locale data and fall back to English for "ka-GE", so the

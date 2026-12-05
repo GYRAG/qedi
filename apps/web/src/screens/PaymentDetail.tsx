@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, type PaymentView, type SealCheck } from "../api";
-import { Button, Chip, Confirm, Dialog, ErrorText, Facts, Icon, Money, Shape, useAction } from "../components/ui";
+import { BigMoney, Button, Chip, Confirm, Dialog, ErrorText, Facts, Icon, Shape, useAction } from "../components/ui";
 import { dateTime, gel } from "../format";
 import { disputeText, reasonText, shopName, stateText, t } from "../strings";
 import { paymentStatus } from "../view";
@@ -18,16 +18,19 @@ export function PaymentDetail({
   onClose: () => void;
 }) {
   const status = paymentStatus(p);
-  const cart = p.cart.payload;
+  const cart = p.cart;
+  const shop = shopName(p.shop_id ?? cart?.shop_id ?? "");
   const receipts = [...p.receipts].sort((a, b) => a.payload.seq - b.payload.seq);
   const last = receipts.at(-1)?.payload;
   const [seal, setSeal] = useState<SealCheck | undefined>(undefined);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportText, setReportText] = useState("");
+  const [checked, setChecked] = useState(false);
   const action = useAction();
+  const sealAction = useAction();
 
   const verify = (receiptId: string) =>
-    action.run(async () => {
+    sealAction.run(async () => {
       setSeal(await api.verifyReceipt(receiptId));
     });
 
@@ -45,7 +48,7 @@ export function PaymentDetail({
     });
 
   return (
-    <Dialog label={`${shopName(cart.shop_id)} · ${gel(p.amount_tetri)}`} className="detail" onClose={onClose}>
+    <Dialog label={`${shop} · ${gel(p.amount_tetri)}`} className="detail" onClose={onClose}>
       {() => (
         <section className="q-payment">
           <div className="q-payment-banner" data-state={status.key}>
@@ -56,9 +59,9 @@ export function PaymentDetail({
               </span>
               <span>{status.label}</span>
             </div>
-            <h3>{shopName(cart.shop_id)}</h3>
+            <h3>{shop}</h3>
             <p className="q-payment-amount">
-              <Money>{gel(p.amount_tetri)}</Money>
+              <BigMoney tetri={p.amount_tetri} />
             </p>
             <p className="rail">
               <Icon name="card" size="sm" />
@@ -67,7 +70,8 @@ export function PaymentDetail({
           </div>
 
           <div className="q-payment-body">
-            {status.note && <p>{status.note}</p>}
+            {/* An uncertain payment says how much is still reserved (design system, Payment states). */}
+            {p.state === "unknown" ? <p>{t.history.unknownReserved(gel(p.amount_tetri))}</p> : status.note && <p>{status.note}</p>}
 
             {p.refunded_tetri !== undefined && p.refunded_tetri > 0 && (
               <Facts
@@ -94,6 +98,23 @@ export function PaymentDetail({
             ) : null}
 
             <div className="q-payment-actions">
+              {p.state === "pending_approval" && (
+                <a className="q-button" data-tone="action" href="#approvals" onClick={onClose}>
+                  {t.history.reviewRequest}
+                </a>
+              )}
+              {(p.state === "unknown" || p.state === "submitting") && (
+                <Button
+                  tone="quiet"
+                  icon="search"
+                  onClick={() => {
+                    onChange();
+                    setChecked(true);
+                  }}
+                >
+                  {t.history.checkStatus}
+                </Button>
+              )}
               {p.state === "held" && (
                 <Confirm
                   trigger={t.history.cancelHold}
@@ -109,6 +130,12 @@ export function PaymentDetail({
                 </Button>
               )}
             </div>
+
+            {checked && (p.state === "unknown" || p.state === "submitting") && (
+              <p className="q-hint" role="status">
+                {t.history.stillUnknown}
+              </p>
+            )}
 
             {reportOpen && (
               <div className="report q-rise">
@@ -163,6 +190,8 @@ export function PaymentDetail({
               </ol>
             </details>
 
+            {!cart && <p className="q-hint">{t.history.noCart}</p>}
+            {cart && (
             <details className="q-disclosure">
               <summary>
                 {t.history.cart} · {t.history.items(cart.items.length)}
@@ -182,6 +211,7 @@ export function PaymentDetail({
                 </div>
               </dl>
             </details>
+            )}
 
             {last && (
               <div className="seal">
@@ -209,13 +239,13 @@ export function PaymentDetail({
                     )}
                   </small>
                 </span>
-                <Button tone="quiet" busy={action.busy} onClick={() => verify(last.id)}>
+                <Button tone="quiet" busy={sealAction.busy} onClick={() => verify(last.id)}>
                   {t.history.seal.verify}
                 </Button>
               </div>
             )}
 
-            <ErrorText error={action.error} />
+            <ErrorText error={action.error ?? sealAction.error} />
           </div>
         </section>
       )}
