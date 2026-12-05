@@ -58,7 +58,7 @@ Invoke-RestMethod http://127.0.0.1:4300/admin/stats
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4300/admin/next -ContentType application/json -Body '{"outcome":"drop"}'
 ```
 
-- `npm run check` runs the 38 rails tests with the bank's own. `rail.test.ts` drives a whole
+- `npm run check` runs the 15 rails tests with the bank's own. `rail.test.ts` drives a whole
   payment: the real bank, this rail and the simulator over HTTP.
 - `npm run dev:tbc` (also started by `npm run dev`) is the simulator on `127.0.0.1:4300`.
 - `POST /admin/next` sets the next outcome: `ok`, `decline`, `decline_400`, `unlisted_400`,
@@ -156,20 +156,12 @@ error when the rail is created.
 | `Rail` port implementation, callback handler | `rail.ts`, `callback.ts` | real; the bank does not start with them yet |
 | TBC Checkout adapter | `tbc-client.ts`, `provider.ts`, `provider-config.ts` | real code, run only against the simulator |
 | TBC Checkout | `tbc-simulator.ts`, `mock-tbc.ts` | **MOCK**: local HTTP simulator with failure switches, fixed public credentials and one fake saved card |
-| Payment engine | `payment-engine.ts`, `authority.ts`, `http-handlers.ts` | real and tested, **not run by the bank** |
 | Shop cart, customer and agent keys in tests | `../test-helpers.ts` (the bank's) | test fixtures |
-
-**About the payment engine.** It is the stateful version of this rail: its own `rail_*`
-tables, idempotent operations, crash recovery, reconciliation and callbacks for hold, capture,
-release and refund. The team decided the bank keeps the state machine, so the bank reaches the
-provider through `rail.ts`, and the engine is run only by its tests. It stays as the tested
-reference for the cases the bank still has to cover (a lost capture or refund answer, analyst
-review, restart). `test-support.ts` has the engine's test authority.
 
 ## Tests
 
-38 tests in four files. Each test starts its own simulator on a free loopback port and uses
-the bank's `openDb`, in memory or in a temporary file.
+15 tests in two files. Each test that needs a provider starts its own simulator on a free
+loopback port, and the bank runs on its in-memory database.
 
 - `rail.test.ts`: through the real bank. Over the limit never reaches the provider; one hold
   for the exact amount with a bank-signed receipt; decline frees the budget; a lost answer,
@@ -178,9 +170,6 @@ the bank's `openDb`, in memory or in a temporary file.
 - `tbc-client.test.ts`: exact tetri conversion, documented endpoints and fields only, refused
   against uncertain, the documented decline codes, credentials never in an error, production
   refused, the simulator refusing fractional tetri.
-- `payment-engine.test.ts`, `recovery.test.ts`: the engine. Idempotency, authorization
-  re-check, partial capture and refunds, lost answers for hold, capture and refund, restart and
-  crash after dispatch, two connections, analyst review and its limits.
 
 ## Known limits
 

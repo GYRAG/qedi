@@ -1,4 +1,4 @@
-// Provider port: what the payment engine needs from a card-payment provider.
+// Provider port: what the rail needs from a card-payment provider.
 // Shaped after what TBC Checkout documents (https://developers.tbcbank.ge/llms.txt,
 // read 2026-12-05) so the simulator cannot promise more than the bank does:
 //   - a payment is addressed by the provider's own id (TBC `payId`), never by ours;
