@@ -74,4 +74,6 @@ test("cancel and shop-event routes are mounted", async () => {
   assert.deepEqual([cancel.statusCode, cancel.json().error.code], [404, "NOT_FOUND"]);
   const event = await app.inject({ method: "POST", url: "/shop-events", payload: { junk: true } });
   assert.deepEqual([event.statusCode, event.json().error.code], [400, "INVALID_REQUEST"]);
+  const shops = await app.inject({ method: "GET", url: "/api/shops" });
+  assert.deepEqual([shops.statusCode, shops.json().length], [200, 3]);
 });
