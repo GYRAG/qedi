@@ -10,6 +10,9 @@ test("only the documented payment transitions are allowed", () => {
     "reserved>submitting", "reserved>released",
     "submitting>held", "submitting>declined", "submitting>unknown",
     "unknown>held", "unknown>declined",
+    "submitting>awaiting_bank_confirmation", "submitting>settled",
+    "unknown>awaiting_bank_confirmation", "unknown>settled",
+    "awaiting_bank_confirmation>settled", "awaiting_bank_confirmation>declined", "awaiting_bank_confirmation>unknown",
     "held>captured", "held>released",
     "captured>refunded", "refunded>refunded",
   ];

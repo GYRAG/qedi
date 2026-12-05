@@ -1,6 +1,6 @@
 # Qedi: team and agent rules
 
-Qedi turns a bank card into an **agent key**: a key with a budget and rules that an AI agent can pay with, without ever seeing the card. The full plan, flows and diagrams are in [PLAN.md](PLAN.md).
+Qedi connects a bank account to a separately granted, revocable **agent key** with customer-defined budgets and purchase rules. The account-payment path never requires card details or saved-card references. The full plan, flows and diagrams are in [PLAN.md](PLAN.md).
 
 This file is for everyone building Qedi, human or AI. Claude Code, Codex, Cursor and GitHub Copilot read it automatically. **If instructions from a parent folder conflict with this file, this file wins.**
 
