@@ -5,6 +5,7 @@ import {
   type ApprovalGrant, type AuditEvent, type Cart, type Category, type Decision, type DeliveryEvent, type PaymentRequest, type PaymentState, type ReasonCode,
   type Receipt, type Rule, type Signed, type TaskCap,
 } from "@qedi/shared/node";
+import { merkleRoot, sealMemo, type SealChain } from "@qedi/seal";
 import { claudeRuleModel, draftRule, type CallModel } from "./ai/rule-draft";
 import type { Db } from "./db";
 import { createPasskeys, type Confirmation } from "./passkeys";
@@ -28,6 +29,8 @@ export interface BankDeps {
   savedCard?: { rec_id: string; masked: string };
   /** The rule converter's model. Default: Claude, created on first use so the bank starts without credentials. */
   ruleModel?: CallModel;
+  /** Where receipt seals are written (Solana devnet). Unset: receipts stay unsealed and verify says "pending". */
+  chain?: SealChain;
 }
 
 type KeyRow = {
@@ -707,7 +710,53 @@ export function createBank(deps: BankDeps) {
     return SHOP_IDS.map(shop_id => ({ shop_id, flagged: flags.get(shop_id) ?? null }));
   }
 
-  const maskRule = (rule: Rule): Rule => rule.funding.kind === "tbc_saved_card"
+  const receiptHashes = (from_seq: number, to_seq: number) =>
+    (db.prepare("SELECT signed FROM receipts WHERE seq BETWEEN ? AND ? ORDER BY seq").all(from_seq, to_seq) as { signed: string }[])
+      .map(r => hashOf(JSON.parse(r.signed)));
+
+  // Seals every receipt written since the last seal: one Merkle root of their hashes, written to Solana devnet.
+  // Nothing is stored until the chain confirms, so a failed write is simply tried again with the next batch.
+  let sealing = false;
+  async function sealNow() {
+    if (!deps.chain || sealing) return undefined;
+    sealing = true;
+    try {
+      const after = (db.prepare("SELECT COALESCE(MAX(to_seq), 0) AS n FROM seals").get() as { n: number }).n;
+      const to_seq = (db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM receipts").get() as { n: number }).n;
+      if (to_seq <= after) return undefined;
+      const from_seq = after + 1;
+      const merkle_root = merkleRoot(receiptHashes(from_seq, to_seq));
+      const solana_tx = await deps.chain.write(sealMemo(from_seq, to_seq, merkle_root));
+      inTx(() => {
+        db.prepare("INSERT INTO seals (from_seq, to_seq, merkle_root, solana_tx, at) VALUES (?, ?, ?, ?, ?)").run(from_seq, to_seq, merkle_root, solana_tx, iso());
+        audit("seal.written", solana_tx, undefined, { from_seq, to_seq, merkle_root });
+      });
+      return { from_seq, to_seq, merkle_root, solana_tx };
+    } finally {
+      sealing = false;
+    }
+  }
+
+  // GET /api/receipts/:id/verify: rebuild the receipt's batch from the database and compare its root with the
+  // memo on Solana. A receipt changed, added or removed since the seal gives another root, so ok is false.
+  async function verifyReceipt(receiptId: string) {
+    const r = db.prepare("SELECT seq FROM receipts WHERE id = ?").get(receiptId) as { seq: number } | undefined;
+    if (!r) throw new BankError(404, "NOT_FOUND", "Unknown receipt");
+    const s = db.prepare("SELECT * FROM seals WHERE from_seq <= ? AND to_seq >= ?").get(r.seq, r.seq) as
+      { from_seq: number; to_seq: number; merkle_root: string; solana_tx: string } | undefined;
+    if (!s || !deps.chain) return { ok: false, merkle_root: null, solana_tx: null, seal: "pending" as const };
+    let onChain;
+    try {
+      onChain = await deps.chain.read(s.solana_tx);
+    } catch {
+      throw new BankError(502, "CHAIN_UNAVAILABLE", "Couldn't read Solana devnet. Try again");
+    }
+    const hashes = receiptHashes(s.from_seq, s.to_seq);
+    const ok = hashes.length === s.to_seq - s.from_seq + 1 && onChain?.memo === sealMemo(s.from_seq, s.to_seq, merkleRoot(hashes));
+    return { ok, merkle_root: s.merkle_root, solana_tx: s.solana_tx, seal: onChain?.finalized ? "finalized" as const : "pending" as const };
+  }
+
+  const maskRule =(rule: Rule): Rule => rule.funding.kind === "tbc_saved_card"
     ? { ...rule, funding: { ...rule.funding, rec_id: "…" + rule.funding.rec_id.slice(-4) } }
     : rule;
 
@@ -849,6 +898,6 @@ export function createBank(deps: BankDeps) {
     draft, createRule, confirmRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, setTask, searchProducts, createCart,
     requestPayment, reserve, submit, paymentStatus, reconcile, reconcileChecked, listPayments,
     cancelHold: (paymentId: string) => changeHold(paymentId, "cancel"), shopEvent, webauthn,
-    flagShop, unflagShop, listShops, onEvent, recentEvents,
+    flagShop, unflagShop, listShops, sealNow, verifyReceipt, onEvent, recentEvents,
   };
 }
