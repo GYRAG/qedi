@@ -180,20 +180,39 @@ Invoke-RestMethod http://127.0.0.1:4300/admin/account/requests
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4300/admin/account/next -ContentType application/json -Body '{"outcome":"drop"}'
 ```
 
-**Real: none today.** Read from TBC's documentation on 2026-12-06 (https://developers.tbcbank.ge/llms.txt),
-not verified by calling TBC:
+**Real: not connected, and not confirmed with TBC.** Read from TBC's documentation on 2026-12-06
+(https://developers.tbcbank.ge/llms.txt). Nothing below was verified by calling TBC:
 
-- Checkout charges without the customer present only through a saved card (`recId`). Its
-  "Internet Bank Login" method (code 7) is documented by name only and has the customer present.
-- Open Banking has payment initiation from an account (`POST /v1/payments/{payment-product}`,
-  test host `test-openbanking.tbcbank.ge`), for licensed providers with a certificate, and each
-  initiation carries the customer's own authorisation. Its recurring payments are a fixed amount
-  on a schedule, with no spending limit, and the docs do not say an execution skips that step.
+- Checkout charges without the customer present only through a saved card:
+  `POST /v1/tpay/payments/execution` requires `recId` and `money` and has no account field. Its
+  "Internet Bank Login" method (code 7) is documented by name only and is switched on by TBC's
+  back office.
+- Open Banking, Payments V2, "deferred payments" is the closest documented fit.
+  `POST /v2/{deferred-payment-service}/{payment-product}` (services `deferred-payments`,
+  `secured-deferred-payments`, `multiple-deferred-payments`, `secured-multiple-deferred-payments`)
+  takes `debtorAccount`, `creditorAccount`, `instructedAmount` and `requestedExpiryDateTime`, and
+  answers with the customer-authorisation links (`scaRedirect`, `scaOAuth`).
+  `POST /v2/{deferred-payment-service}/{payment-product}/{paymentId}/initiations` then takes an
+  `instructedAmount` and a `closingFlag`, and no customer or redirect headers. Test host
+  `https://test-openbanking.tbcbank.ge`.
+  - Our reading, not TBC's wording (the pages have no descriptions; the names follow the Berlin
+    Group standard): the customer authorises one amount to one payee once, and the provider then
+    starts one or several payments within it.
+  - Not stated in the docs: whether an initiation can still ask for the customer's authentication,
+    what "secured" reserves, and which test customers or accounts exist.
+  - It needs a certificate (TBC requires one for its PSD2 APIs), which we do not have, and the
+    customer's authorisation on TBC's side. The payee account is fixed when the customer
+    authorises, so the money goes to one account, not to whichever shop the agent picks.
+- Open Banking V1 payment initiation (`POST /v1/payments/{payment-product}`) is one payment per
+  customer authorisation. V2 also lists recurring payments (create, then `…/initiations` with an
+  amount and an execution date).
 - Business transfers (BIS, DBI) move money from the caller's own business account.
 
-So no documented call lets this layer hold a customer's account within a limit the customer set
-once. In production it would be the bank's own core-banking call. Outside `TBC_MODE=mock` there
-is no account provider, and the rail declines `tbc_account` funding without sending anything.
+So the account simulator's hold, capture and release paths are our own shape, not TBC's. A real
+adapter would be an Open Banking deferred-payments client behind the same `Provider` port, or the
+bank's own core-banking call if this layer runs inside the bank. Neither exists. Outside
+`TBC_MODE=mock` there is no account provider, and the rail declines `tbc_account` funding without
+sending anything.
 
 Not built: linking the account (the customer choosing and confirming it), callbacks for account
 holds, and a balance that changes outside this simulator.

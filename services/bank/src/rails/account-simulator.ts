@@ -1,9 +1,10 @@
 // MOCK: a local, in-memory account-hold service for direct account payment (funding kind
-// "tbc_account"). Real: nothing public. TBC's developer docs (https://developers.tbcbank.ge/llms.txt,
-// read 2026-12-06) document no call that holds or debits a customer's account without that
-// customer authorising the payment: Open Banking payment initiation needs a licence, a certificate
-// and the customer's own authorisation, and Checkout's unattended execution takes a saved card
-// (recId) only. In production this would be the bank's own core-banking call. README.md has the detail.
+// "tbc_account"). Its paths are our own shape, not a TBC API. Real: not connected. The closest
+// documented TBC API (https://developers.tbcbank.ge/llms.txt, read 2026-12-06) is Open Banking
+// Payments V2 "deferred payments": the customer authorises an amount once and the provider then
+// starts payments within it. It needs a certificate and the customer's authorisation on TBC's
+// side, and nothing here has been run against it. Checkout's unattended execution takes a saved
+// card (recId) only. README.md has the detail.
 //
 // MockTbc (tbc-simulator.ts) serves it on the simulator's port next to the Checkout paths, with
 // its own paths, counters and request log, so a test can tell which of the two a payment reached:

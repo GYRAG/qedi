@@ -31,9 +31,10 @@ export function createProvider(env: Env = process.env): Provider {
 
 /**
  * The provider for "tbc_account" funding (direct account payment).
- * MOCK: the account simulator, in mock mode only. Real: none. TBC documents no call that holds a
- * customer's account without that customer authorising the payment, so outside mock mode there
- * is no account provider and the rail declines such funding without sending anything.
+ * MOCK: the account simulator, in mock mode only. Real: not connected. The closest documented TBC
+ * API is Open Banking "deferred payments" (README.md), which needs a certificate and the
+ * customer's authorisation on TBC's side. No adapter for it exists, so outside mock mode there is
+ * no account provider and the rail declines such funding without sending anything.
  */
 export function createAccountProvider(env: Env = process.env): Provider | undefined {
   return tbcMode(env) === "mock" ? new MockAccountClient(MOCK_TBC_URL) : undefined;
