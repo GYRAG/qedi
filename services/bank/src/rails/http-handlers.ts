@@ -1,5 +1,7 @@
-// Handlers the bank service (owner B) mounts on its own routes. They are plain functions so
-// they work with Fastify or anything else, and so rails adds no HTTP server of its own:
+// Handlers for the PaymentEngine (payment-engine.ts), which the bank does not run today. The
+// handler for the bank's own POST /tbc/callback is tbcCallback in callback.ts.
+// They are plain functions so they work with Fastify or anything else, and so rails adds no
+// HTTP server of its own:
 //
 //   POST /tbc/callback                 -> handleTbcCallback(engine, request.body)
 //   POST /api/payments/:id/reconcile   -> reconcileByAnalyst(engine, id, request.body, analystId)
