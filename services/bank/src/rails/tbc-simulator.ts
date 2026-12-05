@@ -27,6 +27,7 @@ export type MockOutcome =
   | "ok"
   | "decline"             // the provider refuses: Failed on execution, 400 + resultCode elsewhere
   | "decline_400"         // execution refused as 400 + resultCode
+  | "unlisted_400"        // a 400 whose resultCode TBC does not document: nothing can be concluded from it
   | "drop"                // the operation happens, the response is lost
   | "drop_request"        // the request is lost before the provider sees it
   | "timeout"             // the operation happens, the response never comes
@@ -34,6 +35,9 @@ export type MockOutcome =
   | "duplicate_callback"; // the operation happens and its callback is sent twice
 
 type Endpoint = "execution" | "completion" | "cancel" | "details";
+
+// MOCK: stands for any result code missing from TBC's documented list.
+const UNLISTED_RESULT_CODE = "limit_exceeded";
 
 interface SimPayment {
   payId: string;
@@ -197,10 +201,11 @@ export class MockTbc {
     if (outcome === "error_500") return problem(res, 500, "Simulated failure");
     this.stats.execution++;
     const money = body.money as { amount?: unknown; currency?: unknown } | undefined;
-    const amount = typeof money?.amount === "number" ? Math.round(money.amount * 100) : NaN;
+    const amount = wireTetri(money?.amount);
     if (!Number.isInteger(amount) || amount <= 0 || money?.currency !== "GEL" || body.recId !== MOCK_SAVED_CARD.recId)
       return problem(res, 400, "Bad Request", "decline_general");
     if (outcome === "decline_400") return problem(res, 400, "Declined", "decline_not_sufficient_funds");
+    if (outcome === "unlisted_400") return problem(res, 400, "Declined", UNLISTED_RESULT_CODE);
     const declined = outcome === "decline";
     const preAuth = body.preAuth === true;
     const payment: SimPayment = {
@@ -231,7 +236,8 @@ export class MockTbc {
     if (outcome === "error_500") return problem(res, 500, "Simulated failure");
     this.stats[kind]++;
     if (!payment) return problem(res, 400, "Unknown payment", "decline_general");
-    const amount = typeof body.amount === "number" ? Math.round(body.amount * 100) : NaN;
+    if (outcome === "unlisted_400") return problem(res, 400, "Declined", UNLISTED_RESULT_CODE);
+    const amount = wireTetri(body.amount);
     if (outcome === "decline" || outcome === "decline_400" || !Number.isInteger(amount) || amount <= 0)
       return problem(res, 400, "Declined", "decline_general");
     if (kind === "completion") {
@@ -268,7 +274,7 @@ export class MockTbc {
     if (method === "POST" && path === "/admin/next") {
       let body: { outcome?: unknown; on?: unknown } = {};
       try { body = JSON.parse(raw || "{}") as typeof body; } catch { /* handled below */ }
-      const outcomes: MockOutcome[] = ["ok", "decline", "decline_400", "drop", "drop_request", "timeout", "error_500", "duplicate_callback"];
+      const outcomes: MockOutcome[] = ["ok", "decline", "decline_400", "unlisted_400", "drop", "drop_request", "timeout", "error_500", "duplicate_callback"];
       const endpoints: Endpoint[] = ["execution", "completion", "cancel", "details"];
       if (!outcomes.includes(body.outcome as MockOutcome)) return send(res, 400, { error: { code: "BAD_OUTCOME", message: outcomes.join(" | ") } });
       this.next(body.outcome as MockOutcome, endpoints.includes(body.on as Endpoint) ? body.on as Endpoint : undefined);
@@ -321,6 +327,15 @@ export async function startMockTbc(options: MockTbcOptions & { port?: number; ti
   const sim = new MockTbc(options);
   const url = await sim.listen(options.port ?? 0);
   return { sim, url, provider: new MockTbcClient(url, options.timeoutMs), close: () => sim.close() };
+}
+
+/**
+ * Decimal lari from the wire to tetri. An amount with more than two decimals is not a whole
+ * number of tetri: it is refused (NaN), never rounded into a different amount.
+ */
+function wireTetri(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 1_000_000_000) return NaN;
+  return Number(value.toFixed(2)) === value ? Math.round(value * 100) : NaN;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {

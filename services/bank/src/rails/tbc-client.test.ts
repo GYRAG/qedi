@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { MOCK_CREDENTIALS, MOCK_SAVED_CARD, startMockTbc } from "./tbc-simulator";
 import { createProvider, tbcMode } from "./provider-config";
 import { ProviderDeclined, ProviderUncertain } from "./provider";
-import { TbcClient, assertSafeBaseUrl, toMajor, toTetri } from "./tbc-client";
+import { TBC_DECLINE_CODES, TbcClient, assertSafeBaseUrl, toMajor, toTetri } from "./tbc-client";
 
 const holdRequest = { paymentId: "pay_1", amountTetri: 9600, currency: "GEL" as const, fundingRef: MOCK_SAVED_CARD.recId };
 
@@ -104,4 +104,57 @@ test("production is refused, mock stays local, sandbox needs https and explicit 
   assert.throws(() => createProvider({
     TBC_MODE: "sandbox", TBC_BASE_URL: "https://api.tbcbank.ge", TBC_API_KEY: "k", TBC_CLIENT_ID: "c", TBC_CLIENT_SECRET: "s",
   }), /production/);
+});
+
+test("only the decline codes TBC documents are a definite refusal; any other 400 is uncertain", async t => {
+  const { sim, provider } = await startMockTbc();
+  t.after(() => sim.close());
+
+  // An undocumented code tells us nothing about whether money moved: never a decline.
+  sim.next("unlisted_400");
+  await assert.rejects(provider.hold(holdRequest), (error: unknown) =>
+    error instanceof ProviderUncertain && error.reason === "unrecognised_result_code");
+  const held = await provider.hold(holdRequest);
+  sim.next("unlisted_400", "completion");
+  await assert.rejects(provider.capture(held.providerPaymentId, 9600), ProviderUncertain);
+  sim.next("unlisted_400", "cancel");
+  await assert.rejects(provider.cancel(held.providerPaymentId, 9600), ProviderUncertain);
+
+  assert.deepEqual([...TBC_DECLINE_CODES].sort(), [
+    "decline_card_not_effective", "decline_expired_card", "decline_general", "decline_invalid_card_number",
+    "decline_not_sufficient_funds", "decline_restricted_card", "decline_suspected_fraud",
+  ]);
+});
+
+test("the simulator refuses amounts that are not whole tetri instead of rounding them", async t => {
+  const { sim, url, provider } = await startMockTbc();
+  t.after(() => sim.close());
+  const token = await fetch(`${url}/v1/tpay/access-token`, {
+    method: "POST", headers: { apikey: MOCK_CREDENTIALS.apiKey, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: MOCK_CREDENTIALS.clientId, client_secret: MOCK_CREDENTIALS.clientSecret }).toString(),
+  }).then(response => response.json() as Promise<{ access_token: string }>);
+  const post = (path: string, body: unknown) => fetch(`${url}/v1/tpay/payments/${path}`, {
+    method: "POST", body: JSON.stringify(body),
+    headers: { apikey: MOCK_CREDENTIALS.apiKey, authorization: `Bearer ${token.access_token}`, "content-type": "application/json" },
+  }).then(response => response.status);
+  const execution = (amount: unknown, id: string) => post("execution", {
+    money: { amount, currency: "GEL" }, recId: MOCK_SAVED_CARD.recId, preAuth: true, merchantPaymentId: id, extra2: id });
+
+  for (const amount of [96.004, 96.005, 95.999, 0.001, "96", -96, 0])
+    assert.equal(await execution(amount, "pay_fraction"), 400, String(amount));
+  assert.equal(sim.findByMerchantPaymentId("pay_fraction"), undefined);       // no hold for 96.00 was created
+
+  const held = await provider.hold(holdRequest);
+  for (const amount of [95.999, 96.004, 0.001]) {
+    assert.equal(await post(`${held.providerPaymentId}/completion`, { amount }), 400, String(amount));
+    assert.equal(await post(`${held.providerPaymentId}/cancel`, { amount }), 400, String(amount));
+  }
+  const untouched = (await provider.details(held.providerPaymentId))!;
+  assert.deepEqual([untouched.status, untouched.confirmedTetri, untouched.returnedTetri], ["held", 0, 0]);
+
+  // Exact two-decimal amounts still pass, including ones a float cannot hold exactly.
+  for (const [amount, tetri] of [[0.07, 7], [0.1, 10], [1234.56, 123456], [96, 9600]] as const) {
+    assert.equal(await execution(amount, `pay_${tetri}`), 200, String(amount));
+    assert.equal(sim.findByMerchantPaymentId(`pay_${tetri}`)!.amount, amount);
+  }
 });

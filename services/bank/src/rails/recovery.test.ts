@@ -10,7 +10,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { openDb } from "../db";
 import { handleTbcCallback, reconcileByAnalyst } from "./http-handlers";
-import { MOCK_CREDENTIALS, startMockTbc } from "./tbc-simulator";
+import { MOCK_CREDENTIALS, MOCK_SAVED_CARD, startMockTbc } from "./tbc-simulator";
 import { PaymentEngine, storeOf } from "./payment-engine";
 import type { Provider, ProviderPayment } from "./provider";
 import { TbcClient } from "./tbc-client";
@@ -408,4 +408,84 @@ test("the simulator's HTTP callback reaches the bank's route and is verified bef
   for (const junk of [null, {}, { PaymentId: 7 }, { PaymentId: "nope" }, "text"])
     assert.deepEqual(await handleTbcCallback(engine, junk), { status: 200, body: { ok: true } });
   assert.equal(engine.getPayment(hold.paymentId)!.state, "held");
+});
+
+test("an analyst cannot close an operation as 'did not happen' while the provider's record is still open", async t => {
+  const { engine, sim, authority, provider } = await setup(t);
+  const declined = { outcome: "declined", reviewer: "analyst_1" } as const;
+
+  // A hold whose answer was lost. The provider has a record under our payment id.
+  const hold = holdCommand();
+  authority.allow(hold);
+  sim.next("drop");
+  assert.equal((await engine.apply(hold)).state, "unknown");
+  const lookup = provider.findByMerchantReference!.bind(provider);
+  const open: Partial<ProviderPayment>[] = [
+    { status: "processing" }, { status: "created" },    // still being decided at the provider
+    { amountTetri: 9601 }, { currency: "USD" },         // a record under our id that is not what we sent
+    { status: "succeeded", preAuth: false },            // charged outright
+  ];
+  for (const change of open) {
+    provider.findByMerchantReference = async id => ({ ...(await lookup(id))!, ...change });
+    await assert.rejects(engine.resolveByReview(hold.operationId, declined), { code: "EVIDENCE_OPEN" }, JSON.stringify(change));
+    await assert.rejects(reconcileByAnalyst(engine, hold.paymentId, { outcome: "declined" }, "analyst_1"), { code: "EVIDENCE_OPEN" });
+  }
+  // Nothing was released: the payment is still in doubt and the core was never told "declined".
+  assert.equal(engine.getPayment(hold.paymentId)!.state, "unknown");
+  assert.deepEqual(authority.statuses(hold.operationId), ["unknown"]);
+  provider.findByMerchantReference = lookup;
+  assert.equal((await engine.reconcile(hold.operationId)).state, "held");
+
+  // A refund whose cancel is still being processed at the provider.
+  await engine.apply(followUp(hold, "capture", "capture_1"));
+  authority.allowRefund(hold.paymentId, 4000);
+  sim.next("drop_request", "cancel");
+  const refund = followUp(hold, "refund", "refund_1", 4000);
+  assert.equal((await engine.apply(refund)).operationStatus, "unknown");
+  const real = provider.details.bind(provider);
+  provider.details = async id => ({ ...(await real(id))!, status: "cancel_processing" });
+  await assert.rejects(engine.resolveByReview(refund.operationId, declined), { code: "EVIDENCE_OPEN" });
+  assert.deepEqual(authority.statuses(refund.operationId), ["unknown"]);
+  // Once the record is final and shows nothing was returned, the analyst can close it.
+  provider.details = real;
+  assert.equal((await engine.resolveByReview(refund.operationId, declined)).operationStatus, "declined");
+});
+
+test("an analyst cannot bind a provider payment that carries no reference of ours unless its id came from our own hold", async t => {
+  const { engine, sim, authority, provider } = await setup(t, { provider: tbcLike, sim: { echoExtra2: false } });
+  const hold = holdCommand();
+  authority.allow(hold);
+  sim.next("drop_request");                           // our hold never reached the provider
+  assert.equal((await engine.apply(hold)).state, "unknown");
+
+  // Another hold of the same amount exists there. Its record names nobody.
+  const other = await provider.hold({ paymentId: "pay_other", amountTetri: 9600, currency: "GEL", fundingRef: MOCK_SAVED_CARD.recId });
+  const bound = await engine.reconcile(hold.operationId, { providerPaymentId: other.providerPaymentId, reviewer: "analyst_1" });
+  assert.deepEqual([bound.state, bound.detail, bound.providerPaymentRef], ["unknown", "reference_mismatch", null]);
+  const viaRoute = await reconcileByAnalyst(engine, hold.paymentId, { outcome: "held", tbc_pay_id: other.providerPaymentId }, "analyst_1");
+  assert.equal(viaRoute.state, "unknown");
+  assert.equal(engine.getPayment(hold.paymentId)!.provider.payment_ref, null);
+  assert.deepEqual(authority.statuses(hold.operationId), ["unknown"]);
+});
+
+test("a release counts only when the provider returned the whole hold", async t => {
+  const { engine, sim, authority, provider } = await setup(t);
+  const hold = holdCommand();
+  authority.allow(hold);
+  await engine.apply(hold);
+
+  const real = provider.details.bind(provider);
+  provider.details = async id => {
+    const record = (await real(id))!;
+    return record.status === "returned" ? { ...record, returnedTetri: 9500 } : record;     // 1 GEL short
+  };
+  const release = followUp(hold, "release", "release_1");
+  const doubt = await engine.apply(release);
+  assert.deepEqual([doubt.operationStatus, doubt.state, doubt.heldTetri, doubt.detail], ["unknown", "held", 9600, "amount_mismatch"]);
+  assert.deepEqual(authority.statuses(release.operationId), ["unknown"]);
+
+  provider.details = real;
+  const done = await engine.reconcile(release.operationId);
+  assert.deepEqual([done.operationStatus, done.state, done.heldTetri], ["accepted", "released", 0]);
+  assert.equal(sim.stats.cancel, 1);
 });

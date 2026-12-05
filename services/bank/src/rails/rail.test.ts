@@ -67,7 +67,7 @@ test("over the limit nothing reaches the provider; within it, one hold for the e
   assert.equal(w.left(), 30_000 - 9_600);
 });
 
-test("a provider refusal declines and frees the budget; a lost response, a timeout or a server error is unknown and keeps it", async t => {
+test("a provider refusal declines and frees the budget; a lost response, a timeout, a server error or an undocumented refusal code is unknown and keeps it", async t => {
   const w = await world(t, { timeoutMs: 150 });
 
   for (const outcome of ["decline_400", "decline"] as const) {      // 400 + resultCode, and a record with status Failed
@@ -77,7 +77,7 @@ test("a provider refusal declines and frees the budget; a lost response, a timeo
   }
 
   let left = 30_000;
-  for (const outcome of ["drop", "timeout", "error_500", "drop_request"] as const) {
+  for (const outcome of ["drop", "timeout", "error_500", "drop_request", "unlisted_400"] as const) {
     w.sim.next(outcome);
     const request = w.food(1_000);
     const decision = await w.bank.requestPayment(w.key_id, request);

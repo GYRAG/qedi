@@ -68,7 +68,7 @@ export type EngineErrorCode =
   | "INVALID_COMMAND" | "NOT_AUTHORIZED" | "AUTHORIZATION_MISMATCH" | "IDEMPOTENCY_CONFLICT"
   | "CART_ALREADY_USED" | "PAYMENT_MISMATCH" | "UNRESOLVED_OPERATION" | "INVALID_TRANSITION"
   | "AMOUNT_EXCEEDS_HOLD" | "AMOUNT_EXCEEDS_REFUNDABLE" | "RELEASE_MUST_BE_FULL"
-  | "OPERATION_UNKNOWN" | "PAYMENT_UNKNOWN" | "OPERATION_RESOLVED" | "EVIDENCE_UNAVAILABLE";
+  | "OPERATION_UNKNOWN" | "PAYMENT_UNKNOWN" | "OPERATION_RESOLVED" | "EVIDENCE_UNAVAILABLE" | "EVIDENCE_OPEN";
 
 export class EngineError extends Error {
   readonly code: EngineErrorCode;
@@ -297,7 +297,9 @@ export class PaymentEngine {
 
   /**
    * An analyst closes an operation in doubt as "did not happen". Provider evidence is
-   * consulted first: if the provider shows the operation applied, that wins.
+   * consulted first: if the provider shows the operation applied, that wins. If the provider
+   * has a record that is still being processed, or that is not what we sent, the operation
+   * stays in doubt (EVIDENCE_OPEN): closing it would free the budget under a live payment.
    */
   async resolveByReview(operationId: string, review: { outcome: "declined"; reviewer: string }): Promise<OperationResult> {
     if (typeof review?.reviewer !== "string" || !ID.test(review.reviewer) || review.outcome !== "declined")
@@ -309,9 +311,13 @@ export class PaymentEngine {
     const snapshot = await this.evidence(String(op.payment));
     if (snapshot === "unavailable") throw new EngineError("EVIDENCE_UNAVAILABLE");
     return this.tx(() => {
-      const verdict = snapshot ? this.judge(this.operation(operationId)!, snapshot) : undefined;
-      if (snapshot && verdict && verdict.kind !== "open")
-        return this.finish(operationId, outcomeOf(verdict, "reconcile", snapshot));
+      if (snapshot) {
+        const verdict = this.judge(this.operation(operationId)!, snapshot);
+        if (verdict.kind !== "open") return this.finish(operationId, outcomeOf(verdict, "reconcile", snapshot));
+        // "Did not happen" needs the provider to agree: either it has no record of the payment,
+        // or its final record shows this operation was not applied.
+        if (verdict.detail !== "not_applied") throw new EngineError("EVIDENCE_OPEN", [verdict.detail]);
+      }
       return this.finish(operationId, {
         status: "declined", detail: `reviewed_by:${review.reviewer}`, source: "analyst_review",
       });
@@ -592,7 +598,11 @@ export class PaymentEngine {
   private judge(op: Row, snapshot: ProviderPayment, reviewed = false): Verdict {
     const p = this.payment(String(op.payment))!;
     const amount = Number(op.amount);
-    if (snapshot.merchantReference !== p.id && !(reviewed && snapshot.merchantReference === undefined))
+    // The record must name our payment. One exception, for a provider that echoes no reference:
+    // a named analyst may vouch for the record whose id we stored from our own hold request.
+    // An id supplied by hand is not enough: it could be another hold of the same amount.
+    const ownId = p.provider_payment_id !== null && p.provider_payment_id === snapshot.providerPaymentId;
+    if (snapshot.merchantReference !== p.id && !(reviewed && ownId && snapshot.merchantReference === undefined))
       return { kind: "open", detail: "reference_mismatch" };
     if (snapshot.currency !== p.currency) return { kind: "open", detail: "currency_mismatch" };
     if (p.provider_payment_id !== null && p.provider_payment_id !== snapshot.providerPaymentId)
@@ -611,13 +621,18 @@ export class PaymentEngine {
           return snapshot.confirmedTetri === amount ? { kind: "accepted" } : { kind: "open", detail: "amount_mismatch" };
         return { kind: "open", detail: snapshot.status === "held" ? "not_applied" : `provider_status:${snapshot.status}` };
       case "release":
-        if (snapshot.status === "returned") return { kind: "accepted" };
+        // A release is the whole hold (RELEASE_MUST_BE_FULL), so the provider must have returned all of it.
+        if (snapshot.status === "returned")
+          return snapshot.returnedTetri === amount ? { kind: "accepted" } : { kind: "open", detail: "amount_mismatch" };
         return { kind: "open", detail: snapshot.status === "held" ? "not_applied" : `provider_status:${snapshot.status}` };
       case "refund": {
         const before = Number(p.refunded);
         const settled = snapshot.status === "returned" || snapshot.status === "partially_returned";
         if (settled && snapshot.returnedTetri === before + amount) return { kind: "accepted" };
-        if (snapshot.returnedTetri === before) return { kind: "open", detail: "not_applied" };
+        // "Not applied" is a conclusion only from a final record. While the provider is still
+        // processing the cancel, an unchanged returned amount proves nothing.
+        if ((settled || snapshot.status === "succeeded") && snapshot.returnedTetri === before)
+          return { kind: "open", detail: "not_applied" };
         return { kind: "open", detail: settled ? "amount_mismatch" : `provider_status:${snapshot.status}` };
       }
     }

@@ -24,6 +24,14 @@ import type { HoldRequest, Provider, ProviderInfo, ProviderMode, ProviderPayment
 
 export const TBC_PRODUCTION_HOST = "api.tbcbank.ge";
 
+// The card refusals TBC documents ("Card transaction business level result description",
+// https://developers.tbcbank.ge/docs/result-code, read 2026-12-05). `approved` is not a refusal,
+// and `check_with_acquirer` says the outcome has to be checked, so neither is listed.
+export const TBC_DECLINE_CODES: ReadonlySet<string> = new Set([
+  "decline_general", "decline_expired_card", "decline_suspected_fraud", "decline_restricted_card",
+  "decline_invalid_card_number", "decline_not_sufficient_funds", "decline_card_not_effective",
+]);
+
 // TBC posts callbacks from these addresses (docs: "Callback URL").
 export const TBC_CALLBACK_SOURCE_IPS: readonly string[] =
   ["193.104.20.44", "193.104.20.45", "185.52.80.44", "185.52.80.45"];
@@ -184,10 +192,14 @@ export class TbcClient implements Provider {
       throw new ProviderDeclined(`not_submitted:http_${response.status}`);
     }
     if (response.status === 400 && method === "POST") {
-      // TBC returns business refusals as 400 with a resultCode (docs: "Result Code").
+      // TBC returns business refusals as 400 with a resultCode (docs: "Result Code"). A decline
+      // frees the customer's budget, so only a documented decline code counts as one. A code
+      // this adapter does not know proves nothing about whether money moved: it stays uncertain.
       const code = (body as { resultCode?: unknown } | undefined)?.resultCode;
-      if (typeof code === "string" && /^[a-z_]{1,64}$/.test(code) && code !== "check_with_acquirer")
-        throw new ProviderDeclined(code);
+      if (typeof code === "string") {
+        if (TBC_DECLINE_CODES.has(code)) throw new ProviderDeclined(code);
+        throw new ProviderUncertain("unrecognised_result_code");
+      }
     }
     throw new ProviderUncertain(`http_${response.status}`);
   }
