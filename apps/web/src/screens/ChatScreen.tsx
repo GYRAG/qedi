@@ -139,12 +139,14 @@ export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => v
         <ErrorText error={reset.error} />
       </div>
       {/* Scrolled to as the transcript grows: past the composer, so it never covers the latest step. */}
-      <div ref={end} />
+      <div ref={end} className="chat-end" />
     </div>
   );
 }
 
 function Turn({ turn, payments, rules, repeated }: { turn: ChatTurn; payments: PaymentView[]; rules: RuleView[]; repeated: boolean }) {
+  const hasPayment = turn.items.some(item => item.kind === "decision" && payments.some(p => p.id === item.decision.payment_id));
+  const historical = turn.items.some(item => item.kind === "decision" && payments.some(p => p.id === item.decision.payment_id && p.state !== stateOf(item.decision.status)));
   return (
     <li className="chat-turn">
       <p className="chat-you">
@@ -152,12 +154,12 @@ function Turn({ turn, payments, rules, repeated }: { turn: ChatTurn; payments: P
         {turn.message}
       </p>
       <div className="chat-agent">
-        {repeated && <p className="chat-replay" role="status"><Icon name="return" size="sm" />{t.chat.replayed}</p>}
-        {repeated && turn.state === "done" && <RepeatOutcome turn={turn} payments={payments} rules={rules} />}
+        {repeated && !hasPayment && <p className="chat-replay" role="status"><Icon name="return" size="sm" />{t.chat.replayed}</p>}
         {turn.state !== "running" && turn.items.some(item => item.kind === "step") && <details className="q-disclosure chat-trace"><summary>{t.chat.steps}</summary>{turn.items.filter(item => item.kind === "step").map((item, i) => <Item key={i} item={item} payments={payments} />)}</details>}
-        {turn.items.filter(item => item.kind !== "step" || turn.state === "running").map((item, i) => (
-          repeated && item.kind === "answer" ? <details key={i} className="q-disclosure"><summary>{t.chat.savedAnswer}</summary><Item item={item} payments={payments} /></details> : <Item key={i} item={item} payments={payments} />
+        {turn.items.filter(item => (item.kind !== "step" || turn.state === "running") && !(repeated && hasPayment && item.kind === "decision")).map((item, i) => (
+          (repeated || historical) && item.kind === "answer" ? <details key={i} className="q-disclosure"><summary>{t.chat.savedAnswer}</summary><Item item={item} payments={payments} /></details> : <Item key={i} item={item} payments={payments} />
         ))}
+        {repeated && turn.state === "done" && <RepeatOutcome turn={turn} payments={payments} rules={rules} />}
         {turn.state === "running" && (
           <p className="chat-working" role="status">
             {t.chat.working}
