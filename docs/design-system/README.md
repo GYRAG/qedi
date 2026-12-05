@@ -13,6 +13,7 @@ Use this reference when building the Georgian customer app or bank console. The 
 | Task | Reference |
 | --- | --- |
 | Set type, spacing, colors, focus treatment or shapes | The Typography, Color, Shapes and Layout sections of the guide and [shared CSS tokens](./qedi-system.css) |
+| Animate a press, shape, dialog or balance change | The Motion section of the guide and the spring tokens in [shared CSS tokens](./qedi-system.css) |
 | Build a customer overview or cart approval | [Interactive customer demo](./qedi-playful.html) |
 | Show a payment decision, budget change or receipt | The Payment states section and [Georgian state examples](./qedi-payments.js) |
 | Show an analyst evidence view or filtered ledger | The Screen patterns section and [console examples](./qedi-guide.js) |

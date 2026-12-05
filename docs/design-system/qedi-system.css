@@ -48,6 +48,13 @@
   --q-hit: 44px;
   --q-fast: 140ms;
   --q-ease: cubic-bezier(.2,.7,.3,1);
+  /* Springs (damping .65 / .4 / .8). Pair each curve with its duration. */
+  --q-spring-snappy: linear(0, 0.027, 0.098, 0.196, 0.31, 0.428, 0.543, 0.651, 0.747, 0.83, 0.899, 0.954, 0.996, 1.027, 1.048, 1.061, 1.067, 1.068, 1.065, 1.059, 1.052, 1.045, 1.036, 1.029, 1.022, 1.015, 1.01, 1.006, 1.002, 1, 0.998, 0.996, 0.996, 0.995, 0.995, 0.996, 1); /* presses, toggles, chips · peaks at 107% */
+  --q-spring-bouncy: linear(0, 0.068, 0.237, 0.46, 0.692, 0.902, 1.068, 1.181, 1.241, 1.253, 1.23, 1.183, 1.125, 1.067, 1.016, 0.976, 0.95, 0.937, 0.936, 0.944, 0.956, 0.971, 0.986, 0.998, 1.008, 1.014, 1.016, 1.016, 1.014, 1.01, 1.007, 1.003, 1, 0.998, 0.996, 0.996, 1); /* shapes, tab icons, stamps · peaks at 125% */
+  --q-spring-gentle: linear(0, 0.02, 0.07, 0.141, 0.223, 0.311, 0.399, 0.485, 0.565, 0.639, 0.705, 0.763, 0.813, 0.856, 0.893, 0.922, 0.947, 0.966, 0.981, 0.992, 1.001, 1.007, 1.011, 1.014, 1.015, 1.015, 1.015, 1.014, 1.013, 1.012, 1.01, 1.009, 1.008, 1.007, 1.005, 1.004, 1); /* dialogs, sheets, new rows · peaks at 101.5% */
+  --q-dur-snappy: 400ms;
+  --q-dur-bouncy: 800ms;
+  --q-dur-gentle: 520ms;
 }
 .q-surface {
   color: var(--q-ink); background: var(--q-paper); font: var(--q-body-weight) var(--q-body)/1.55 var(--q-font);
@@ -57,13 +64,13 @@
   min-height: var(--q-hit); display: inline-flex; align-items: center; justify-content: center; gap: var(--q-space-2);
   padding: 9px 20px; border: 1px solid transparent; border-radius: var(--q-radius-pill);
   font: var(--q-control-weight) .875rem/1.5 var(--q-font); cursor: pointer;
-  color: white; background: var(--q-ink); transition: background var(--q-fast) var(--q-ease), transform var(--q-fast) var(--q-ease);
+  color: white; background: var(--q-ink); transition: background var(--q-fast) var(--q-ease), scale var(--q-dur-snappy) var(--q-spring-snappy);
 }
 .q-button[data-tone="action"] { background: var(--q-cobalt) }
 .q-button[data-tone="quiet"] { background: transparent; color: var(--q-ink); border-color: #8a8a91 }
 .q-button[data-tone="danger"] { color: var(--q-negative); background: var(--q-negative-bg) }
 .q-button:hover:enabled { filter: brightness(.92) }
-.q-button:active:enabled { transform: translateY(1px) }
+.q-button:active:enabled { scale: .96; transition: scale var(--q-fast) var(--q-ease) }
 .q-button:disabled { background: var(--q-neutral-bg); color: var(--q-muted); cursor: default }
 :where(.q-surface) :focus-visible { outline: 3px solid var(--q-cobalt); outline-offset: 3px; box-shadow: 0 0 0 3px white }
 .q-field { display: grid; gap: 6px; font-size: .875rem }
@@ -86,7 +93,25 @@
 .q-shape[data-shape="ripple"] { border-radius:60% 60% 12% 12%; mask:radial-gradient(ellipse 76% 98% at 50% 100%,transparent 0 23%,#000 24% 39%,transparent 40% 52%,#000 53% 68%,transparent 69% 81%,#000 82% 98%,transparent 99%); transform:rotate(-14deg) }
 .q-dialog { width: min(440px,calc(100% - 32px)); max-height: 85dvh; padding: 26px; border: 0; border-radius: var(--q-radius-panel); color: var(--q-ink); background: var(--q-paper); font-family: var(--q-font) }
 .q-dialog::backdrop { background: #191a2480 }
-@media (prefers-reduced-motion: reduce) { .q-button { transition: none } .q-button:active:enabled { transform:none } }
+/* Motion: arrive with a spring, leave with a 140 ms fade. */
+@keyframes q-pop { from { scale: .4 } }
+@keyframes q-wobble { from { rotate: -24deg; scale: .85 } }
+@keyframes q-rise { from { opacity: 0; translate: 0 14px } }
+@keyframes q-fade { from { opacity: 0 } }
+.q-pop { animation: q-pop var(--q-dur-bouncy) var(--q-spring-bouncy) both }
+.q-wobble { animation: q-wobble var(--q-dur-bouncy) var(--q-spring-bouncy) both }
+.q-rise { animation: q-rise var(--q-dur-gentle) var(--q-spring-gentle) both }
+.q-dialog { opacity: 0; scale: .96; translate: 0 12px; transition: opacity var(--q-fast) var(--q-ease), scale var(--q-fast) var(--q-ease), translate var(--q-fast) var(--q-ease), display var(--q-fast) allow-discrete, overlay var(--q-fast) allow-discrete }
+.q-dialog[open] { opacity: 1; scale: 1; translate: 0; transition: opacity 200ms var(--q-ease), scale var(--q-dur-gentle) var(--q-spring-gentle), translate var(--q-dur-gentle) var(--q-spring-gentle), display var(--q-dur-gentle) allow-discrete, overlay var(--q-dur-gentle) allow-discrete }
+.q-dialog::backdrop { opacity: 0; transition: opacity var(--q-fast) var(--q-ease), display var(--q-fast) allow-discrete, overlay var(--q-fast) allow-discrete }
+.q-dialog[open]::backdrop { opacity: 1 }
+@starting-style { .q-dialog[open] { opacity: 0; scale: .94; translate: 0 24px } .q-dialog[open]::backdrop { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) {
+  .q-button { transition: background var(--q-fast) var(--q-ease) } .q-button:active:enabled { scale: none }
+  .q-pop,.q-wobble,.q-rise { animation: q-fade var(--q-fast) var(--q-ease) both }
+  .q-dialog,.q-dialog[open] { scale: none; translate: none }
+  @starting-style { .q-dialog[open] { scale: none; translate: none } }
+}
 /* Payment specimens. Use a visible label with each status icon. */
 .q-payment { overflow:hidden; border-radius:24px 50px 24px 24px; background:var(--q-surface); min-width:0 }
 .q-payment-banner { isolation:isolate; overflow:hidden; position:relative; background:var(--state-fill,var(--q-lilac)); color:var(--q-ink); padding:24px 28px; }
@@ -125,4 +150,4 @@
 .q-payment-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 }
 @media(max-width:600px){.q-payment-body,.q-payment-banner{padding:18px}.q-payment-banner .q-shape{width:120px}.q-budget-key{gap:5px 9px}}
 
-.q-demo-label{margin-inline-start:auto;font-size:12px;color:var(--q-muted)} #state-feedback:not(:empty){padding:10px 12px;margin:0 0 12px;background:var(--q-neutral-bg);border-radius:12px;font-size:13px}
+.q-demo-label { margin-inline-start:auto; font-size:12px; color:var(--q-muted) }

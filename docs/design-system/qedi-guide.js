@@ -13,10 +13,31 @@ for (const [name, token, role] of colors) {
   item.innerHTML = '<div class="swatch" style="background:' + color + '"></div><div class="colorlabel">' + name + '</div><code>' + color.toUpperCase() + '</code><small>' + role + '</small>';
   swatches.append(item);
 }
+const statusTokens = [
+  ["positive", "გადახდილია"], ["attention", "ელის დასტურს"], ["review", "დასაზუსტებელია"],
+  ["negative", "უარყოფილია"], ["neutral", "დარეზერვებულია"]
+];
+document.querySelector("#status-tokens").innerHTML = statusTokens.map(([tone, label]) =>
+  '<div><span class="q-status" lang="ka" data-tone="' + tone + '">' + label + '</span><code>' +
+  (tone === "neutral" ? "--q-muted / --q-neutral-bg" : "--q-" + tone + " / --q-" + tone + "-bg") + '</code></div>').join("");
+const springs = [
+  ["Snappy", "snappy", "Presses, toggles and status chips. Peaks at 107%.", "pebble", "lime"],
+  ["Bouncy", "bouncy", "Shapes, tab icons and stamps. Peaks at 125%.", "ticket", "peach"],
+  ["Gentle", "gentle", "Dialogs, sheets and new rows. Peaks at 101.5%.", "arch", "lilac"]
+];
+document.querySelector("#spring-list").innerHTML = springs.map(([name, key, use, shape, color]) => {
+  const values = rootStyle.getPropertyValue("--q-spring-" + key).match(/-?\d*\.?\d+/g).map(Number);
+  const points = values.map((v, i) => (i / (values.length - 1) * 200).toFixed(1) + "," + (80 - v * 55).toFixed(1)).join(" ");
+  return '<article class="spring" style="--curve:var(--q-spring-' + key + ');--dur:var(--q-dur-' + key + ')"><div class="springhead"><h3>' + name +
+    '</h3><button class="q-button" data-tone="quiet" data-spring aria-label="Play the ' + key + ' spring">Play</button></div>' +
+    '<svg class="curve" viewBox="0 0 200 90" aria-hidden="true"><line x1="0" y1="25" x2="200" y2="25"/><polyline points="' + points + '"/></svg>' +
+    '<div class="lane"><i class="q-shape" data-shape="' + shape + '" aria-hidden="true" style="color:var(--q-' + color + ')"></i></div>' +
+    '<code>--q-spring-' + key + ' · ' + rootStyle.getPropertyValue("--q-dur-" + key).trim() + '</code><p>' + use + '</p></article>';
+}).join("");
 const shapes = [
   ["Pebble", "Produce & grocery", "lime"], ["Petal", "Pharmacy", "lilac"],
-  ["Ticket", "Receipt & order", "peach"], ["Stamp", "Review request", "ink"],
-  ["Arch", "Onboarding cover", "cobalt"], ["Ripple", "Payment artwork", "lilac"]
+  ["Ticket", "Receipt & order · payments tab", "peach"], ["Stamp", "Review request · rules tab", "ink"],
+  ["Arch", "Onboarding cover · home tab", "cobalt"], ["Ripple", "Payment artwork", "lilac"]
 ];
 for (const [name, role, color] of shapes) {
   const item = document.createElement("article");
@@ -27,7 +48,7 @@ for (const [name, role, color] of shapes) {
 const states = {
   pending_approval: ["ელის დასტურს", "attention"], reserved: ["დარეზერვებულია", "neutral"],
   submitting: ["იგზავნება", "neutral"], unknown: ["დასაზუსტებელია", "review"],
-  held: ["თანხა დაბლოკილია", "review"], captured: ["გადახდილია", "positive"],
+  held: ["თანხა დაბლოკილია", "neutral"], captured: ["გადახდილია", "positive"],
   released: ["თანხა თავისუფალია", "neutral"], refunded: ["დაბრუნებულია", "positive"],
   declined: ["უარყოფილია", "negative"]
 };
@@ -77,6 +98,11 @@ document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
   if (button.hasAttribute("data-close")) { dialog.close(); return; }
+  if (button.hasAttribute("data-spring")) { // replay from the start every time
+    const card = button.closest(".spring"), dot = card.querySelector(".q-shape");
+    dot.style.transition = "none"; card.classList.remove("played"); void dot.offsetWidth;
+    dot.style.transition = ""; card.classList.add("played"); return;
+  }
   if (button.dataset.payment) {
     const p = payments.find(p => p.id === button.dataset.payment);
     openDialog(p.id, '<p>' + statusLabel(p.state) + '</p><div class="price q-money">' + p.amount + ' <small>₾</small></div><p>' + p.evidence + '</p>',button);
@@ -95,3 +121,4 @@ document.addEventListener("click", event => {
       break;
   }
 });
+
