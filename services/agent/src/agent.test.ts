@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import type { Cart } from "@qedi/shared";
 import { sign } from "@qedi/shared/node";
-import { newState, runAgent, type AgentEvent, type CallModel, type Message, type ModelReply } from "./agent";
+import { newState, resetState, runAgent, strictSafe, type AgentEvent, type CallModel, type Message, type ModelReply, type ToolDef } from "./agent";
 import type { BankTools, ToolResult } from "./bank-client";
 
 const agentKey = generateKeyPairSync("ed25519").privateKey;
@@ -203,4 +203,43 @@ test("a model error mid-turn leaves a valid history and rethrows", async () => {
   const state = fresh();
   await assert.rejects(runAgent({ message: "x", bank, model, state, emit: () => {} }), /overloaded/);
   assertWellFormed(state.history);
+});
+
+const UNSUPPORTED = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "maxItems", "$schema"];
+const unsupportedKeys = (v: unknown, path = ""): string[] =>
+  v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [...(UNSUPPORTED.includes(k) ? [`${path}.${k}`] : []), ...unsupportedKeys(x, `${path}.${k}`)]) : [];
+
+test("strict bank tools reach the model without numeric or length constraints; the rest of the schema is kept", async () => {
+  const schema = {
+    $schema: "http://json-schema.org/draft-07/schema#", type: "object", additionalProperties: false, required: ["shop_id", "items"],
+    properties: {
+      shop_id: { type: "string", minLength: 1 },
+      items: { type: "array", minItems: 1, maxItems: 50, items: { type: "object", additionalProperties: false, required: ["product_id", "qty"],
+        properties: { product_id: { type: "string", minLength: 1 }, qty: { type: "integer", minimum: 1, maximum: 99 } } } },
+      // A property literally named "minimum" is a name, not a keyword: it stays.
+      minimum: { type: "string", enum: ["a", "b"] },
+    },
+  };
+  const bank: BankTools = { listTools: async () => [{ name: "create_cart", inputSchema: schema }], call: async () => ({ ok: true, data: {} }), close: async () => {} };
+  let tools: ToolDef[] = [];
+  await runAgent({ message: "x", bank, model: async a => { tools = a.tools; return end("ok"); }, state: fresh(), emit: () => {} });
+  const t = tools.find(x => x.name === "create_cart")!;
+  assert.equal(t.strict, true);
+  assert.deepEqual(unsupportedKeys(t.input_schema).filter(p => p !== ".properties.minimum"), []);
+  assert.deepEqual(t.input_schema, strictSafe(schema));
+  const props = (t.input_schema as { properties: Record<string, { items?: { required: string[] }; enum?: string[] }> }).properties;
+  assert.deepEqual(props.items.items?.required, ["product_id", "qty"]);
+  assert.deepEqual(props.minimum.enum, ["a", "b"]);
+  assert.equal((schema.properties.items as { maxItems: number }).maxItems, 50, "the bank's own schema object is not modified");
+});
+
+test("resetState clears the conversation but keeps unknown payments", () => {
+  const s = fresh();
+  s.history.push({ role: "user", content: "x" });
+  s.unresolved.add("pay_1");
+  const r = resetState(s);
+  assert.deepEqual(r.history, []);
+  assert.deepEqual([...r.unresolved], ["pay_1"]);
+  r.unresolved.delete("pay_1");
+  assert.ok(s.unresolved.has("pay_1"), "a copy, not the same set");
 });

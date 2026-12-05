@@ -38,7 +38,6 @@ const PAY_TOOL: ToolDef = {
 export function realModel(client?: Anthropic): CallModel {
   if (!client && !process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not set");
   const anthropic = client ?? new Anthropic();
-  const useFallback = process.env.AGENT_SERVER_FALLBACK !== "0";
   return async ({ system, tools, messages }) => {
     const params = {
       model: MODEL,
@@ -48,7 +47,7 @@ export function realModel(client?: Anthropic): CallModel {
       tool_choice: { type: "auto" },
       messages,
       output_config: { effort: "medium" },
-      ...(useFallback ? { fallbacks: "default", betas: ["server-side-fallback-2026-07-01"] } : {}),
+      fallbacks: "default", betas: ["server-side-fallback-2026-07-01"],   // always on (AGENTS.md §7)
     };
     // Cast: our minimal shapes above are a subset of the SDK's types.
     return (await anthropic.beta.messages.create(params as never)) as unknown as ModelReply;
@@ -77,6 +76,21 @@ export interface AgentState {
 export const newState = (signer: KeyObject): AgentState =>
   ({ signer, history: [], carts: new Map(), payRequests: new Map(), unresolved: new Set() });
 
+/** A fresh conversation that still remembers payments whose outcome is unknown, so a reset can't lead to paying twice. */
+export const resetState = (prev: AgentState): AgentState => ({ ...newState(prev.signer), unresolved: new Set(prev.unresolved) });
+
+// Keywords strict tool schemas don't support (structured outputs). The bank validates these limits itself.
+const UNSUPPORTED_IN_STRICT = new Set(["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "maxItems", "$schema"]);
+
+/** Copies a JSON schema without the keywords strict mode rejects; minItems above 1 is dropped too. */
+export function strictSafe(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(strictSafe);
+  if (!schema || typeof schema !== "object") return schema;
+  return Object.fromEntries(Object.entries(schema as Record<string, unknown>)
+    .filter(([k, v]) => !UNSUPPORTED_IN_STRICT.has(k) && !(k === "minItems" && typeof v === "number" && v > 1))
+    .map(([k, v]) => [k, k === "properties" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([n, x]) => [n, strictSafe(x)])) : strictSafe(v)]));
+}
+
 /** Leaves history ending on an assistant turn, so tool_use/tool_result pairs stay intact and the next user message is valid. */
 function closeTurn(state: AgentState, turnStart: number, text: string) {
   if (state.history.length === turnStart + 1) { state.history.pop(); return; } // only the customer's message: drop it
@@ -93,8 +107,10 @@ export async function runAgent(opts: {
   const bankTools = (await bank.listTools()).filter(t => PASS_THROUGH.has(t.name));
   const tools: ToolDef[] = [
     ...bankTools.map(t => ({
-      name: t.name, description: t.description, input_schema: t.inputSchema,
-      ...(t.inputSchema.additionalProperties === false ? { strict: true } : {}),
+      name: t.name, description: t.description,
+      ...(t.inputSchema.additionalProperties === false
+        ? { input_schema: strictSafe(t.inputSchema) as Record<string, unknown>, strict: true }
+        : { input_schema: t.inputSchema }),
     })),
     PAY_TOOL,
   ];
