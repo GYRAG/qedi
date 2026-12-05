@@ -9,6 +9,33 @@ import { TBC_DECLINE_CODES, TbcClient, assertSafeBaseUrl, toMajor, toTetri } fro
 
 const holdRequest = { paymentId: "pay_1", amountTetri: 9600, currency: "GEL" as const, fundingRef: MOCK_SAVED_CARD.recId };
 
+test("the HTTP simulator can lose the hold answer with or without its automatic callback", async t => {
+  for (const outcome of ["drop", "drop_no_callback"] as const) {
+    const { sim, provider, url } = await startMockTbc({ autoCallback: true });
+    t.after(() => sim.close());
+    const callbackIds: string[] = [];
+    sim.onCallback(id => { callbackIds.push(id); });
+    const selected = await fetch(url + "/admin/next", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ outcome, on: "execution" }),
+    });
+    assert.equal(selected.status, 200, `simulator must accept ${outcome}`);
+    await assert.rejects(provider.hold(holdRequest), ProviderUncertain);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    const record = sim.findByMerchantPaymentId(holdRequest.paymentId)!;
+    assert.equal(record.status, "WaitingConfirm");
+    assert.equal(record.amount, 96);
+    assert.deepEqual([sim.stats.execution, sim.stats.completion, sim.stats.callbacks],
+      [1, 0, outcome === "drop" ? 1 : 0]);
+    assert.deepEqual(callbackIds, outcome === "drop" ? [record.payId] : []);
+    // The fault applies once; a later, distinct payment still gets its callback.
+    const next = await provider.hold({ ...holdRequest, paymentId: "pay_next" });
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(callbackIds.at(-1), next.providerPaymentId);
+    assert.equal(sim.stats.callbacks, outcome === "drop" ? 2 : 1);
+  }
+});
+
 test("money crosses the adapter as exact tetri", () => {
   assert.deepEqual([toMajor(9600), toMajor(10400), toMajor(1), toMajor(10), toMajor(0)], [96, 104, 0.01, 0.1, 0]);
   assert.deepEqual([toTetri(96), toTetri(0.1), toTetri(0.07), toTetri(1234.56)], [9600, 10, 7, 123456]);
