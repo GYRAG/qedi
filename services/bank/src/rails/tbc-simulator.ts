@@ -29,6 +29,7 @@ export type MockOutcome =
   | "decline_400"         // execution refused as 400 + resultCode
   | "unlisted_400"        // a 400 whose resultCode TBC does not document: nothing can be concluded from it
   | "drop"                // the operation happens, the response is lost
+  | "drop_no_callback"    // execution happens, but both its answer and automatic callback are lost
   | "drop_request"        // the request is lost before the provider sees it
   | "timeout"             // the operation happens, the response never comes
   | "error_500"           // the provider fails before doing anything
@@ -91,6 +92,10 @@ export class MockTbc {
 
   /** Queue the outcome of the next matching call. `on` narrows it to one endpoint. */
   next(outcome: MockOutcome, on?: Endpoint): void {
+    if (outcome === "drop_no_callback") {
+      if (on && on !== "execution") throw new Error("drop_no_callback is execution-only");
+      on = "execution";
+    }
     this.queue.push(on ? { outcome, on } : { outcome });
   }
 
@@ -218,11 +223,11 @@ export class MockTbc {
       recId: MOCK_SAVED_CARD.recId, day: this.day, partialCancelDay: null,
     };
     this.payments.set(payment.payId, payment);
-    if (this.options.autoCallback || outcome === "duplicate_callback") {
+    if (outcome !== "drop_no_callback" && (this.options.autoCallback || outcome === "duplicate_callback")) {
       const times = outcome === "duplicate_callback" ? 2 : 1;
       setImmediate(() => { for (let i = 0; i < times; i++) void this.sendCallback(payment.payId); });
     }
-    if (outcome === "drop") return void req.socket.destroy();
+    if (outcome === "drop" || outcome === "drop_no_callback") return void req.socket.destroy();
     if (outcome === "timeout") return;                       // the caller's own timeout ends it
     // The execution response documents no extra / extra2 echo, so none is sent.
     const { extra2: _extra2, resultCode: _resultCode, ...response } = this.wire(payment);
@@ -274,9 +279,11 @@ export class MockTbc {
     if (method === "POST" && path === "/admin/next") {
       let body: { outcome?: unknown; on?: unknown } = {};
       try { body = JSON.parse(raw || "{}") as typeof body; } catch { /* handled below */ }
-      const outcomes: MockOutcome[] = ["ok", "decline", "decline_400", "unlisted_400", "drop", "drop_request", "timeout", "error_500", "duplicate_callback"];
+      const outcomes: MockOutcome[] = ["ok", "decline", "decline_400", "unlisted_400", "drop", "drop_no_callback", "drop_request", "timeout", "error_500", "duplicate_callback"];
       const endpoints: Endpoint[] = ["execution", "completion", "cancel", "details"];
       if (!outcomes.includes(body.outcome as MockOutcome)) return send(res, 400, { error: { code: "BAD_OUTCOME", message: outcomes.join(" | ") } });
+      if (body.outcome === "drop_no_callback" && body.on !== undefined && body.on !== "execution")
+        return send(res, 400, { error: { code: "BAD_OUTCOME", message: "drop_no_callback is execution-only" } });
       this.next(body.outcome as MockOutcome, endpoints.includes(body.on as Endpoint) ? body.on as Endpoint : undefined);
       return send(res, 200, { ok: true });
     }

@@ -64,8 +64,17 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4300/admin/next -ContentTyp
 - `POST /admin/next` sets the next outcome: `ok`, `decline`, `decline_400`, `unlisted_400`,
   `drop` (the charge happens, the answer is lost), `drop_request`, `timeout`, `error_500`,
   `duplicate_callback`. Add `"on": "execution" | "completion" | "cancel" | "details"` to aim it.
-- Until the bank starts with this rail (below), `npm run dev` payments still go to the
-  in-process `mockRail` and do not reach the simulator.
+- `drop` still sends the automatic callback: normal bank startup can recover `unknown → held`.
+- `drop_no_callback` loses both the execution response and its automatic callback, once.
+  It applies only to execution. The simulator still holds the funds; the bank must keep
+  `unknown` and its reservation until evidence is supplied. For example:
+
+  ```powershell
+  Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4300/admin/next -ContentType application/json -Body '{"outcome":"drop_no_callback"}'
+  ```
+
+- On the #19 bank-wiring branch, normal startup selects `TbcRail` and mounts the callback.
+  The isolated [startup probe](../../../../integration/smoke/README.md) checks both lost-answer modes.
 
 ## For owner B
 
