@@ -39,7 +39,7 @@ export async function createLiveClaude(apiKey: string, options: ClaudeOptions = 
     // Typed SDK errors -> a short message for a person. Never includes the key or request headers.
     describeError(error: unknown): { code: string; message: string } {
       const detail = error instanceof Anthropic.APIError ? safeMessage(error.message) : '';
-      if (error instanceof Anthropic.AuthenticationError) return { code: 'ANTHROPIC_AUTH', message: `Anthropic API rejected the key (401). ANTHROPIC_API_KEY must be an API key from the Anthropic Console (sk-ant-api...). ${detail}`.trim() };
+      if (error instanceof Anthropic.AuthenticationError) return { code: 'ANTHROPIC_AUTH', message: `Anthropic API rejected the key (401). ANTHROPIC_API_KEY must hold a valid, active Anthropic API key. ${detail}`.trim() };
       if (error instanceof Anthropic.PermissionDeniedError) return { code: 'ANTHROPIC_PERMISSION', message: `This key may not use the requested model or feature (403). ${detail}` };
       if (error instanceof Anthropic.NotFoundError) return { code: 'ANTHROPIC_MODEL_NOT_FOUND', message: `Model "${requested}" was not found or is not available to this account (404). Pass another id with --model.` };
       if (error instanceof Anthropic.RateLimitError) return { code: 'ANTHROPIC_RATE_LIMIT', message: 'Anthropic API rate or spend limit reached (429). Try again later.' };
