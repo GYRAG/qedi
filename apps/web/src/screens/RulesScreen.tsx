@@ -5,6 +5,7 @@ import {
   Button, Chip, CountingMoney, Dialog, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, Unavailable, useAction, useLoad,
 } from "../components/ui";
 import { date, gel } from "../format";
+import { ruleConfirmation } from "../rule-confirmation";
 import { shopName, t } from "../strings";
 import { budgetView, ruleLines, type BudgetView } from "../view";
 import { PaymentRow } from "./HistoryScreen";
@@ -155,7 +156,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
                 <span>
                   <b className="mono">{key.agent_id}</b>
                   <small>
-                    {keyActive || !key.revoked_at ? t.key.issued(date(current.rule.created_at)) : t.key.revokedAt(date(key.revoked_at))}
+                    {keyActive || !key.revoked_at ? t.key.issued(date(current.rule.created_at), ruleConfirmation(current.rule.id)) : t.key.revokedAt(date(key.revoked_at))}
                   </small>
                 </span>
               </div>

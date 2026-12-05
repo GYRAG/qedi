@@ -90,7 +90,9 @@ export const t = {
     heading: "აგენტის გასაღები",
     active: "აქტიური",
     revoked: "გაუქმებული",
-    issued: (date: string) => `გაიცა ${date} · დადასტურდა passkey-ით`,
+    issued: (date: string, method?: "passkey" | "demo-button") => `გაიცა ${date} · ${
+      method === "passkey" ? "დადასტურდა passkey-ით" : method === "demo-button" ? "დადასტურდა სატესტო ღილაკით" : "დადასტურების მეთოდი არ არის შენახული"
+    }`,
     revokedAt: (date: string) => `გაუქმდა ${date}`,
     revoke: "გასაღების გაუქმება",
     revokeTitle: "გავაუქმოთ აგენტის გასაღები?",

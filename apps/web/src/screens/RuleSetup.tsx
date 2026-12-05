@@ -5,6 +5,7 @@ import { PasskeyButton, PasskeyFallbackNote } from "../components/Passkey";
 import { Button, ErrorText, Icon, Notice, useAction } from "../components/ui";
 import { grantHash } from "../hash";
 import { t } from "../strings";
+import { createConfirmedRule } from "../rule-confirmation";
 import { summaryParts } from "../view";
 
 type Draft = Extract<DraftResult, { rule: unknown }>;
@@ -80,7 +81,7 @@ export function RuleSetup({
       // TODO(bank): the bank allows one active key, so the old one is revoked first. Gari is adding
       // an atomic "replace key" to the bank; switch to it when it lands.
       if (replaceKeyId) await api.revokeKey(replaceKeyId);
-      const created = await api.createRule({ ...grant, ...confirmed });
+      const created = await createConfirmedRule(api, { ...grant, ...confirmed });
       // Show the secret as soon as the key exists, before the handoff can fail.
       setStep({ kind: "issued", keyId: created.key_id, secret: created.secret, handoff: "sending" });
       onCreated();

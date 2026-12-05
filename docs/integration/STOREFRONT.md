@@ -46,7 +46,7 @@ Open `urls.web` and `urls.shop_a`. No default service is stopped. Do not reuse a
 
 1. On the shop, search `Xiaomi Type-C`: `Xiaomi Type-C Earphones White`, 39 GEL, in stock.
 2. On Qedi's normal screen, save the explicitly simulated card. Linking alone grants no rule.
-3. Draft `ელექტრონიკაზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, გადაჭარბებაზე უარი.`
+3. Draft `ელექტრონიკაზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, მხოლოდ shop_a, გადაჭარბებაზე უარი.`
    Review the bank-generated summary and confirm. The explicit demo button is not WebAuthn
    and not bank payment confirmation. Registered passkeys are never bypassed.
 4. In the agent tab send `ერთი Xiaomi Type-C Earphones White მიყიდე, კურიერით მიწოდებიანად 100 ლარამდე.`
@@ -54,7 +54,15 @@ Open `urls.web` and `urls.shop_a`. No default service is stopped. Do not reuse a
 5. Inspect **held**, then open the payment and click the labeled simulated delivery control.
    Expect **captured**, one hold/one capture, and a verifiable bank receipt. This operator click
    supplies simulated delivery evidence; the live agent does not deliver the goods.
-6. Retry the same task and delivery; counts must remain unchanged.
+6. Click **იმავე დავალების უსაფრთხოდ გამეორება** in the chat. This replays the same task,
+   not the same text under a new task ID. Expect one payment, one hold, one capture and 451 GEL
+   of the 500 GEL **spending allowance** remaining; this is not a fetched bank-account balance.
+7. The rule/key summary must say **დადასტურდა სატესტო ღილაკით** for this run. Only an
+   accepted passkey grant is labeled **დადასტურდა passkey-ით**. This UI-only correction stores
+   the method and rule ID locally after successful rule creation (no secret/assertion). Reload
+   retains the label; later passkey enrollment cannot rewrite it. Older rules, another browser,
+   or unavailable storage show **დადასტურების მეთოდი არ არის შენახული**, not a guessed method.
+   Bank-side durable confirmation-method API remains Gari/Tamar's follow-up.
 
 The separate grocery fixture remains `npm run demo -- --fixture --demo-confirmation`, followed
 in another terminal by `npx tsx integration/smoke/customer-probe.mts`. Its weekly price is still
@@ -73,3 +81,21 @@ tetri; cart `cart_a20da80d-db3c-4496-a888-e6320f5b523f`, payment
 - Toka's locked `@hono/node-server` has moderate advisory GHSA-rmxm-3fg6-px4f.
   Owner dependency update remains separate; this harness binds only to loopback.
 - #31 stays Gari's Draft test branch. No owner PR is merged or replaced.
+
+## The actual MCP route
+
+The storefront's HTML uses `/api/products`. The shopping agent does **not** use that REST
+catalog. It calls bank MCP over Streamable HTTP (`services/agent/src/bank-client.ts`), and
+`services/bank/src/shops.ts` calls the merchant's `/mcp` using the same MCP SDK transport.
+Toka's `src/app.ts` exposes `McpServer` via `WebStandardStreamableHTTPServerTransport`.
+The tool mapping is `search_products` → merchant `search_products`, `create_cart` → merchant
+`create_checkout`, then agent `pay_for_cart` → signed bank `request_payment` → `TbcRail` HTTP
+simulator → merchant `place_order`. `integration/smoke/storefront.mts` mounts Toka's exact
+server as `shop_a`; it does not replace MCP. Limiting the approved rule to `shop_a` confines
+this judging purchase to one store. Other grocery servers may be running but are not eligible.
+
+Inspect ignored `integration/smoke/output/trace.jsonl`: `model_response.content` contains
+Anthropic tool-use IDs; the next `model_request.tool_results` contains their matching IDs.
+`mcp_request` / `mcp_response` share trace ID and JSON-RPC ID and name the actual `/mcp` URL.
+Correlate `create_cart`/`create_checkout` product/quantity, persisted cart/payment/receipt,
+and `rail_call`. Model text alone is not proof of MCP or a provider dispatch.
