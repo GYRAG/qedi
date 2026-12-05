@@ -201,22 +201,34 @@ How to read it:
 
 ## Live runs on 2026-12-05
 
-Two runs against the Anthropic API, model `claude-opus-5-5` (requested and served), both with the task
-`ბრინჯი 5 კგ, ზეითუნის ზეთი 1 ლ და ორი 500 გ ყავა მიყიდე, მიწოდებიანად 100 ლარამდე`.
+Three runs against the Anthropic API, model `claude-opus-5-5` (requested and served).
+
+- Runs 1 and 2 used the task `ბრინჯი 5 კგ, ზეითუნის ზეთი 1 ლ და ორი 500 გ ყავა მიყიდე, მიწოდებიანად 100 ლარამდე`.
+- Run 3 used the task under "Run it", which does not state the limit.
 
 | Run | Tools the model chose | Outcome | Simulator |
 |---|---|---|---|
-| default | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_b`), `request_payment`, `get_payment_status` | `purchased`: 96 ₾ captured, receipt verified | 1 hold request, 1 capture |
-| `--no-alternative` | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_a`, 104 ₾), then the answer | `not_purchased`: the model requested no payment | 0 hold requests, 0 captures |
+| 1, default | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_b`), `request_payment`, `get_payment_status` | `purchased`: 96 ₾ captured, receipt verified | 1 hold request, 1 capture |
+| 2, `--no-alternative` | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_a`, 104 ₾), then the answer | `not_purchased`: the model requested no payment | 0 hold requests, 0 captures |
+| 3, default, no limit in the task | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_a`, 104 ₾), `request_payment`, `create_cart` (`shop_b`, 96 ₾), `request_payment`, `get_payment_status` | `purchased`: 96 ₾ captured, receipt verified. The bank declined the first request with `OVER_PER_ORDER` | 1 hold request, 1 capture |
 
-The task states the 100 ₾ limit, so the model applied it itself: it chose the free-delivery shop first,
-and without that shop it stopped at the 104 ₾ quote. The bank declined nothing in these two runs.
-The path where the bank declines and the model re-plans has run only in the offline tests so far.
-A live run of it needs a task that does not state the limit, like the one under "Run it".
+In runs 1 and 2 the task states the 100 ₾ limit, so the model applied it itself: it chose the
+free-delivery shop first, and without that shop it stopped at the 104 ₾ quote. The bank declined
+nothing in those two runs.
 
-Full responses: [`examples/purchased.live.json`](examples/purchased.live.json) and
-[`examples/not-purchased.live.json`](examples/not-purchased.live.json). The model's answer contains
-Markdown (`**bold**`, lists) and shop ids, because the fixture shops have no display names.
+In run 3 the model chose the same-day shop first. The bank declined that 104 ₾ request with
+`OVER_PER_ORDER`, and nothing reached the simulator for it (0 hold requests at that moment). The
+decision went back to the model as the tool result. Its next call was a new cart at `shop_b`, which
+the bank approved. The answer tells the customer why the delivery is tomorrow and not today.
+The run took 7 model calls, 9 tool calls, 27,517 input and 1,308 output tokens, about 18 seconds.
+
+Not run live: a bank decline with `--no-alternative`, `pending_approval`, `unknown` and a provider
+decline. Those paths run in the offline tests only.
+
+Full responses: [`examples/purchased.live.json`](examples/purchased.live.json),
+[`examples/not-purchased.live.json`](examples/not-purchased.live.json) and
+[`examples/purchased-after-decline.live.json`](examples/purchased-after-decline.live.json). The model's
+answer contains Markdown (`**bold**`, lists) and shop ids, because the fixture shops have no display names.
 
 ## Tests
 
