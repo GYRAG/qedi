@@ -1,12 +1,14 @@
-import { randomBytes, type KeyObject } from "node:crypto";
+import { createPublicKey, randomBytes, type KeyObject } from "node:crypto";
 import { z } from "zod";
 import {
   CATEGORIES, CUSTOMER_ID, DELIVERY_REF, SHOP_IDS, canTransition, hashOf, isHardReason, newId, publicKeyFromB64u, sha256Hex, sign, verify,
-  type ApprovalGrant, type AuditEvent, type Cart, type Category, type Decision, type DeliveryEvent, type PaymentRequest, type PaymentState, type ReasonCode,
-  type Receipt, type Rule, type Signed,
+  type ApprovalGrant, type AuditEvent, type Cart, type Category, type Decision, type DeliveryEvent, type DisputeDecision, type PaymentRequest, type PaymentState, type ReasonCode,
+  type Receipt, type Rule, type Signed, type TaskCap,
 } from "@qedi/shared/node";
+import { merkleRoot, sealMemo, type SealChain } from "@qedi/seal";
 import { claudeRuleModel, draftRule, type CallModel } from "./ai/rule-draft";
 import type { Db } from "./db";
+import { recommend, type DisputeFacts } from "./disputes";
 import { createPasskeys, type Confirmation } from "./passkeys";
 import { BankError, type HoldResult, type Rail, type ShopClient } from "./ports";
 import { judgeHold, type ChangeResult } from "./rails/rail";
@@ -28,6 +30,8 @@ export interface BankDeps {
   savedCard?: { rec_id: string; masked: string };
   /** The rule converter's model. Default: Claude, created on first use so the bank starts without credentials. */
   ruleModel?: CallModel;
+  /** Where receipt seals are written (Solana devnet). Unset: receipts stay unsealed and verify says "pending". */
+  chain?: SealChain;
 }
 
 type KeyRow = {
@@ -93,7 +97,14 @@ const CreateRuleInput = z.strictObject({
 });
 const ReconcileInput = z.strictObject({ outcome: z.enum(["held", "declined"]), tbc_pay_id: z.string().min(1).optional() });
 const DraftInput = z.strictObject({ text: z.string().trim().min(1).max(2000) });
+const DisputeInput = z.strictObject({ payment_id: z.string().min(1), text: z.string().trim().min(1).max(2000) });
+const ConfirmInput = z.strictObject({ confirm: z.boolean() });
 const AnswerInput = z.strictObject({ approve: z.boolean(), assertion: z.unknown().optional() });
+const TaskInput = z.strictObject({
+  max_tetri: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  categories: z.array(z.enum(CATEGORIES)).min(1).optional(),
+  expires_at: z.iso.datetime(),
+});
 // Shape only, and loose, so the shop's signature still verifies over everything it sent.
 const SignedDelivery = z.looseObject({
   domain: z.string(), signer: z.string(), sig: z.string(),
@@ -197,10 +208,11 @@ export function createBank(deps: BankDeps) {
       .run(seq, receipt.id, p.id, JSON.stringify(signed), receipt.at);
   }
 
-  function transition(p: PaymentRow, to: PaymentState, extra: { reasons?: ReasonCode[]; tbc_pay_id?: string } = {}): PaymentRow {
+  function transition(p: PaymentRow, to: PaymentState, extra: { reasons?: ReasonCode[]; tbc_pay_id?: string; refunded_tetri?: number } = {}): PaymentRow {
     if (!canTransition(p.state, to)) throw new IllegalTransition(p.id, p.state, to);
-    db.prepare("UPDATE payments SET state = ?, reasons = COALESCE(?, reasons), tbc_pay_id = COALESCE(?, tbc_pay_id), updated_at = ? WHERE id = ?")
-      .run(to, extra.reasons ? JSON.stringify(extra.reasons) : null, extra.tbc_pay_id ?? null, iso(), p.id);
+    db.prepare(`UPDATE payments SET state = ?, reasons = COALESCE(?, reasons), tbc_pay_id = COALESCE(?, tbc_pay_id),
+        refunded_tetri = COALESCE(?, refunded_tetri), updated_at = ? WHERE id = ?`)
+      .run(to, extra.reasons ? JSON.stringify(extra.reasons) : null, extra.tbc_pay_id ?? null, extra.refunded_tetri ?? null, iso(), p.id);
     const next = getPayment(p.id)!;
     writeReceipt(next);
     const fromRail = p.state === "submitting" || p.state === "unknown";
@@ -238,8 +250,8 @@ export function createBank(deps: BankDeps) {
     for (const r of rows) {
       total += r.amount_tetri - r.refunded_tetri;
       if (r.period_start === ps) period += r.amount_tetri - r.refunded_tetri;
-      // ponytail: category usage ignores partial refunds; split refunds per item when refunds land.
-      if (r.cart_json && (!rule.period || r.period_start === ps)) {
+      // ponytail: a payment leaves category usage only once fully refunded; split refunds per item if partial ones land.
+      if (r.cart_json && r.refunded_tetri < r.amount_tetri && (!rule.period || r.period_start === ps)) {
         for (const [c, n] of Object.entries(categorySubtotals(JSON.parse(r.cart_json) as Cart))) categories[c] = (categories[c] ?? 0) + n;
       }
     }
@@ -255,6 +267,17 @@ export function createBank(deps: BankDeps) {
       ...(rule.per_order_max_tetri !== undefined ? { per_order_tetri: rule.per_order_max_tetri } : {}),
       ...(caps.length ? { categories_tetri: Object.fromEntries(caps.map(([c, cap]) => [c, Math.max(0, cap - (used.categories[c] ?? 0))])) } : {}),
     };
+  }
+
+  // The customer's cap for the current task while it lasts, and what's been spent since it was set.
+  function taskOf(keyId: string, at: Date) {
+    const row = db.prepare("SELECT json, after_rowid FROM tasks WHERE key_id = ?").get(keyId) as { json: string; after_rowid: number } | undefined;
+    if (!row) return undefined;
+    const task = JSON.parse(row.json) as TaskCap;
+    if (!(Date.parse(task.expires_at) > at.getTime())) return undefined;
+    const { used } = db.prepare(`SELECT COALESCE(SUM(amount_tetri - refunded_tetri), 0) AS used FROM payments
+      WHERE key_id = ? AND rowid > ? AND state IN (${COUNTED_SQL})`).get(keyId, row.after_rowid) as { used: number };
+    return { task, used };
   }
 
   function keyReasons(key: KeyRow, rule: Rule, t: number): ReasonCode[] {
@@ -279,11 +302,20 @@ export function createBank(deps: BankDeps) {
       reasons.push("BAD_CART_SIGNATURE");
       return reasons; // nothing in the cart can be trusted
     }
-    return [...reasons, ...cartReasons(rule, cart, at)];
+    return [...reasons, ...cartReasons(key.id, rule, cart, at)];
   }
 
-  // The shop-signed cart against the rule and the budgets as of `at`. `self` is a payment being re-checked.
-  function cartReasons(rule: Rule, cart: Cart, at: Date, self = ""): ReasonCode[] {
+  // What a valid cart breaks of the rule itself, whatever was spent before it.
+  function ruleReasons(rule: Rule, cart: Cart): ReasonCode[] {
+    const reasons: ReasonCode[] = [];
+    if (!rule.shops.includes(cart.shop_id)) reasons.push("SHOP_NOT_ALLOWED");
+    if (cart.items.some(i => !rule.categories.includes(i.category))) reasons.push("CATEGORY_NOT_ALLOWED");
+    if (rule.per_order_max_tetri !== undefined && cart.total_tetri > rule.per_order_max_tetri) reasons.push("OVER_PER_ORDER");
+    return reasons;
+  }
+
+  // The shop-signed cart against the rule, the task cap and the budgets as of `at`. `self` is a payment being re-checked.
+  function cartReasons(keyId: string, rule: Rule, cart: Cart, at: Date, self = ""): ReasonCode[] {
     const reasons: ReasonCode[] = [];
     if (!(Date.parse(cart.expires_at) > at.getTime())) reasons.push("CART_EXPIRED");
     if (db.prepare("SELECT 1 FROM payments WHERE cart_id = ? AND state != 'declined' AND id != ?").get(cart.id, self)) reasons.push("CART_ALREADY_USED");
@@ -294,9 +326,7 @@ export function createBank(deps: BankDeps) {
     if (isFlagged(cart.shop_id)) reasons.push("SHOP_FLAGGED");
     if (!valid) return reasons;
 
-    if (!rule.shops.includes(cart.shop_id)) reasons.push("SHOP_NOT_ALLOWED");
-    if (cart.items.some(i => !rule.categories.includes(i.category))) reasons.push("CATEGORY_NOT_ALLOWED");
-    if (rule.per_order_max_tetri !== undefined && cart.total_tetri > rule.per_order_max_tetri) reasons.push("OVER_PER_ORDER");
+    reasons.push(...ruleReasons(rule, cart));
     const used = usage(rule, at);
     if (rule.period && used.period + cart.total_tetri > rule.period.budget_tetri) reasons.push("OVER_PERIOD_BUDGET");
     const caps = rule.category_budgets_tetri ?? {};
@@ -305,6 +335,10 @@ export function createBank(deps: BankDeps) {
       return cap !== undefined && (used.categories[c] ?? 0) + n > cap;
     })) reasons.push("OVER_CATEGORY_BUDGET");
     if (rule.total_budget_tetri !== undefined && used.total + cart.total_tetri > rule.total_budget_tetri) reasons.push("OVER_TOTAL_BUDGET");
+    const t = taskOf(keyId, at);
+    if (t?.task.categories && !reasons.includes("CATEGORY_NOT_ALLOWED")
+      && cart.items.some(i => !t.task.categories!.includes(i.category))) reasons.push("CATEGORY_NOT_ALLOWED");
+    if (t && t.used + cart.total_tetri > t.task.max_tetri) reasons.push("OVER_TASK_BUDGET");
     return reasons;
   }
 
@@ -413,14 +447,15 @@ export function createBank(deps: BankDeps) {
 
   const changing = new Set<string>(); // ponytail: one bank process; a DB marker if there are ever more
 
-  // Capture (on delivery) or release (the customer cancels) a hold at TBC, outside any transaction.
-  // The state changes only on TBC's confirmation. A lost or refused answer leaves the hold as it is;
-  // TBC's own record then decides, and asking again is safe because the rail reads that record first.
-  async function changeHold(paymentId: string, kind: "capture" | "cancel"): Promise<PaymentRow> {
+  // Capture (on delivery) or release (the customer cancels) a hold at TBC, or refund a capture in full (a confirmed
+  // dispute), outside any transaction. The state changes only on TBC's confirmation. A lost or refused answer leaves
+  // the payment as it is; TBC's own record then decides, and asking again is safe because the rail reads that record first.
+  async function changeHold(paymentId: string, kind: "capture" | "cancel" | "refund"): Promise<PaymentRow> {
     const p = getPayment(paymentId);
     if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
-    const to: PaymentState = kind === "capture" ? "captured" : "released";
-    if (p.state !== "held" || !p.tbc_pay_id) return inTx(() => { throw new IllegalTransition(p.id, p.state, to); });
+    const from: PaymentState = kind === "refund" ? "captured" : "held";
+    const to: PaymentState = kind === "capture" ? "captured" : kind === "cancel" ? "released" : "refunded";
+    if (p.state !== from || !p.tbc_pay_id) return inTx(() => { throw new IllegalTransition(p.id, p.state, to); });
     if (changing.has(p.id)) throw new BankError(409, "IN_PROGRESS", "This payment is already being changed at TBC");
     changing.add(p.id);
     try {
@@ -428,7 +463,9 @@ export function createBank(deps: BankDeps) {
       audit("payment.state", p.id, undefined, { [kind]: "sending", rail: rail.label }); // saved before the call
       let result: ChangeResult | undefined;
       try {
-        result = await withTimeout(rail[kind]({ payment_id: p.id, tbc_pay_id, amount_tetri: p.amount_tetri }), railTimeoutMs);
+        // TBC's cancel releases a hold or refunds a capture. Captures are always the full amount, and so is the refund.
+        const input = { payment_id: p.id, tbc_pay_id, amount_tetri: p.amount_tetri };
+        result = await withTimeout(kind === "capture" ? rail.capture(input) : rail.cancel(input), railTimeoutMs);
       } catch {
         result = undefined;
       }
@@ -445,11 +482,12 @@ export function createBank(deps: BankDeps) {
         audit("payment.state", p.id, undefined, { [kind]: result ? "declined" : "unknown", ...(reason ? { reason } : {}), rail: rail.label });
         throw result
           ? new BankError(409, "RAIL_DECLINED", `TBC refused the ${kind}`)
-          : new BankError(502, "RAIL_UNCERTAIN", `TBC didn't confirm the ${kind}. The hold stays as it is; try again`);
+          : new BankError(502, "RAIL_UNCERTAIN", `TBC didn't confirm the ${kind}. The payment stays as it is; try again`);
       }
       return inTx(() => {
         const current = getPayment(p.id)!;
-        return current.state === "held" ? transition(current, to) : current;
+        if (current.state !== from) return current;
+        return transition(current, to, kind === "refund" ? { refunded_tetri: current.amount_tetri } : {});
       });
     } finally {
       changing.delete(p.id);
@@ -538,7 +576,7 @@ export function createBank(deps: BankDeps) {
       const { rule } = ruleOf(key);
       const at = now();
       const shown = JSON.parse(a.reasons) as ReasonCode[];
-      const found = [...keyReasons(key, rule, at.getTime()), ...cartReasons(rule, JSON.parse(p.cart_json!) as Cart, at, p.id)];
+      const found = [...keyReasons(key, rule, at.getTime()), ...cartReasons(key.id, rule, JSON.parse(p.cart_json!) as Cart, at, p.id)];
       const blocking = found.filter(r => isHardReason(r) || !shown.includes(r));
       if (blocking.length) return transition(p, "declined", { reasons: blocking });
       db.prepare("UPDATE approvals SET approved_at = ? WHERE id = ?").run(iso(), a.id);
@@ -687,7 +725,166 @@ export function createBank(deps: BankDeps) {
     return SHOP_IDS.map(shop_id => ({ shop_id, flagged: flags.get(shop_id) ?? null }));
   }
 
-  const maskRule = (rule: Rule): Rule => rule.funding.kind === "tbc_saved_card"
+  const receiptHashes = (from_seq: number, to_seq: number) =>
+    (db.prepare("SELECT signed FROM receipts WHERE seq BETWEEN ? AND ? ORDER BY seq").all(from_seq, to_seq) as { signed: string }[])
+      .map(r => hashOf(JSON.parse(r.signed)));
+
+  // Seals every receipt written since the last seal: one Merkle root of their hashes, written to Solana devnet.
+  // Nothing is stored until the chain confirms, so a failed write is simply tried again with the next batch.
+  let sealing = false;
+  async function sealNow() {
+    if (!deps.chain || sealing) return undefined;
+    sealing = true;
+    try {
+      const after = (db.prepare("SELECT COALESCE(MAX(to_seq), 0) AS n FROM seals").get() as { n: number }).n;
+      const to_seq = (db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM receipts").get() as { n: number }).n;
+      if (to_seq <= after) return undefined;
+      const from_seq = after + 1;
+      const merkle_root = merkleRoot(receiptHashes(from_seq, to_seq));
+      const solana_tx = await deps.chain.write(sealMemo(from_seq, to_seq, merkle_root));
+      inTx(() => {
+        db.prepare("INSERT INTO seals (from_seq, to_seq, merkle_root, solana_tx, at) VALUES (?, ?, ?, ?, ?)").run(from_seq, to_seq, merkle_root, solana_tx, iso());
+        audit("seal.written", solana_tx, undefined, { from_seq, to_seq, merkle_root });
+      });
+      return { from_seq, to_seq, merkle_root, solana_tx };
+    } finally {
+      sealing = false;
+    }
+  }
+
+  // GET /api/receipts/:id/verify: rebuild the receipt's batch from the database and compare its root with the
+  // memo on Solana. A receipt changed, added or removed since the seal gives another root, so ok is false.
+  async function verifyReceipt(receiptId: string) {
+    const r = db.prepare("SELECT seq FROM receipts WHERE id = ?").get(receiptId) as { seq: number } | undefined;
+    if (!r) throw new BankError(404, "NOT_FOUND", "Unknown receipt");
+    const s = db.prepare("SELECT * FROM seals WHERE from_seq <= ? AND to_seq >= ?").get(r.seq, r.seq) as
+      { from_seq: number; to_seq: number; merkle_root: string; solana_tx: string } | undefined;
+    if (!s || !deps.chain) return { ok: false, merkle_root: null, solana_tx: null, seal: "pending" as const };
+    let onChain;
+    try {
+      onChain = await deps.chain.read(s.solana_tx);
+    } catch {
+      throw new BankError(502, "CHAIN_UNAVAILABLE", "Couldn't read Solana devnet. Try again");
+    }
+    const hashes = receiptHashes(s.from_seq, s.to_seq);
+    const ok = hashes.length === s.to_seq - s.from_seq + 1 && onChain?.memo === sealMemo(s.from_seq, s.to_seq, merkleRoot(hashes));
+    return { ok, merkle_root: s.merkle_root, solana_tx: s.solana_tx, seal: onChain?.finalized ? "finalized" as const : "pending" as const };
+  }
+
+  type DisputeRow = { id: string; payment_id: string; text: string; json: string; created_at: string };
+  const disputeOf = (id: string) => db.prepare("SELECT * FROM disputes WHERE id = ?").get(id) as DisputeRow | undefined;
+  const bankPublicKey = createPublicKey(bankPrivateKey);
+
+  // The evidence for a dispute, read in plain code: the rule, the cart, receipts, delivery events and the Solana seal.
+  // Toka's Claude dispute agent (src/ai/) can use the same reads as tools; the outcome stays the table's (disputes.ts).
+  async function gatherDispute(p: PaymentRow): Promise<{ facts: DisputeFacts; evidence: string[] }> {
+    const { rule, rule_hash } = ruleOf(getKey(p.key_id)!);
+    const cart = JSON.parse(p.cart_json!) as Cart;
+    const receipts = (db.prepare("SELECT signed FROM receipts WHERE payment_id = ? ORDER BY seq").all(p.id) as { signed: string }[])
+      .map(r => JSON.parse(r.signed) as Signed<Receipt>);
+    const deliveries = (db.prepare("SELECT hash, signed FROM delivery_events WHERE payment_id = ? ORDER BY received_at, rowid").all(p.id) as
+      { hash: string; signed: string }[]).map(d => ({ hash: d.hash, signed: JSON.parse(d.signed) as Signed<DeliveryEvent> }));
+    const approval = approvalOf(p.id);
+    const approved = !!approval?.approved_at && (JSON.parse(approval.grant_json) as ApprovalGrant).cart_hash === p.cart_hash;
+
+    const signatures_ok = hashOf(rule) === rule_hash && hashOf(cart) === p.cart_hash && receipts.at(-1)?.payload.state === p.state
+      && receipts.every(r => r.signer === "bank" && verify(r, "qedi/receipt/v1", bankPublicKey) && r.payload.payment_id === p.id
+        && r.payload.cart_hash === p.cart_hash && r.payload.rule_hash === rule_hash && r.payload.amount_tetri === p.amount_tetri)
+      && deliveries.every(d => d.signed.signer === p.shop_id && d.signed.payload.payment_id === p.id
+        && verify(d.signed, "qedi/delivery/v1", shopPublicKey(p.shop_id!)));
+
+    // The worst answer across the payment's receipts decides.
+    const ORDER: DisputeFacts["seal"][] = ["matches", "pending", "unreadable", "mismatch"];
+    let seal: DisputeFacts["seal"] = "matches";
+    const txs = new Set<string>();
+    for (const r of receipts) {
+      let found: DisputeFacts["seal"];
+      try {
+        const v = await verifyReceipt(r.payload.id);
+        if (v.solana_tx) txs.add(v.solana_tx);
+        found = !v.merkle_root ? "pending" : v.ok ? "matches" : "mismatch";
+      } catch {
+        found = "unreadable";
+      }
+      if (ORDER.indexOf(found) > ORDER.indexOf(seal)) seal = found;
+    }
+
+    // ponytail: budgets and the task cap aren't re-checked, since they depend on every payment before this one. Replay the ledger if disputes need it.
+    const outside_rule: ReasonCode[] = [...ruleReasons(rule, cart)];
+    if (!(Date.parse(p.created_at) < Date.parse(rule.expires_at))) outside_rule.push("KEY_EXPIRED");
+    if (cart.delivery_ref !== DELIVERY_REF) outside_rule.push("DELIVERY_MISMATCH");
+    if (p.amount_tetri !== cart.total_tetri || cart.total_tetri !== subtotal(cart) + cart.fees_tetri) outside_rule.push("AMOUNT_MISMATCH");
+
+    const facts: DisputeFacts = { signatures_ok, seal, outside_rule, approved, deliveries: deliveries.map(d => d.signed.payload.kind) };
+    const evidence = [
+      rule.id, `rule_hash:${rule_hash}`, cart.id, `cart_hash:${p.cart_hash}`, ...(approved ? [approval!.id] : []),
+      ...receipts.map(r => r.payload.id), ...deliveries.map(d => `delivery:${d.signed.payload.kind}:${d.hash}`),
+      ...[...txs].map(tx => `solana_tx:${tx}`),
+    ];
+    return { facts, evidence };
+  }
+
+  // POST /api/disputes: the customer's complaint about a held or captured payment. The table recommends;
+  // nothing moves until an analyst confirms. One dispute per payment.
+  async function fileDispute(body: unknown): Promise<DisputeDecision> {
+    const parsed = DisputeInput.safeParse(body);
+    if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
+    const { payment_id, text } = parsed.data;
+    const p = getPayment(payment_id);
+    if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
+    if (p.state !== "held" && p.state !== "captured") throw new BankError(409, "NOT_DISPUTABLE", "Only a held or captured payment can be disputed");
+    const disputed = () => db.prepare("SELECT 1 FROM disputes WHERE payment_id = ?").get(p.id);
+    if (disputed()) throw new BankError(409, "DISPUTE_EXISTS", "This payment already has a dispute");
+    const { facts, evidence } = await gatherDispute(p);
+    const { outcome, why } = recommend(facts);
+    const pendingSeal = facts.seal === "pending" ? " The receipts aren't sealed on Solana yet, so only the bank's signatures vouch for them." : "";
+    const d: DisputeDecision = { id: newId("disp"), payment_id: p.id, outcome, status: "recommended", reasoning: why + pendingSeal, evidence };
+    return inTx(() => {
+      if (disputed()) throw new BankError(409, "DISPUTE_EXISTS", "This payment already has a dispute");
+      db.prepare("INSERT INTO disputes (id, payment_id, text, json, created_at) VALUES (?, ?, ?, ?, ?)").run(d.id, p.id, text, JSON.stringify(d), iso());
+      audit("dispute.recommended", d.id, undefined, { payment_id: p.id, outcome });
+      return d;
+    });
+  }
+
+  // POST /api/disputes/:id/confirm: the analyst's answer, once. A confirmed refund outcome cancels the hold or
+  // refunds the capture at TBC first, so the budget comes back; the dispute closes only once TBC confirms.
+  // ponytail: "shop refunds" and "Qedi refunds" both go back through TBC; who bears the cost is settled outside the demo.
+  const deciding = new Set<string>();
+  async function confirmDispute(disputeId: string, body: unknown): Promise<DisputeDecision> {
+    const parsed = ConfirmInput.safeParse(body);
+    if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
+    const { confirm } = parsed.data;
+    const row = disputeOf(disputeId);
+    if (!row) throw new BankError(404, "NOT_FOUND", "Unknown dispute");
+    const d = JSON.parse(row.json) as DisputeDecision;
+    if (d.status !== "recommended" || deciding.has(d.id)) throw new BankError(409, "DISPUTE_CLOSED", "This dispute was already answered");
+    deciding.add(d.id);
+    try {
+      if (confirm && (d.outcome === "shop_refunds" || d.outcome === "operator_error")) {
+        const p = getPayment(d.payment_id)!;
+        if (p.state === "held") await changeHold(p.id, "cancel");
+        else if (p.state === "captured") await changeHold(p.id, "refund");
+        // released or refunded meanwhile: the money is already back
+      }
+      return inTx(() => {
+        const next: DisputeDecision = { ...d, status: confirm ? "confirmed" : "rejected" };
+        db.prepare("UPDATE disputes SET json = ? WHERE id = ?").run(JSON.stringify(next), d.id);
+        audit("dispute.confirmed", d.id, undefined, { payment_id: d.payment_id, outcome: d.outcome, status: next.status });
+        return next;
+      });
+    } finally {
+      deciding.delete(d.id);
+    }
+  }
+
+  // GET /api/disputes: the console's queue, newest first, with the customer's words.
+  function listDisputes() {
+    return (db.prepare("SELECT * FROM disputes ORDER BY created_at DESC, rowid DESC").all() as DisputeRow[])
+      .map(r => ({ ...JSON.parse(r.json) as DisputeDecision, text: r.text, created_at: r.created_at }));
+  }
+
+  const maskRule =(rule: Rule): Rule => rule.funding.kind === "tbc_saved_card"
     ? { ...rule, funding: { ...rule.funding, rec_id: "…" + rule.funding.rec_id.slice(-4) } }
     : rule;
 
@@ -752,7 +949,30 @@ export function createBank(deps: BankDeps) {
     if (!key) throw new BankError(401, "KEY_UNKNOWN", "Unknown agent key");
     const { rule } = ruleOf(key);
     const summary = (db.prepare("SELECT summary FROM rules WHERE id = ?").get(rule.id) as { summary: string }).summary;
-    return { summary, remaining: remaining(rule), shops: rule.shops.filter(s => !isFlagged(s)), expires_at: rule.expires_at };
+    const t = taskOf(key.id, now());
+    const task = t && {
+      max_tetri: t.task.max_tetri, remaining_tetri: Math.max(0, t.task.max_tetri - t.used),
+      ...(t.task.categories ? { categories: t.task.categories } : {}), expires_at: t.task.expires_at,
+    };
+    return { summary, remaining: remaining(rule), shops: rule.shops.filter(s => !isFlagged(s)), expires_at: rule.expires_at, ...(task ? { task } : {}) };
+  }
+
+  // POST /api/tasks: the customer's cap for one task, on their active key. It only narrows the rule, so no passkey.
+  // A new task replaces the last one and counts from zero.
+  function setTask(body: unknown) {
+    const parsed = TaskInput.safeParse(body);
+    if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
+    const { max_tetri, categories, expires_at } = parsed.data;
+    if (!(Date.parse(expires_at) > now().getTime())) throw new BankError(400, "INVALID_REQUEST", "expires_at must be in the future");
+    inTx(() => {
+      const key = db.prepare("SELECT * FROM keys WHERE customer_id = ? AND status = 'active'").get(CUSTOMER_ID) as KeyRow | undefined;
+      if (!key) throw new BankError(409, "NO_ACTIVE_KEY", "There's no active agent key to set a task for");
+      const task: TaskCap = { key_id: key.id, max_tetri, ...(categories ? { categories } : {}), expires_at };
+      const { n } = db.prepare("SELECT COALESCE(MAX(rowid), 0) AS n FROM payments").get() as { n: number };
+      db.prepare("INSERT OR REPLACE INTO tasks (key_id, json, after_rowid) VALUES (?, ?, ?)").run(key.id, JSON.stringify(task), n);
+      audit("task.set", key.id, undefined, { max_tetri, ...(categories ? { categories } : {}), expires_at });
+    });
+    return { ok: true };
   }
 
   async function searchProducts(keyId: string, q: { query: string; category?: Category; max_price_tetri?: number }) {
@@ -803,9 +1023,9 @@ export function createBank(deps: BankDeps) {
   recover();
 
   return {
-    draft, createRule, confirmRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, searchProducts, createCart,
+    draft, createRule, confirmRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, setTask, searchProducts, createCart,
     requestPayment, reserve, submit, paymentStatus, reconcile, reconcileChecked, listPayments,
     cancelHold: (paymentId: string) => changeHold(paymentId, "cancel"), shopEvent, webauthn,
-    flagShop, unflagShop, listShops, onEvent, recentEvents,
+    flagShop, unflagShop, listShops, sealNow, verifyReceipt, fileDispute, confirmDispute, listDisputes, onEvent, recentEvents,
   };
 }

@@ -31,7 +31,7 @@ export function registerHackathon(app: FastifyInstance, bank: Bank, deps: BankDe
     deps.db.prepare('DELETE FROM demo_card').run(); return { ok: true, stopped_keys };
   });
   app.get('/api/demo', async () => ({ simulator, model: process.env.AGENT_MODE === 'fixture' ? 'fixture' : 'claude-opus-5-5', confirmation: demoConfirmation && !hasPasskey() ? 'demo-button' : 'passkey' }));
-  app.get('/api/receipts/:id/verify', async req => {
+  app.get('/api/demo/receipts/:id/verify', async req => {
     const id = (req.params as { id: string }).id;
     const row = deps.db.prepare('SELECT signed,payment_id FROM receipts WHERE id=?').get(id) as { signed: string; payment_id: string } | undefined;
     if (!row) throw new BankError(404, 'NOT_FOUND', 'Unknown receipt');

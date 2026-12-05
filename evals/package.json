@@ -3,7 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx src/index.ts",
-    "check": "tsc --noEmit -p ."
+    "start": "tsx --env-file-if-exists=../.env src/index.ts",
+    "check": "tsc --noEmit -p . && tsx --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@qedi/shared": "*",
+    "zod": "^4.6.7"
   }
 }

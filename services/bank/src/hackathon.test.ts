@@ -45,7 +45,9 @@ test('receipt endpoint verifies the bank signature and payment/cart binding; tam
     const decision=await bank.requestPayment(grant.key_id,k.request(k.makeCart([item('food',9600)])));
     const payment=bank.listPayments().find(p=>p.id===decision.payment_id)!;
     const receipt=payment.receipts.at(-1)!;
-    const read=()=>app.inject({method:'GET',url:`/api/receipts/${receipt.payload.id}/verify`});
+    const read=()=>app.inject({method:'GET',url:`/api/demo/receipts/${receipt.payload.id}/verify`});
+    const seal=(await app.inject(`/api/receipts/${receipt.payload.id}/verify`)).json();
+    assert.deepEqual(seal,{ok:false,merkle_root:null,solana_tx:null,seal:'pending'},'the canonical seal route remains owned by the bank');
     const valid=(await read()).json();
     assert.equal(valid.ok,true); assert.equal(valid.signature_valid,true); assert.equal(valid.binding_valid,true);
     assert.equal(valid.seal,'pending'); assert.equal(valid.solana_tx,'');

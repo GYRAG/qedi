@@ -9,4 +9,7 @@ export const api: QediApi = import.meta.env.VITE_QEDI_API === "mock" ? createMoc
 /** Passkey confirmations, falling back to a confirm button while the bank has no WebAuthn routes. */
 export const passkeys = createPasskeyGate(api, () => api.mode === "live" && passkeyRegistered());
 
+/** Passkey confirmations, falling back to a confirm button while the bank has no WebAuthn routes. */
+export const passkeys = createPasskeyGate(api, () => api.mode === "live" && passkeyRegistered());
+
 export * from "./types";

@@ -107,8 +107,8 @@ export interface RevokeResult {
 export interface SealCheck {
   receipt?: Signed<Receipt>; public_key?: string; signature_valid?: boolean; binding_valid?: boolean; browser_valid?: boolean;
   ok: boolean;
-  merkle_root: string;
-  solana_tx: string;
+  merkle_root: string | null;
+  solana_tx: string | null;
   seal: "pending" | "finalized";
 }
 

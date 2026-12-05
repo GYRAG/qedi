@@ -102,3 +102,13 @@ Anthropic tool-use IDs; the next `model_request.tool_results` contains their mat
 `mcp_request` / `mcp_response` share trace ID and JSON-RPC ID and name the actual `/mcp` URL.
 Correlate `create_cart`/`create_checkout` product/quantity, persisted cart/payment/receipt,
 and `rail_call`. Model text alone is not proof of MCP or a provider dispatch.
+
+## Compatibility with the merged bank
+
+The normal `/api/receipts/:id/verify` remains Gari's Solana seal verification route. The
+integration's `/api/demo/receipts/:id/verify` supplies local Ed25519 signature and cart/payment
+binding evidence. The browser checks the signature independently and presents it separately
+from the canonical seal result: an unsealed receipt stays pending, even with a valid signature.
+`--demo-confirmation` and `--fixture` suppress the normal startup Devnet sealer for this local
+rehearsal; normal startup without these demo modes retains the owner's sealer. No Solana
+transaction, TBC sandbox or real delivery is claimed by this script.

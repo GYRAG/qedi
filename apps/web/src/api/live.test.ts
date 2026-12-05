@@ -68,3 +68,27 @@ test("the agent's refusals before the stream keep their codes", async () => {
   respond(409, { error: { code: "BUSY", message: "busy" } });
   await assert.rejects(liveApi.resetChat(), (err: unknown) => err instanceof ApiError && err.code === "BUSY");
 });
+
+
+test("local signature proof cannot overwrite the bank's pending seal result", async () => {
+  const paths: string[] = [];
+  globalThis.fetch = async (url) => {
+    paths.push(String(url));
+    const body = String(url).startsWith("/api/demo/")
+      ? { ok: true, signature_valid: true, binding_valid: true, seal: "pending" }
+      : String(url) === "/api/payments" ? [] : { ok: false, merkle_root: null, solana_tx: null, seal: "pending" };
+    return Response.json(body);
+  };
+  const result = await liveApi.verifyReceipt("rcpt_test");
+  assert.deepEqual(paths, ["/api/receipts/rcpt_test/verify", "/api/demo/receipts/rcpt_test/verify", "/api/payments"]);
+  assert.equal(result.ok, false);
+  assert.equal(result.seal, "pending");
+  assert.equal(result.browser_valid, false, "missing signature evidence must not pass browser verification");
+});
+
+test("a bank without demo evidence still returns its canonical seal result", async () => {
+  const seal = { ok: false, merkle_root: null, solana_tx: null, seal: "pending" };
+  globalThis.fetch = async (url) => String(url).startsWith("/api/demo/")
+    ? Response.json({ message: "Route not found" }, { status: 404 }) : Response.json(seal);
+  assert.deepEqual(await liveApi.verifyReceipt("rcpt_test"), seal);
+});

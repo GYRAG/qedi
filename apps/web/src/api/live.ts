@@ -92,8 +92,17 @@ export const liveApi: QediApi = {
   cancelHold: (paymentId) => post(`/api/payments/${encodeURIComponent(paymentId)}/cancel`),
   fileDispute: (body) => post("/api/disputes", body),
   async verifyReceipt(receiptId) {
-    const v = await get<import('./types').SealCheck>(`/api/receipts/${encodeURIComponent(receiptId)}/verify`);
-    return {...v,browser_valid:await verifyBrowserReceipt(v,await liveApi.listPayments())};
+    const id = encodeURIComponent(receiptId);
+    // The normal bank route verifies the seal. Demo signature evidence is separate:
+    // a valid signature does not make an unsealed receipt finalized.
+    const seal = await get<import('./types').SealCheck>(`/api/receipts/${id}/verify`);
+    try {
+      const proof = await get<import('./types').SealCheck>(`/api/demo/receipts/${id}/verify`);
+      return {...proof, ...seal, browser_valid: await verifyBrowserReceipt(proof, await liveApi.listPayments())};
+    } catch (error) {
+      if (error instanceof ApiError && error.code === NOT_AVAILABLE) return seal;
+      throw error;
+    }
   },
 
   watchEvents(onEvent, onConnection) {

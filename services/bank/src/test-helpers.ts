@@ -1,9 +1,11 @@
 // Test fixtures: in-memory database, throwaway Ed25519 keys, a fake shop and a fake rail.
+import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID, type KeyObject } from "node:crypto";
 import {
   DELIVERY_REF, newId, publicKeyToB64u, sign,
   type Cart, type CartItem, type PaymentRequest, type Rule, type Signed,
 } from "@qedi/shared/node";
+import { MEMO_PATTERN } from "@qedi/seal";
 import { createBank, type BankDeps } from "./bank";
 import { openDb } from "./db";
 import type { HoldResult, ShopClient } from "./ports";
@@ -27,7 +29,7 @@ export const baseRule = {
 
 const CATALOG: Record<string, CartItem> = { milk: { ...item("food", 450), product_id: "milk", name: "რძე" } };
 
-export function makeDeps(opts: Pick<BankDeps, "railTimeoutMs" | "savedCard" | "ruleModel"> & { shopPublicKey?: () => KeyObject } = {}) {
+export function makeDeps(opts: Pick<BankDeps, "railTimeoutMs" | "savedCard" | "ruleModel" | "chain"> & { shopPublicKey?: () => KeyObject } = {}) {
   const shopKeys = generateKeyPairSync("ed25519");
   const agentKeys = generateKeyPairSync("ed25519");
   const bankKeys = generateKeyPairSync("ed25519");
@@ -91,7 +93,7 @@ export function makeDeps(opts: Pick<BankDeps, "railTimeoutMs" | "savedCard" | "r
   const deps: BankDeps = {
     db: openDb(":memory:"), rail, shops, bankPrivateKey: bankKeys.privateKey,
     shopPublicKey: opts.shopPublicKey ?? (() => shopKeys.publicKey), now: () => clock, railTimeoutMs: opts.railTimeoutMs,
-    savedCard: opts.savedCard, ruleModel: opts.ruleModel,
+    savedCard: opts.savedCard, ruleModel: opts.ruleModel, chain: opts.chain,
   };
   return {
     deps, rail, shops, makeCart, request,
@@ -108,3 +110,20 @@ export function setup(opts: Parameters<typeof makeDeps>[0] & { rule?: Partial<Re
   const { key_id, secret } = bank.createRule({ rule: { ...baseRule, ...opts.rule }, agent_id: "agent_demo", agent_public_key: k.agentPublicKey });
   return { ...k, bank, key_id, secret, pay: (r: Signed<PaymentRequest>) => bank.requestPayment(key_id, r) };
 }
+
+// MOCK: a chain in memory. Real: Solana devnet (@qedi/seal/devnet).
+export function fakeChain() {
+  const txs = new Map<string, { memo: string; finalized: boolean }>();
+  return {
+    txs, failNext: false,
+    async write(memo: string) {
+      if (this.failNext) { this.failNext = false; throw new Error("devnet unreachable"); }
+      assert.match(memo, MEMO_PATTERN);
+      const tx = `tx_${txs.size + 1}`;
+      txs.set(tx, { memo, finalized: false });
+      return tx;
+    },
+    async read(tx: string) { return txs.get(tx); },
+  };
+}
+
