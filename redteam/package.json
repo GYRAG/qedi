@@ -4,6 +4,6 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/index.ts",
-    "check": "tsc --noEmit -p ."
+    "check": "tsc --noEmit -p . && tsx --test \"src/**/*.test.ts\""
   }
 }
