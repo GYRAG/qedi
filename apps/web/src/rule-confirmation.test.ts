@@ -15,10 +15,10 @@ test("accepted methods survive reload and later enrollment does not rewrite an o
   await createConfirmedRule({ mode: "live", createRule: async () => created("demo") }, body, store);
   store.setItem("qedi.passkey.registered", "1");
   await createConfirmedRule({ mode: "live", createRule: async () => created("signed") }, { ...body, assertion: { id: "test" } }, store);
-  assert.equal(ruleConfirmation("demo", store), "demo-button");
+  assert.equal(ruleConfirmation("demo", store), "button");
   assert.equal(ruleConfirmation("signed", store), "passkey");
   assert.equal(ruleConfirmation("older-or-other-browser", store), undefined);
-  assert.equal(store.getItem("qedi.rule-confirmation.signed"), "passkey");
+  assert.equal(store.getItem("qedi.rule.method.signed"), "passkey");
 });
 
 test("a rejected grant cannot leave a successful confirmation record; mock assertions are not passkeys", async () => {
@@ -26,7 +26,7 @@ test("a rejected grant cannot leave a successful confirmation record; mock asser
   await assert.rejects(createConfirmedRule({ mode: "live", createRule: async () => { throw new Error("BAD_ASSERTION"); } }, { ...body, assertion: {} }, store));
   assert.equal(ruleConfirmation("signed", store), undefined);
   await createConfirmedRule({ mode: "mock", createRule: async () => created("preview") }, { ...body, assertion: {} }, store);
-  assert.equal(ruleConfirmation("preview", store), "demo-button");
+  assert.equal(ruleConfirmation("preview", store), "demo");
 });
 
 test("unavailable or malformed local evidence stays unknown without losing an issued key", async () => {

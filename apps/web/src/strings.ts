@@ -34,6 +34,10 @@ export const t = {
     confirmPlain: "დადასტურება",
     fallback: "ამ დემოში passkey არ მოწმდება. ეს ღილაკი ადასტურებს Qedi-ის წესს და არ არის ბანკის თანხმობა გადახდაზე.",
     fallbackChip: "passkey-ის გარეშე",
+    // The bank refused the confirmation; pressing the button again asks for a fresh one.
+    required: "ბანკი ამ ნაბიჯზე passkey-ს ითხოვს. დაადასტურე ხელახლა.",
+    invalid: "დადასტურება ვერ შემოწმდა: ის ერთჯერადია და 5 წუთი მოქმედებს. დაადასტურე ხელახლა.",
+    cancelled: "Passkey-ის ფანჯარა დაიხურა ან დრო ამოიწურა. სცადე ხელახლა.",
   },
 
   budget: {
@@ -90,9 +94,10 @@ export const t = {
     heading: "აგენტის გასაღები",
     active: "აქტიური",
     revoked: "გაუქმებული",
-    issued: (date: string, method?: "passkey" | "demo-button") => `გაიცა ${date} · ${
-      method === "passkey" ? "დადასტურდა passkey-ით" : method === "demo-button" ? "დადასტურდა სატესტო ღილაკით" : "დადასტურების მეთოდი არ არის შენახული"
-    }`,
+    // Names only the method this browser saw confirm this rule; nothing when it doesn't know.
+    issued: (date: string, method?: "passkey" | "button" | "demo") =>
+      `გაიცა ${date}` +
+      (method === "passkey" ? " · დადასტურდა passkey-ით" : method === "button" ? " · დადასტურდა ღილაკით" : method === "demo" ? " · დემო დადასტურება" : ""),
     revokedAt: (date: string) => `გაუქმდა ${date}`,
     revoke: "გასაღების გაუქმება",
     revokeTitle: "გავაუქმოთ აგენტის გასაღები?",

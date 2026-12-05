@@ -110,9 +110,9 @@ test("a reason code this app doesn't know yet shows as itself", () => {
 
 
 test("rule issuance names only the confirmation recorded for that grant", () => {
-  assert.match(t.key.issued("today", "demo-button"), /სატესტო ღილაკით/);
-  assert.doesNotMatch(t.key.issued("today", "demo-button"), /passkey-ით/);
+  assert.match(t.key.issued("today", "button"), /დადასტურდა ღილაკით/);
+  assert.doesNotMatch(t.key.issued("today", "button"), /passkey-ით/);
   assert.match(t.key.issued("today", "passkey"), /დადასტურდა passkey-ით/);
   assert.doesNotMatch(t.key.issued("today"), /დადასტურდა passkey-ით/);
-  assert.match(t.key.issued("today"), /მეთოდი არ არის შენახული/);
+  assert.equal(t.key.issued("today"), "გაიცა today");
 });

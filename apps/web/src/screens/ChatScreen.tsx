@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { api, ApiError, type PaymentView, type RuleView } from "../api";
-import { applyEvent, endTurn, type ChatItem, type ChatTurn } from "../chat";
+import { applyEvent, endTurn, movedOn, type ChatItem, type ChatTurn } from "../chat";
 import { Button, ErrorText, Icon, Notice, errorText, useAction, useLoad } from "../components/ui";
 import { CartBreakdown } from "../components/PaymentSummary";
 import { RepeatOutcome, AnswerText } from "../components/ChatOutcome";
@@ -146,7 +146,7 @@ export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => v
 
 function Turn({ turn, payments, rules, repeated }: { turn: ChatTurn; payments: PaymentView[]; rules: RuleView[]; repeated: boolean }) {
   const hasPayment = turn.items.some(item => item.kind === "decision" && payments.some(p => p.id === item.decision.payment_id));
-  const historical = turn.items.some(item => item.kind === "decision" && payments.some(p => p.id === item.decision.payment_id && p.state !== stateOf(item.decision.status)));
+  const historical = turn.items.some(item => item.kind === "decision" && payments.some(p => p.id === item.decision.payment_id && movedOn(item.decision.status, p.state)));
   return (
     <li className="chat-turn">
       <p className="chat-you">
@@ -196,7 +196,7 @@ function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
       const d = item.decision;
       const view = decisionView(d);
       const payment = payments.find((p) => p.id === d.payment_id);
-      const now = payment && payment.state !== stateOf(d.status) && !(d.status === "declined" && payment.state === "released") ? paymentStatus(payment) : undefined;
+      const now = payment && movedOn(d.status, payment.state) ? paymentStatus(payment) : undefined;
       const shown = payment ? paymentStatus(payment) : view;
       return (
         <section className="chat-decision" data-tone={shown.tone} data-state={payment?.state}>
@@ -233,7 +233,3 @@ function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
     }
   }
 }
-
-/** The payment state a decision implies when it's made, to tell when the payment has moved on since. */
-const stateOf = (status: "approved" | "pending_approval" | "declined" | "unknown") =>
-  status === "approved" ? "held" : status;

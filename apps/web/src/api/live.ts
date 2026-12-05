@@ -8,6 +8,7 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
 import { isChatEvent } from "../chat";
+import { passkeyAssertion, type PasskeyClient } from "../passkey";
 import { readEvents } from "./sse";
 import type { AuditEvent } from "@qedi/shared";
 import { ApiError, NOT_AVAILABLE, type QediApi } from "./types";
@@ -16,7 +17,7 @@ function errorOf(res: Response, data: unknown, label: string): ApiError {
   const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
   // A 404 without the bank's { error: { code } } body means the route itself isn't there yet
   // (Fastify's own 404). The screens say "not available yet" rather than show empty data.
-  // TODO(bank): cards, approvals, cancel, disputes, receipt checks and WebAuthn.
+  // TODO(bank): the card routes (/api/cards*) are the ones still missing.
   if (res.status === 404 && typeof err?.code !== "string") return new ApiError(NOT_AVAILABLE, label);
   return new ApiError(err?.code ?? `HTTP_${res.status}`, err?.message ?? res.statusText);
 }
@@ -38,21 +39,21 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
 const get = <T>(path: string) => call<T>("GET", path);
 const post = <T>(path: string, body: unknown = {}) => call<T>("POST", path, body);
 
-// The bank has no "is a passkey registered?" route yet, so the browser remembers that it
-// registered one. Clearing site data means registering again.
+// The bank has no "is a passkey registered?" route, so the browser remembers that it registered one.
+// When this flag and the bank disagree, passkeyAssertion (src/passkey.ts) sets it right.
 const PASSKEY_FLAG = "qedi.passkey.registered";
 
 export const passkeyRegistered = (): boolean => localStorage.getItem(PASSKEY_FLAG) === "1";
 
-async function ensurePasskey(): Promise<void> {
-  if (passkeyRegistered()) return;
-  let optionsJSON: PublicKeyCredentialCreationOptionsJSON;
-  try { optionsJSON = await post<PublicKeyCredentialCreationOptionsJSON>("/api/webauthn/register/options"); }
-  catch(e) { if(e instanceof ApiError && e.code==='PASSKEY_EXISTS'){localStorage.setItem(PASSKEY_FLAG,'1');return;} throw e; }
-  const response = await startRegistration({ optionsJSON });
-  await post("/api/webauthn/register/verify", response);
-  localStorage.setItem(PASSKEY_FLAG, "1");
-}
+const passkeyClient: PasskeyClient = {
+  post,
+  create: (options) => startRegistration({ optionsJSON: options as PublicKeyCredentialCreationOptionsJSON }),
+  get: (options) => startAuthentication({ optionsJSON: options as PublicKeyCredentialRequestOptionsJSON }),
+  flag: {
+    get: passkeyRegistered,
+    set: (on) => (on ? localStorage.setItem(PASSKEY_FLAG, "1") : localStorage.removeItem(PASSKEY_FLAG)),
+  },
+};
 
 export const liveApi: QediApi = {
   mode: "live",
@@ -63,13 +64,7 @@ export const liveApi: QediApi = {
 
   draftRule: (text) => post("/api/rules/draft", { text }),
   agentIdentity: () => get("/agent/identity"),
-  async confirmWithPasskey(purpose, hash) {
-    await ensurePasskey();
-    let optionsJSON: PublicKeyCredentialRequestOptionsJSON;
-    try { optionsJSON = await post<PublicKeyCredentialRequestOptionsJSON>("/api/webauthn/sign/options", { purpose, hash }); }
-    catch(e) { if(!(e instanceof ApiError) || e.code!=='NO_PASSKEY')throw e;localStorage.removeItem(PASSKEY_FLAG);await ensurePasskey();optionsJSON=await post<PublicKeyCredentialRequestOptionsJSON>("/api/webauthn/sign/options",{purpose,hash}); }
-    return startAuthentication({ optionsJSON });
-  },
+  confirmWithPasskey: (purpose, hash) => passkeyAssertion(passkeyClient, purpose, hash),
   createRule: (body) => post("/api/rules", body),
   handKeyToAgent: (body) => post("/agent/key", body),
   listRules: () => get("/api/rules"),
