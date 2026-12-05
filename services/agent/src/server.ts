@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import Fastify from "fastify";
 import { connectBank, type BankTools } from "./bank-client.js";
 import { newState, realModel, runAgent, type AgentEvent, type CallModel } from "./agent.js";
@@ -55,6 +56,6 @@ export function buildApp(deps: { model?: CallModel; connect?: (secret: string) =
   return app;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   buildApp().listen({ port: PORTS.agent, host: "127.0.0.1" }).then(() => console.log(`demo agent on :${PORTS.agent}`));
 }
