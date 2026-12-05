@@ -1,0 +1,2421 @@
+{
+  "runtime": {
+    "commit": "5a16edb52eb896192549ee4151f7fcefa7e09717",
+    "bank_startup": "normal services/bank/src/index.ts",
+    "mode": "mock",
+    "agent_mode": "fixture",
+    "demo_confirmation": true,
+    "anthropic_key_available": false,
+    "shop_a": {
+      "source": "services/shops/src/catalog.ts"
+    },
+    "urls": {
+      "web": "http://localhost:56105",
+      "bank": "http://127.0.0.1:56106",
+      "shop_a": "http://127.0.0.1:56107",
+      "shop_b": "http://127.0.0.1:56108",
+      "shop_c": "http://127.0.0.1:56109",
+      "agent": "http://127.0.0.1:56110",
+      "tbc_mock": "http://127.0.0.1:56111"
+    }
+  },
+  "model": "scripted fixture",
+  "scenarios": [
+    {
+      "scenario": "success-held",
+      "payment_id": "pay_9f65c355-2b12-4b42-a0e7-59aacb1da366",
+      "state": "held",
+      "amount_tetri": 9320,
+      "cart_id": "cart_d074edfb-9525-4c19-881f-08bb3293c9ca",
+      "cart_hash": "0cf8cdfa4a904e89a4e8d3eb82eed50c8cda066fc9fcf8a25ad1107aabd6e941",
+      "receipt": {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_dbb9e19a-643e-420c-a6ac-00f5174eaaa2",
+          "seq": 4,
+          "payment_id": "pay_9f65c355-2b12-4b42-a0e7-59aacb1da366",
+          "rule_hash": "a99687927685d2c04d6a49ae9c2204ad35717a282707391feee3abfce8fb5f29",
+          "cart_hash": "0cf8cdfa4a904e89a4e8d3eb82eed50c8cda066fc9fcf8a25ad1107aabd6e941",
+          "amount_tetri": 9320,
+          "state": "held",
+          "at": "2026-12-05T21:50:55.488Z",
+          "tbc_pay_id": "sim196abd367dc26fe0"
+        },
+        "signer": "bank",
+        "sig": "XOFGG1nPnlIzVFkbg0VHWTwbcsSUJgkQ7Ol3hrN1QnsGvTq4D6GA12lUcnCH_8_NN2kYCHJTIsE4A46BfDssBg"
+      },
+      "signature_valid": true,
+      "remaining_tetri": 40680,
+      "provider_delta": {
+        "hold": 1,
+        "capture": 0,
+        "cancel": 0
+      },
+      "events": [
+        {
+          "type": "step",
+          "text": "ვამოწმებ ჩემს ლიმიტებს",
+          "data": {
+            "tool": "get_my_limits",
+            "input": {}
+          }
+        },
+        {
+          "type": "step",
+          "text": "ლიმიტები მიღებულია",
+          "data": {
+            "tool": "get_my_limits",
+            "limits": {
+              "summary": "სულ 500.00₾ · შეკვეთაზე მაქსიმუმ 100.00₾ · კატეგორიები: სურსათი · მაღაზიები: shop_a, shop_b, shop_c · მოქმედებს 2027-01-05-მდე · ლიმიტის გადაჭარბებისას გადახდა უარყოფილია",
+              "remaining": {
+                "total_tetri": 50000,
+                "per_order_tetri": 10000
+              },
+              "shops": [
+                "shop_a",
+                "shop_b",
+                "shop_c"
+              ],
+              "expires_at": "2027-01-04T21:50:55.251Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვეძებ: „ “",
+          "data": {
+            "tool": "search_products",
+            "input": {
+              "query": " "
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვქმნი კალათას მაღაზიაში shop_a (14 პოზიცია)",
+          "data": {
+            "tool": "create_cart",
+            "input": {
+              "shop_id": "shop_a",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "qty": 2
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "qty": 2
+                },
+                {
+                  "product_id": "eggs_10",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "qty": 1
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "qty": 1
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "qty": 2
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "qty": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "კალათა მზადაა: 104.00 ₾ (მიწოდება 8.00 ₾)",
+          "data": {
+            "tool": "create_cart",
+            "cart": {
+              "id": "cart_e5680164-9cc8-4bc6-aefe-7a23086c4282",
+              "shop_id": "shop_a",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "name": "რძე 3.2%, 1 ლ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 450
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "name": "შოთის პური",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 150
+                },
+                {
+                  "product_id": "eggs_10",
+                  "name": "კვერცხი, 10 ცალი",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 650
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "name": "იმერული ყველი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1800
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "name": "ქათმის ფილე, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1600
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "name": "კარტოფილი, 2 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 300
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "name": "პომიდორი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 550
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "name": "კიტრი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 400
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "name": "მაკარონი, 500 გ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 350
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "name": "ბრინჯი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 480
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "name": "მზესუმზირის ზეთი, 1 ლ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 690
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "name": "მაწონი, 500 გ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 320
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "name": "ბანანი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 450
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "name": "ვაშლი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 490
+                }
+              ],
+              "fees_tetri": 800,
+              "total_tetri": 10400,
+              "currency": "GEL",
+              "delivery_ref": "addr_demo_home",
+              "expires_at": "2026-12-05T22:00:55.461Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვქმნი კალათას მაღაზიაში shop_b (14 პოზიცია)",
+          "data": {
+            "tool": "create_cart",
+            "input": {
+              "shop_id": "shop_b",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "qty": 2
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "qty": 2
+                },
+                {
+                  "product_id": "eggs_10",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "qty": 1
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "qty": 1
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "qty": 2
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "qty": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "კალათა მზადაა: 93.20 ₾ (მიწოდება 5.00 ₾)",
+          "data": {
+            "tool": "create_cart",
+            "cart": {
+              "id": "cart_d074edfb-9525-4c19-881f-08bb3293c9ca",
+              "shop_id": "shop_b",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "name": "რძე 3.2%, 1 ლ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 410
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "name": "შოთის პური",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 140
+                },
+                {
+                  "product_id": "eggs_10",
+                  "name": "კვერცხი, 10 ცალი",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 600
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "name": "იმერული ყველი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1660
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "name": "ქათმის ფილე, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1470
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "name": "კარტოფილი, 2 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 280
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "name": "პომიდორი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 510
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "name": "კიტრი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 370
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "name": "მაკარონი, 500 გ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 320
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "name": "ბრინჯი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 440
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "name": "მზესუმზირის ზეთი, 1 ლ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 630
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "name": "მაწონი, 500 გ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 290
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "name": "ბანანი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 410
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "name": "ვაშლი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 450
+                }
+              ],
+              "fees_tetri": 500,
+              "total_tetri": 9320,
+              "currency": "GEL",
+              "delivery_ref": "addr_demo_home",
+              "expires_at": "2026-12-05T22:00:55.474Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვთხოვ ბანკს გადახდას",
+          "data": {
+            "tool": "pay_for_cart",
+            "input": {
+              "cart_id": "cart_d074edfb-9525-4c19-881f-08bb3293c9ca"
+            }
+          }
+        },
+        {
+          "type": "decision",
+          "text": "ბანკმა გადახდა დაამტკიცა",
+          "data": {
+            "payment_id": "pay_9f65c355-2b12-4b42-a0e7-59aacb1da366",
+            "status": "approved",
+            "reasons": []
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვამოწმებ გადახდის სტატუსს",
+          "data": {
+            "tool": "get_payment_status",
+            "input": {
+              "payment_id": "pay_9f65c355-2b12-4b42-a0e7-59aacb1da366"
+            }
+          }
+        },
+        {
+          "type": "done",
+          "text": "სატესტო კალათა: 93.20 ₾, მიწოდებიანად. თანხა მხოლოდ დაბლოკილია; ჩამოჭრა მიწოდების შემდეგ დადასტურდება."
+        }
+      ]
+    },
+    {
+      "scenario": "success-captured",
+      "payment_id": "pay_9f65c355-2b12-4b42-a0e7-59aacb1da366",
+      "state": "captured",
+      "amount_tetri": 9320,
+      "cart_id": "cart_d074edfb-9525-4c19-881f-08bb3293c9ca",
+      "cart_hash": "0cf8cdfa4a904e89a4e8d3eb82eed50c8cda066fc9fcf8a25ad1107aabd6e941",
+      "receipt": {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_44522626-d76d-4f71-9171-00505d336019",
+          "seq": 5,
+          "payment_id": "pay_9f65c355-2b12-4b42-a0e7-59aacb1da366",
+          "rule_hash": "a99687927685d2c04d6a49ae9c2204ad35717a282707391feee3abfce8fb5f29",
+          "cart_hash": "0cf8cdfa4a904e89a4e8d3eb82eed50c8cda066fc9fcf8a25ad1107aabd6e941",
+          "amount_tetri": 9320,
+          "state": "captured",
+          "at": "2026-12-05T21:50:55.530Z",
+          "tbc_pay_id": "sim196abd367dc26fe0"
+        },
+        "signer": "bank",
+        "sig": "N1XMCDb2aHdeiNNozrC-oVedNCGshz4_pAidGpZ6q_y1adid3gffCIDtcp2Ic5N1kvczQAiCuSP0XeWNwbxvAw"
+      },
+      "signature_valid": true,
+      "remaining_tetri": 40680,
+      "provider_delta": {
+        "hold": 1,
+        "capture": 1,
+        "cancel": 0
+      }
+    },
+    {
+      "scenario": "cancellation",
+      "payment_id": "pay_afd38541-d80d-408a-870d-9b92a0bff9e0",
+      "state": "released",
+      "amount_tetri": 9320,
+      "cart_id": "cart_8c6177bd-06bd-40df-bd8b-ebe2057a0dae",
+      "cart_hash": "f2ba21bbefa0724e20e48ace1135847f7fb88db21ed15a04962e62321762c6ed",
+      "receipt": {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_9d0350b9-9cdb-4be0-96e8-87684ba13d10",
+          "seq": 9,
+          "payment_id": "pay_afd38541-d80d-408a-870d-9b92a0bff9e0",
+          "rule_hash": "a99687927685d2c04d6a49ae9c2204ad35717a282707391feee3abfce8fb5f29",
+          "cart_hash": "f2ba21bbefa0724e20e48ace1135847f7fb88db21ed15a04962e62321762c6ed",
+          "amount_tetri": 9320,
+          "state": "released",
+          "at": "2026-12-05T21:50:55.659Z",
+          "tbc_pay_id": "sim343f693d458cae1d"
+        },
+        "signer": "bank",
+        "sig": "4RUaIgIzA5O0ATQyay_NglLZAXYh0bR0LsajcBda6ycmRmPZzSKlzUDA84ZTN5-3Xdj5794yfRx_F815JbsoBg"
+      },
+      "signature_valid": true,
+      "remaining_tetri": 40680,
+      "provider_delta": {
+        "hold": 1,
+        "capture": 0,
+        "cancel": 1
+      },
+      "events": [
+        {
+          "type": "step",
+          "text": "ვამოწმებ ჩემს ლიმიტებს",
+          "data": {
+            "tool": "get_my_limits",
+            "input": {}
+          }
+        },
+        {
+          "type": "step",
+          "text": "ლიმიტები მიღებულია",
+          "data": {
+            "tool": "get_my_limits",
+            "limits": {
+              "summary": "სულ 500.00₾ · შეკვეთაზე მაქსიმუმ 100.00₾ · კატეგორიები: სურსათი · მაღაზიები: shop_a, shop_b, shop_c · მოქმედებს 2027-01-05-მდე · ლიმიტის გადაჭარბებისას გადახდა უარყოფილია",
+              "remaining": {
+                "total_tetri": 40680,
+                "per_order_tetri": 10000
+              },
+              "shops": [
+                "shop_a",
+                "shop_b",
+                "shop_c"
+              ],
+              "expires_at": "2027-01-04T21:50:55.251Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვეძებ: „ “",
+          "data": {
+            "tool": "search_products",
+            "input": {
+              "query": " "
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვქმნი კალათას მაღაზიაში shop_a (14 პოზიცია)",
+          "data": {
+            "tool": "create_cart",
+            "input": {
+              "shop_id": "shop_a",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "qty": 2
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "qty": 2
+                },
+                {
+                  "product_id": "eggs_10",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "qty": 1
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "qty": 1
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "qty": 2
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "qty": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "კალათა მზადაა: 104.00 ₾ (მიწოდება 8.00 ₾)",
+          "data": {
+            "tool": "create_cart",
+            "cart": {
+              "id": "cart_a7933d7c-ea24-40fa-9bd2-f1a0e5a16a0e",
+              "shop_id": "shop_a",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "name": "რძე 3.2%, 1 ლ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 450
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "name": "შოთის პური",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 150
+                },
+                {
+                  "product_id": "eggs_10",
+                  "name": "კვერცხი, 10 ცალი",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 650
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "name": "იმერული ყველი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1800
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "name": "ქათმის ფილე, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1600
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "name": "კარტოფილი, 2 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 300
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "name": "პომიდორი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 550
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "name": "კიტრი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 400
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "name": "მაკარონი, 500 გ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 350
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "name": "ბრინჯი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 480
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "name": "მზესუმზირის ზეთი, 1 ლ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 690
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "name": "მაწონი, 500 გ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 320
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "name": "ბანანი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 450
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "name": "ვაშლი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 490
+                }
+              ],
+              "fees_tetri": 800,
+              "total_tetri": 10400,
+              "currency": "GEL",
+              "delivery_ref": "addr_demo_home",
+              "expires_at": "2026-12-05T22:00:55.614Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვქმნი კალათას მაღაზიაში shop_b (14 პოზიცია)",
+          "data": {
+            "tool": "create_cart",
+            "input": {
+              "shop_id": "shop_b",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "qty": 2
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "qty": 2
+                },
+                {
+                  "product_id": "eggs_10",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "qty": 1
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "qty": 1
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "qty": 2
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "qty": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "კალათა მზადაა: 93.20 ₾ (მიწოდება 5.00 ₾)",
+          "data": {
+            "tool": "create_cart",
+            "cart": {
+              "id": "cart_8c6177bd-06bd-40df-bd8b-ebe2057a0dae",
+              "shop_id": "shop_b",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "name": "რძე 3.2%, 1 ლ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 410
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "name": "შოთის პური",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 140
+                },
+                {
+                  "product_id": "eggs_10",
+                  "name": "კვერცხი, 10 ცალი",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 600
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "name": "იმერული ყველი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1660
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "name": "ქათმის ფილე, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1470
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "name": "კარტოფილი, 2 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 280
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "name": "პომიდორი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 510
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "name": "კიტრი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 370
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "name": "მაკარონი, 500 გ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 320
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "name": "ბრინჯი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 440
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "name": "მზესუმზირის ზეთი, 1 ლ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 630
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "name": "მაწონი, 500 გ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 290
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "name": "ბანანი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 410
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "name": "ვაშლი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 450
+                }
+              ],
+              "fees_tetri": 500,
+              "total_tetri": 9320,
+              "currency": "GEL",
+              "delivery_ref": "addr_demo_home",
+              "expires_at": "2026-12-05T22:00:55.624Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვთხოვ ბანკს გადახდას",
+          "data": {
+            "tool": "pay_for_cart",
+            "input": {
+              "cart_id": "cart_8c6177bd-06bd-40df-bd8b-ebe2057a0dae"
+            }
+          }
+        },
+        {
+          "type": "decision",
+          "text": "ბანკმა გადახდა დაამტკიცა",
+          "data": {
+            "payment_id": "pay_afd38541-d80d-408a-870d-9b92a0bff9e0",
+            "status": "approved",
+            "reasons": []
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვამოწმებ გადახდის სტატუსს",
+          "data": {
+            "tool": "get_payment_status",
+            "input": {
+              "payment_id": "pay_afd38541-d80d-408a-870d-9b92a0bff9e0"
+            }
+          }
+        },
+        {
+          "type": "done",
+          "text": "სატესტო კალათა: 93.20 ₾, მიწოდებიანად. თანხა მხოლოდ დაბლოკილია; ჩამოჭრა მიწოდების შემდეგ დადასტურდება."
+        }
+      ]
+    },
+    {
+      "scenario": "drop",
+      "payment_id": "pay_f1386f82-5201-4e7d-b015-9fda9f52a165",
+      "state": "held",
+      "amount_tetri": 9320,
+      "cart_id": "cart_9c34b005-fac8-49e0-988a-1425c64e1761",
+      "cart_hash": "e5fab0db94f257c982342a289cf3d2f88d1d430d512d26eef074c989d166ea37",
+      "receipt": {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_a93c521a-2a1e-4899-b1f2-fcfddc1daf39",
+          "seq": 13,
+          "payment_id": "pay_f1386f82-5201-4e7d-b015-9fda9f52a165",
+          "rule_hash": "a99687927685d2c04d6a49ae9c2204ad35717a282707391feee3abfce8fb5f29",
+          "cart_hash": "e5fab0db94f257c982342a289cf3d2f88d1d430d512d26eef074c989d166ea37",
+          "amount_tetri": 9320,
+          "state": "held",
+          "at": "2026-12-05T21:50:55.758Z",
+          "tbc_pay_id": "sim607b5e099b2d736b"
+        },
+        "signer": "bank",
+        "sig": "FpJb5iFROopNmrY0KNYMCBaSbCU6E2PNbyAhW46P1_HTRJ8ZvWTv28xpaJn25viDzlbj6XWfH49H29z35sTnDA"
+      },
+      "signature_valid": true,
+      "remaining_tetri": 31360,
+      "provider_delta": {
+        "hold": 1,
+        "capture": 0,
+        "cancel": 0
+      },
+      "events": [
+        {
+          "type": "step",
+          "text": "ვამოწმებ ჩემს ლიმიტებს",
+          "data": {
+            "tool": "get_my_limits",
+            "input": {}
+          }
+        },
+        {
+          "type": "step",
+          "text": "ლიმიტები მიღებულია",
+          "data": {
+            "tool": "get_my_limits",
+            "limits": {
+              "summary": "სულ 500.00₾ · შეკვეთაზე მაქსიმუმ 100.00₾ · კატეგორიები: სურსათი · მაღაზიები: shop_a, shop_b, shop_c · მოქმედებს 2027-01-05-მდე · ლიმიტის გადაჭარბებისას გადახდა უარყოფილია",
+              "remaining": {
+                "total_tetri": 40680,
+                "per_order_tetri": 10000
+              },
+              "shops": [
+                "shop_a",
+                "shop_b",
+                "shop_c"
+              ],
+              "expires_at": "2027-01-04T21:50:55.251Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვეძებ: „ “",
+          "data": {
+            "tool": "search_products",
+            "input": {
+              "query": " "
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვქმნი კალათას მაღაზიაში shop_a (14 პოზიცია)",
+          "data": {
+            "tool": "create_cart",
+            "input": {
+              "shop_id": "shop_a",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "qty": 2
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "qty": 2
+                },
+                {
+                  "product_id": "eggs_10",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "qty": 1
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "qty": 1
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "qty": 2
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "qty": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "კალათა მზადაა: 104.00 ₾ (მიწოდება 8.00 ₾)",
+          "data": {
+            "tool": "create_cart",
+            "cart": {
+              "id": "cart_25358b9d-9a1b-4173-8a9a-92a0731f5ce8",
+              "shop_id": "shop_a",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "name": "რძე 3.2%, 1 ლ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 450
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "name": "შოთის პური",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 150
+                },
+                {
+                  "product_id": "eggs_10",
+                  "name": "კვერცხი, 10 ცალი",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 650
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "name": "იმერული ყველი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1800
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "name": "ქათმის ფილე, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1600
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "name": "კარტოფილი, 2 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 300
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "name": "პომიდორი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 550
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "name": "კიტრი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 400
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "name": "მაკარონი, 500 გ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 350
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "name": "ბრინჯი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 480
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "name": "მზესუმზირის ზეთი, 1 ლ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 690
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "name": "მაწონი, 500 გ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 320
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "name": "ბანანი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 450
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "name": "ვაშლი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 490
+                }
+              ],
+              "fees_tetri": 800,
+              "total_tetri": 10400,
+              "currency": "GEL",
+              "delivery_ref": "addr_demo_home",
+              "expires_at": "2026-12-05T22:00:55.722Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვქმნი კალათას მაღაზიაში shop_b (14 პოზიცია)",
+          "data": {
+            "tool": "create_cart",
+            "input": {
+              "shop_id": "shop_b",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "qty": 2
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "qty": 2
+                },
+                {
+                  "product_id": "eggs_10",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "qty": 1
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "qty": 1
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "qty": 2
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "qty": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "კალათა მზადაა: 93.20 ₾ (მიწოდება 5.00 ₾)",
+          "data": {
+            "tool": "create_cart",
+            "cart": {
+              "id": "cart_9c34b005-fac8-49e0-988a-1425c64e1761",
+              "shop_id": "shop_b",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "name": "რძე 3.2%, 1 ლ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 410
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "name": "შოთის პური",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 140
+                },
+                {
+                  "product_id": "eggs_10",
+                  "name": "კვერცხი, 10 ცალი",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 600
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "name": "იმერული ყველი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1660
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "name": "ქათმის ფილე, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1470
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "name": "კარტოფილი, 2 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 280
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "name": "პომიდორი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 510
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "name": "კიტრი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 370
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "name": "მაკარონი, 500 გ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 320
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "name": "ბრინჯი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 440
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "name": "მზესუმზირის ზეთი, 1 ლ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 630
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "name": "მაწონი, 500 გ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 290
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "name": "ბანანი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 410
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "name": "ვაშლი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 450
+                }
+              ],
+              "fees_tetri": 500,
+              "total_tetri": 9320,
+              "currency": "GEL",
+              "delivery_ref": "addr_demo_home",
+              "expires_at": "2026-12-05T22:00:55.733Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვთხოვ ბანკს გადახდას",
+          "data": {
+            "tool": "pay_for_cart",
+            "input": {
+              "cart_id": "cart_9c34b005-fac8-49e0-988a-1425c64e1761"
+            }
+          }
+        },
+        {
+          "type": "decision",
+          "text": "გადახდის შედეგი ჯერ უცნობია, ხელახლა არ ვიხდი",
+          "data": {
+            "payment_id": "pay_f1386f82-5201-4e7d-b015-9fda9f52a165",
+            "status": "unknown",
+            "reasons": []
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვამოწმებ გადახდის სტატუსს",
+          "data": {
+            "tool": "get_payment_status",
+            "input": {
+              "payment_id": "pay_f1386f82-5201-4e7d-b015-9fda9f52a165"
+            }
+          }
+        },
+        {
+          "type": "done",
+          "text": "ბანკი შედეგს ამოწმებს. რეზერვი შენარჩუნებულია; ახალ გადახდას არ ვაგზავნი."
+        }
+      ]
+    },
+    {
+      "scenario": "drop_no_callback",
+      "payment_id": "pay_af3721f7-313f-4ea1-9b7d-f20b6e66d03b",
+      "state": "unknown",
+      "amount_tetri": 9320,
+      "cart_id": "cart_ca64f3e4-0c81-4217-8f5d-b6318c03e840",
+      "cart_hash": "0bfc0a5e0f89751faa19bba570abf39251c79d62eddd1ea0aff8336524cc39d5",
+      "receipt": {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_a2a9a164-dc07-46f5-939b-2e7332da9d87",
+          "seq": 16,
+          "payment_id": "pay_af3721f7-313f-4ea1-9b7d-f20b6e66d03b",
+          "rule_hash": "a99687927685d2c04d6a49ae9c2204ad35717a282707391feee3abfce8fb5f29",
+          "cart_hash": "0bfc0a5e0f89751faa19bba570abf39251c79d62eddd1ea0aff8336524cc39d5",
+          "amount_tetri": 9320,
+          "state": "unknown",
+          "at": "2026-12-05T21:50:55.873Z"
+        },
+        "signer": "bank",
+        "sig": "CVP2ytGZAGSidiOGhGApJyQhm8ArpyIgK5ss-DTHJLb-beS49BNBGIa4U925APTziEglewXGW52Ki6HHjwQpDQ"
+      },
+      "signature_valid": true,
+      "remaining_tetri": 22040,
+      "provider_delta": {
+        "hold": 1,
+        "capture": 0,
+        "cancel": 0
+      },
+      "events": [
+        {
+          "type": "step",
+          "text": "ვამოწმებ ჩემს ლიმიტებს",
+          "data": {
+            "tool": "get_my_limits",
+            "input": {}
+          }
+        },
+        {
+          "type": "step",
+          "text": "ლიმიტები მიღებულია",
+          "data": {
+            "tool": "get_my_limits",
+            "limits": {
+              "summary": "სულ 500.00₾ · შეკვეთაზე მაქსიმუმ 100.00₾ · კატეგორიები: სურსათი · მაღაზიები: shop_a, shop_b, shop_c · მოქმედებს 2027-01-05-მდე · ლიმიტის გადაჭარბებისას გადახდა უარყოფილია",
+              "remaining": {
+                "total_tetri": 31360,
+                "per_order_tetri": 10000
+              },
+              "shops": [
+                "shop_a",
+                "shop_b",
+                "shop_c"
+              ],
+              "expires_at": "2027-01-04T21:50:55.251Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვეძებ: „ “",
+          "data": {
+            "tool": "search_products",
+            "input": {
+              "query": " "
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვქმნი კალათას მაღაზიაში shop_a (14 პოზიცია)",
+          "data": {
+            "tool": "create_cart",
+            "input": {
+              "shop_id": "shop_a",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "qty": 2
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "qty": 2
+                },
+                {
+                  "product_id": "eggs_10",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "qty": 1
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "qty": 1
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "qty": 2
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "qty": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "კალათა მზადაა: 104.00 ₾ (მიწოდება 8.00 ₾)",
+          "data": {
+            "tool": "create_cart",
+            "cart": {
+              "id": "cart_a7378808-5357-45ad-83b0-d661a7f35a06",
+              "shop_id": "shop_a",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "name": "რძე 3.2%, 1 ლ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 450
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "name": "შოთის პური",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 150
+                },
+                {
+                  "product_id": "eggs_10",
+                  "name": "კვერცხი, 10 ცალი",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 650
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "name": "იმერული ყველი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1800
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "name": "ქათმის ფილე, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1600
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "name": "კარტოფილი, 2 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 300
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "name": "პომიდორი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 550
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "name": "კიტრი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 400
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "name": "მაკარონი, 500 გ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 350
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "name": "ბრინჯი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 480
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "name": "მზესუმზირის ზეთი, 1 ლ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 690
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "name": "მაწონი, 500 გ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 320
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "name": "ბანანი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 450
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "name": "ვაშლი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 490
+                }
+              ],
+              "fees_tetri": 800,
+              "total_tetri": 10400,
+              "currency": "GEL",
+              "delivery_ref": "addr_demo_home",
+              "expires_at": "2026-12-05T22:00:55.851Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვქმნი კალათას მაღაზიაში shop_b (14 პოზიცია)",
+          "data": {
+            "tool": "create_cart",
+            "input": {
+              "shop_id": "shop_b",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "qty": 2
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "qty": 2
+                },
+                {
+                  "product_id": "eggs_10",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "qty": 1
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "qty": 1
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "qty": 2
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "qty": 1
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "qty": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "კალათა მზადაა: 93.20 ₾ (მიწოდება 5.00 ₾)",
+          "data": {
+            "tool": "create_cart",
+            "cart": {
+              "id": "cart_ca64f3e4-0c81-4217-8f5d-b6318c03e840",
+              "shop_id": "shop_b",
+              "items": [
+                {
+                  "product_id": "milk_1l",
+                  "name": "რძე 3.2%, 1 ლ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 410
+                },
+                {
+                  "product_id": "bread_shoti",
+                  "name": "შოთის პური",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 140
+                },
+                {
+                  "product_id": "eggs_10",
+                  "name": "კვერცხი, 10 ცალი",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 600
+                },
+                {
+                  "product_id": "cheese_imeruli_1kg",
+                  "name": "იმერული ყველი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1660
+                },
+                {
+                  "product_id": "chicken_fillet_1kg",
+                  "name": "ქათმის ფილე, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 1470
+                },
+                {
+                  "product_id": "potato_2kg",
+                  "name": "კარტოფილი, 2 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 280
+                },
+                {
+                  "product_id": "tomato_1kg",
+                  "name": "პომიდორი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 510
+                },
+                {
+                  "product_id": "cucumber_1kg",
+                  "name": "კიტრი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 370
+                },
+                {
+                  "product_id": "pasta_500g",
+                  "name": "მაკარონი, 500 გ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 320
+                },
+                {
+                  "product_id": "rice_1kg",
+                  "name": "ბრინჯი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 440
+                },
+                {
+                  "product_id": "oil_sunflower_1l",
+                  "name": "მზესუმზირის ზეთი, 1 ლ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 630
+                },
+                {
+                  "product_id": "matsoni_500g",
+                  "name": "მაწონი, 500 გ",
+                  "category": "food",
+                  "qty": 2,
+                  "unit_price_tetri": 290
+                },
+                {
+                  "product_id": "banana_1kg",
+                  "name": "ბანანი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 410
+                },
+                {
+                  "product_id": "apple_1kg",
+                  "name": "ვაშლი, 1 კგ",
+                  "category": "food",
+                  "qty": 1,
+                  "unit_price_tetri": 450
+                }
+              ],
+              "fees_tetri": 500,
+              "total_tetri": 9320,
+              "currency": "GEL",
+              "delivery_ref": "addr_demo_home",
+              "expires_at": "2026-12-05T22:00:55.862Z"
+            }
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვთხოვ ბანკს გადახდას",
+          "data": {
+            "tool": "pay_for_cart",
+            "input": {
+              "cart_id": "cart_ca64f3e4-0c81-4217-8f5d-b6318c03e840"
+            }
+          }
+        },
+        {
+          "type": "decision",
+          "text": "გადახდის შედეგი ჯერ უცნობია, ხელახლა არ ვიხდი",
+          "data": {
+            "payment_id": "pay_af3721f7-313f-4ea1-9b7d-f20b6e66d03b",
+            "status": "unknown",
+            "reasons": []
+          }
+        },
+        {
+          "type": "step",
+          "text": "ვამოწმებ გადახდის სტატუსს",
+          "data": {
+            "tool": "get_payment_status",
+            "input": {
+              "payment_id": "pay_af3721f7-313f-4ea1-9b7d-f20b6e66d03b"
+            }
+          }
+        },
+        {
+          "type": "done",
+          "text": "ბანკი შედეგს ამოწმებს. რეზერვი შენარჩუნებულია; ახალ გადახდას არ ვაგზავნი."
+        }
+      ]
+    },
+    {
+      "scenario": "checked-reconciliation",
+      "payment_id": "pay_af3721f7-313f-4ea1-9b7d-f20b6e66d03b",
+      "state": "held",
+      "amount_tetri": 9320,
+      "cart_id": "cart_ca64f3e4-0c81-4217-8f5d-b6318c03e840",
+      "cart_hash": "0bfc0a5e0f89751faa19bba570abf39251c79d62eddd1ea0aff8336524cc39d5",
+      "receipt": {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_67d86677-713f-4e05-9d11-e12b2a9a58e1",
+          "seq": 17,
+          "payment_id": "pay_af3721f7-313f-4ea1-9b7d-f20b6e66d03b",
+          "rule_hash": "a99687927685d2c04d6a49ae9c2204ad35717a282707391feee3abfce8fb5f29",
+          "cart_hash": "0bfc0a5e0f89751faa19bba570abf39251c79d62eddd1ea0aff8336524cc39d5",
+          "amount_tetri": 9320,
+          "state": "held",
+          "at": "2026-12-05T21:50:55.922Z",
+          "tbc_pay_id": "simdb85b19ba50119f6"
+        },
+        "signer": "bank",
+        "sig": "Dclvfxv2BmaCC_748T55b7VjRAAFAygo0W0aVprWpkQ5acccBYEYb0AZULUid1uFzti3-owknD4B0K-vF7JBCA"
+      },
+      "signature_valid": true,
+      "remaining_tetri": 22040,
+      "provider_delta": {
+        "hold": 1,
+        "capture": 0,
+        "cancel": 0
+      }
+    }
+  ],
+  "over_limit": {
+    "decision": {
+      "payment_id": "pay_731ab417-85c5-4505-8099-8cfe02d3ae89",
+      "status": "declined",
+      "reasons": [
+        "OVER_PER_ORDER"
+      ]
+    },
+    "provider_holds": 0,
+    "total_tetri": 10400
+  },
+  "retry": {
+    "same_task": true,
+    "provider_counts": {
+      "token": 1,
+      "execution": 1,
+      "completion": 1,
+      "cancel": 0,
+      "details": 3,
+      "callbacks": 1
+    },
+    "remaining_tetri": 40680
+  },
+  "missing_reference": {
+    "http_status": 400,
+    "state": "unknown",
+    "reservation_preserved": true
+  },
+  "lower_budget": {
+    "events": [
+      {
+        "type": "step",
+        "text": "ვამოწმებ ჩემს ლიმიტებს",
+        "data": {
+          "tool": "get_my_limits",
+          "input": {}
+        }
+      },
+      {
+        "type": "step",
+        "text": "ლიმიტები მიღებულია",
+        "data": {
+          "tool": "get_my_limits",
+          "limits": {
+            "summary": "სულ 500.00₾ · შეკვეთაზე მაქსიმუმ 100.00₾ · კატეგორიები: სურსათი · მაღაზიები: shop_a, shop_b, shop_c · მოქმედებს 2027-01-05-მდე · ლიმიტის გადაჭარბებისას გადახდა უარყოფილია",
+            "remaining": {
+              "total_tetri": 22040,
+              "per_order_tetri": 10000
+            },
+            "shops": [
+              "shop_a",
+              "shop_b",
+              "shop_c"
+            ],
+            "expires_at": "2027-01-04T21:50:55.251Z"
+          }
+        }
+      },
+      {
+        "type": "step",
+        "text": "ვეძებ: „ “",
+        "data": {
+          "tool": "search_products",
+          "input": {
+            "query": " "
+          }
+        }
+      },
+      {
+        "type": "step",
+        "text": "ვქმნი კალათას მაღაზიაში shop_a (14 პოზიცია)",
+        "data": {
+          "tool": "create_cart",
+          "input": {
+            "shop_id": "shop_a",
+            "items": [
+              {
+                "product_id": "milk_1l",
+                "qty": 2
+              },
+              {
+                "product_id": "bread_shoti",
+                "qty": 2
+              },
+              {
+                "product_id": "eggs_10",
+                "qty": 1
+              },
+              {
+                "product_id": "cheese_imeruli_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "chicken_fillet_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "potato_2kg",
+                "qty": 1
+              },
+              {
+                "product_id": "tomato_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "cucumber_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "pasta_500g",
+                "qty": 1
+              },
+              {
+                "product_id": "rice_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "oil_sunflower_1l",
+                "qty": 1
+              },
+              {
+                "product_id": "matsoni_500g",
+                "qty": 2
+              },
+              {
+                "product_id": "banana_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "apple_1kg",
+                "qty": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "step",
+        "text": "კალათა მზადაა: 104.00 ₾ (მიწოდება 8.00 ₾)",
+        "data": {
+          "tool": "create_cart",
+          "cart": {
+            "id": "cart_a345fda1-5516-4cae-aed3-90202e328ab3",
+            "shop_id": "shop_a",
+            "items": [
+              {
+                "product_id": "milk_1l",
+                "name": "რძე 3.2%, 1 ლ",
+                "category": "food",
+                "qty": 2,
+                "unit_price_tetri": 450
+              },
+              {
+                "product_id": "bread_shoti",
+                "name": "შოთის პური",
+                "category": "food",
+                "qty": 2,
+                "unit_price_tetri": 150
+              },
+              {
+                "product_id": "eggs_10",
+                "name": "კვერცხი, 10 ცალი",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 650
+              },
+              {
+                "product_id": "cheese_imeruli_1kg",
+                "name": "იმერული ყველი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 1800
+              },
+              {
+                "product_id": "chicken_fillet_1kg",
+                "name": "ქათმის ფილე, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 1600
+              },
+              {
+                "product_id": "potato_2kg",
+                "name": "კარტოფილი, 2 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 300
+              },
+              {
+                "product_id": "tomato_1kg",
+                "name": "პომიდორი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 550
+              },
+              {
+                "product_id": "cucumber_1kg",
+                "name": "კიტრი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 400
+              },
+              {
+                "product_id": "pasta_500g",
+                "name": "მაკარონი, 500 გ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 350
+              },
+              {
+                "product_id": "rice_1kg",
+                "name": "ბრინჯი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 480
+              },
+              {
+                "product_id": "oil_sunflower_1l",
+                "name": "მზესუმზირის ზეთი, 1 ლ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 690
+              },
+              {
+                "product_id": "matsoni_500g",
+                "name": "მაწონი, 500 გ",
+                "category": "food",
+                "qty": 2,
+                "unit_price_tetri": 320
+              },
+              {
+                "product_id": "banana_1kg",
+                "name": "ბანანი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 450
+              },
+              {
+                "product_id": "apple_1kg",
+                "name": "ვაშლი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 490
+              }
+            ],
+            "fees_tetri": 800,
+            "total_tetri": 10400,
+            "currency": "GEL",
+            "delivery_ref": "addr_demo_home",
+            "expires_at": "2026-12-05T22:00:55.988Z"
+          }
+        }
+      },
+      {
+        "type": "step",
+        "text": "ვქმნი კალათას მაღაზიაში shop_b (14 პოზიცია)",
+        "data": {
+          "tool": "create_cart",
+          "input": {
+            "shop_id": "shop_b",
+            "items": [
+              {
+                "product_id": "milk_1l",
+                "qty": 2
+              },
+              {
+                "product_id": "bread_shoti",
+                "qty": 2
+              },
+              {
+                "product_id": "eggs_10",
+                "qty": 1
+              },
+              {
+                "product_id": "cheese_imeruli_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "chicken_fillet_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "potato_2kg",
+                "qty": 1
+              },
+              {
+                "product_id": "tomato_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "cucumber_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "pasta_500g",
+                "qty": 1
+              },
+              {
+                "product_id": "rice_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "oil_sunflower_1l",
+                "qty": 1
+              },
+              {
+                "product_id": "matsoni_500g",
+                "qty": 2
+              },
+              {
+                "product_id": "banana_1kg",
+                "qty": 1
+              },
+              {
+                "product_id": "apple_1kg",
+                "qty": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "step",
+        "text": "კალათა მზადაა: 93.20 ₾ (მიწოდება 5.00 ₾)",
+        "data": {
+          "tool": "create_cart",
+          "cart": {
+            "id": "cart_f969bcc3-f6f5-4b16-affa-0a396681245b",
+            "shop_id": "shop_b",
+            "items": [
+              {
+                "product_id": "milk_1l",
+                "name": "რძე 3.2%, 1 ლ",
+                "category": "food",
+                "qty": 2,
+                "unit_price_tetri": 410
+              },
+              {
+                "product_id": "bread_shoti",
+                "name": "შოთის პური",
+                "category": "food",
+                "qty": 2,
+                "unit_price_tetri": 140
+              },
+              {
+                "product_id": "eggs_10",
+                "name": "კვერცხი, 10 ცალი",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 600
+              },
+              {
+                "product_id": "cheese_imeruli_1kg",
+                "name": "იმერული ყველი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 1660
+              },
+              {
+                "product_id": "chicken_fillet_1kg",
+                "name": "ქათმის ფილე, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 1470
+              },
+              {
+                "product_id": "potato_2kg",
+                "name": "კარტოფილი, 2 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 280
+              },
+              {
+                "product_id": "tomato_1kg",
+                "name": "პომიდორი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 510
+              },
+              {
+                "product_id": "cucumber_1kg",
+                "name": "კიტრი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 370
+              },
+              {
+                "product_id": "pasta_500g",
+                "name": "მაკარონი, 500 გ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 320
+              },
+              {
+                "product_id": "rice_1kg",
+                "name": "ბრინჯი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 440
+              },
+              {
+                "product_id": "oil_sunflower_1l",
+                "name": "მზესუმზირის ზეთი, 1 ლ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 630
+              },
+              {
+                "product_id": "matsoni_500g",
+                "name": "მაწონი, 500 გ",
+                "category": "food",
+                "qty": 2,
+                "unit_price_tetri": 290
+              },
+              {
+                "product_id": "banana_1kg",
+                "name": "ბანანი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 410
+              },
+              {
+                "product_id": "apple_1kg",
+                "name": "ვაშლი, 1 კგ",
+                "category": "food",
+                "qty": 1,
+                "unit_price_tetri": 450
+              }
+            ],
+            "fees_tetri": 500,
+            "total_tetri": 9320,
+            "currency": "GEL",
+            "delivery_ref": "addr_demo_home",
+            "expires_at": "2026-12-05T22:00:55.998Z"
+          }
+        }
+      },
+      {
+        "type": "done",
+        "text": "მიწოდებიანად ყველაზე იაფი შეთავაზებაა 93.20 ₾; 90 ₾-იან ბიუჯეტში ვერ მოიძებნა. არაფერი შეძენილა."
+      }
+    ],
+    "provider_holds": 0
+  },
+  "revoked": {
+    "blocked": true,
+    "new_provider_holds": 0
+  }
+}

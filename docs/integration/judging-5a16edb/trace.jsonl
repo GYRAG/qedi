@@ -1,0 +1,35 @@
+{"kind":"storefront_startup","commit":"1ced96b72ddd2ca8abee2db2fa73d23e5a452442","merchant":"shop_a","name":"ქედი ტექ","url":"http://127.0.0.1:59938","pickup_disabled":true,"signing":"generated local shop_a development key"}
+{"id":1,"kind":"model_request","model":"claude-opus-5-5","tool_results":[]}
+{"id":1,"kind":"model_response","status":200,"model":"claude-opus-5-5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"toolu_01WBsc2nHo8KSBZY2yz2uTgn","name":"propose_rule","input":{"categories":["electronics"],"total_budget_tetri":50000,"per_order_max_tetri":10000,"over_limit":"decline"},"caller":{"type":"direct"}}]}
+{"id":6,"kind":"model_request","model":"claude-opus-5-5","tool_results":[]}
+{"id":6,"kind":"model_response","status":200,"model":"claude-opus-5-5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"toolu_019kym8dRaf2ktY7W5sJ5D1k","name":"get_my_limits","input":{},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01VCDu8cGfHkZzqq6KozGXHk","name":"search_products","input":{"query":"Xiaomi Type-C Earphones White"},"caller":{"type":"direct"}}]}
+{"id":7,"kind":"mcp_request","url":"http://127.0.0.1:59937/mcp","rpc_id":2,"tool":"get_my_limits"}
+{"id":7,"kind":"mcp_response","rpc_id":2,"tool":"get_my_limits","status":200}
+{"id":8,"kind":"mcp_request","url":"http://127.0.0.1:59937/mcp","rpc_id":3,"tool":"search_products","arguments":{"query":"Xiaomi Type-C Earphones White"}}
+{"id":16,"kind":"mcp_request","url":"http://127.0.0.1:59938/mcp","rpc_id":1,"tool":"search_products","arguments":{"query":"Xiaomi Type-C Earphones White"}}
+{"id":18,"kind":"mcp_request","url":"http://127.0.0.1:59939/mcp","rpc_id":1,"tool":"search_products","arguments":{"query":"Xiaomi Type-C Earphones White"}}
+{"id":20,"kind":"mcp_request","url":"http://127.0.0.1:59940/mcp","rpc_id":1,"tool":"search_products","arguments":{"query":"Xiaomi Type-C Earphones White"}}
+{"id":16,"kind":"mcp_response","rpc_id":1,"tool":"search_products","status":200}
+{"id":18,"kind":"mcp_response","rpc_id":1,"tool":"search_products","status":200}
+{"id":20,"kind":"mcp_response","rpc_id":1,"tool":"search_products","status":200}
+{"id":8,"kind":"mcp_response","rpc_id":3,"tool":"search_products","status":200}
+{"id":21,"kind":"model_request","model":"claude-opus-5-5","tool_results":["toolu_019kym8dRaf2ktY7W5sJ5D1k","toolu_01VCDu8cGfHkZzqq6KozGXHk"]}
+{"id":21,"kind":"model_response","status":200,"model":"claude-opus-5-5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"toolu_012VzZcTvHfyhBgjcThU42DX","name":"create_cart","input":{"shop_id":"shop_a","items":[{"product_id":"xiaomi-type-c-earphones-white","qty":1}]},"caller":{"type":"direct"}}]}
+{"id":22,"kind":"mcp_request","url":"http://127.0.0.1:59937/mcp","rpc_id":4,"tool":"create_cart","arguments":{"shop_id":"shop_a","items":[{"product_id":"xiaomi-type-c-earphones-white","qty":1}]}}
+{"id":26,"kind":"mcp_request","url":"http://127.0.0.1:59938/mcp","rpc_id":1,"tool":"create_checkout","arguments":{"items":[{"product_id":"xiaomi-type-c-earphones-white","qty":1}],"delivery_ref":"addr_demo_home"}}
+{"id":26,"kind":"mcp_response","rpc_id":1,"tool":"create_checkout","status":200}
+{"id":22,"kind":"mcp_response","rpc_id":4,"tool":"create_cart","status":200}
+{"id":27,"kind":"model_request","model":"claude-opus-5-5","tool_results":["toolu_019kym8dRaf2ktY7W5sJ5D1k","toolu_01VCDu8cGfHkZzqq6KozGXHk","toolu_012VzZcTvHfyhBgjcThU42DX"]}
+{"id":27,"kind":"model_response","status":200,"model":"claude-opus-5-5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"toolu_017wTHJ9GuKHFArncNoQJCPh","name":"pay_for_cart","input":{"cart_id":"cart_f175972a-258e-486d-8473-1f052ef5e2c7"},"caller":{"type":"direct"}}]}
+{"id":28,"kind":"mcp_request","url":"http://127.0.0.1:59937/mcp","rpc_id":5,"tool":"request_payment"}
+{"kind":"rail_call","implementation":"TbcRail","payment_id":"pay_cb568773-1246-4f77-967d-919898f2118b","amount_tetri":4900}
+{"id":28,"kind":"mcp_response","rpc_id":5,"tool":"request_payment","status":200}
+{"id":33,"kind":"model_request","model":"claude-opus-5-5","tool_results":["toolu_019kym8dRaf2ktY7W5sJ5D1k","toolu_01VCDu8cGfHkZzqq6KozGXHk","toolu_012VzZcTvHfyhBgjcThU42DX","toolu_017wTHJ9GuKHFArncNoQJCPh"]}
+{"id":37,"kind":"mcp_request","url":"http://127.0.0.1:59938/mcp","rpc_id":1,"tool":"place_order","arguments":{"cart_id":"cart_f175972a-258e-486d-8473-1f052ef5e2c7","payment_id":"pay_cb568773-1246-4f77-967d-919898f2118b"}}
+{"id":37,"kind":"mcp_response","rpc_id":1,"tool":"place_order","status":200}
+{"id":33,"kind":"model_response","status":200,"model":"claude-opus-5-5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"toolu_017Wcc5P4yJkJdiu3UWuKykC","name":"get_payment_status","input":{"payment_id":"pay_cb568773-1246-4f77-967d-919898f2118b"},"caller":{"type":"direct"}}]}
+{"id":38,"kind":"mcp_request","url":"http://127.0.0.1:59937/mcp","rpc_id":6,"tool":"get_payment_status"}
+{"id":38,"kind":"mcp_response","rpc_id":6,"tool":"get_payment_status","status":200}
+{"id":39,"kind":"model_request","model":"claude-opus-5-5","tool_results":["toolu_019kym8dRaf2ktY7W5sJ5D1k","toolu_01VCDu8cGfHkZzqq6KozGXHk","toolu_012VzZcTvHfyhBgjcThU42DX","toolu_017wTHJ9GuKHFArncNoQJCPh","toolu_017Wcc5P4yJkJdiu3UWuKykC"]}
+{"id":39,"kind":"model_response","status":200,"model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"შეკვეთა დაჯავშნილია. ბანკმა ბარათზე თანხა დაბლოკა, მაგრამ ჯერ არ ჩამოუჭრია. ჩამოჭრა მიწოდების შემდეგ მოხდება, ამიტომ შეძენა ჯერ დასრულებულად არ ითვლება.\n\n**შეჯამება:**\n- **რა ავირჩიე:** 1 ცალი Xiaomi Type-C Earphones White (სადენიანი, თეთრი) მაღაზია shop_a-დან. ეს ნივთი მხოლოდ ამ მაღაზიაში მოიძებნა და მარაგშია, ამიტომ ფასის შესადარებელი სხვა მაღაზია არ იყო.\n- **ჯამი მიწოდებით:** 49.00 ₾ (ნივთი 39.00 ₾ + მიწოდება 10.00 ₾). ეს თქვენს 100 ₾-იან ზღვარში ჯდება.\n- **გადახდის სტატუსი:** ბანკმა გადახდა დაადასტურა."}]}
+{"kind":"storefront_delivery_forwarded","payment_id":"pay_cb568773-1246-4f77-967d-919898f2118b","status":200}

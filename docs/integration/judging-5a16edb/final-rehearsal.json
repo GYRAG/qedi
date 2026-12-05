@@ -1,0 +1,244 @@
+{
+  "commit": "5a16edb52eb896192549ee4151f7fcefa7e09717",
+  "storefront": {
+    "source": "toka/qedi-tech-shop",
+    "commit": "1ced96b72ddd2ca8abee2db2fa73d23e5a452442",
+    "pickup_disabled": true
+  },
+  "phases": [
+    {
+      "phase": "held",
+      "payment_count": 1,
+      "hold": 1,
+      "capture": 0,
+      "provider": {
+        "tbc_pay_id": "sim85218b6609ddd1be",
+        "status": "WaitingConfirm",
+        "amount_tetri": 4900,
+        "currency": "GEL",
+        "payment_id": "pay_cb568773-1246-4f77-967d-919898f2118b",
+        "source": "simulator-only lookup"
+      },
+      "payment_id": "pay_cb568773-1246-4f77-967d-919898f2118b",
+      "cart_id": "cart_f175972a-258e-486d-8473-1f052ef5e2c7",
+      "cart_hash": "fc364b10eca831ceed09476d7732c5dffc4a22e607b7a783e4cea9feae758044",
+      "cart": {
+        "id": "cart_f175972a-258e-486d-8473-1f052ef5e2c7",
+        "shop_id": "shop_a",
+        "fees_tetri": 1000,
+        "total_tetri": 4900,
+        "currency": "GEL",
+        "delivery_ref": "addr_demo_home",
+        "expires_at": "2026-12-05T22:06:18.902Z",
+        "items": [
+          {
+            "product_id": "xiaomi-type-c-earphones-white",
+            "name": "Xiaomi Type-C Earphones White",
+            "category": "electronics",
+            "qty": 1,
+            "unit_price_tetri": 3900
+          }
+        ]
+      },
+      "amount_tetri": 4900,
+      "state": "held",
+      "remaining_tetri": 45100,
+      "receipt": {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_49376db0-d411-4b07-b2be-76d38ffbe426",
+          "seq": 3,
+          "payment_id": "pay_cb568773-1246-4f77-967d-919898f2118b",
+          "rule_hash": "6b10f2d40889f01ba60d08c9736b8a4a494efb9b4221e54ec407bb44a0857aa8",
+          "cart_hash": "fc364b10eca831ceed09476d7732c5dffc4a22e607b7a783e4cea9feae758044",
+          "amount_tetri": 4900,
+          "state": "held",
+          "at": "2026-12-05T21:51:20.540Z",
+          "tbc_pay_id": "sim85218b6609ddd1be"
+        },
+        "signer": "bank",
+        "sig": "3bOMEz0xEuUs_DZIqPg5xYDOSj4NGrPiQg_9PTX_l4pFBKj3LseevZxNMvcXBlbqqOR4e4StglwXbsSLYYe7BQ"
+      },
+      "verification": {
+        "node_signature_valid": true,
+        "bank_signature_valid": true,
+        "bank_binding_valid": true,
+        "seal": "pending",
+        "canonical_seal": {
+          "ok": false,
+          "merkle_root": null,
+          "solana_tx": null,
+          "seal": "pending"
+        }
+      },
+      "simulator_counts": {
+        "token": 1,
+        "execution": 1,
+        "completion": 0,
+        "cancel": 0,
+        "details": 1,
+        "callbacks": 1
+      }
+    },
+    {
+      "phase": "captured",
+      "payment_count": 1,
+      "hold": 1,
+      "capture": 1,
+      "provider": {
+        "tbc_pay_id": "sim85218b6609ddd1be",
+        "status": "Succeeded",
+        "amount_tetri": 4900,
+        "currency": "GEL",
+        "payment_id": "pay_cb568773-1246-4f77-967d-919898f2118b",
+        "source": "simulator-only lookup"
+      },
+      "payment_id": "pay_cb568773-1246-4f77-967d-919898f2118b",
+      "cart_id": "cart_f175972a-258e-486d-8473-1f052ef5e2c7",
+      "cart_hash": "fc364b10eca831ceed09476d7732c5dffc4a22e607b7a783e4cea9feae758044",
+      "cart": {
+        "id": "cart_f175972a-258e-486d-8473-1f052ef5e2c7",
+        "shop_id": "shop_a",
+        "fees_tetri": 1000,
+        "total_tetri": 4900,
+        "currency": "GEL",
+        "delivery_ref": "addr_demo_home",
+        "expires_at": "2026-12-05T22:06:18.902Z",
+        "items": [
+          {
+            "product_id": "xiaomi-type-c-earphones-white",
+            "name": "Xiaomi Type-C Earphones White",
+            "category": "electronics",
+            "qty": 1,
+            "unit_price_tetri": 3900
+          }
+        ]
+      },
+      "amount_tetri": 4900,
+      "state": "captured",
+      "remaining_tetri": 45100,
+      "receipt": {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_d0a789df-a5c8-4533-87b5-b6ae2165f532",
+          "seq": 4,
+          "payment_id": "pay_cb568773-1246-4f77-967d-919898f2118b",
+          "rule_hash": "6b10f2d40889f01ba60d08c9736b8a4a494efb9b4221e54ec407bb44a0857aa8",
+          "cart_hash": "fc364b10eca831ceed09476d7732c5dffc4a22e607b7a783e4cea9feae758044",
+          "amount_tetri": 4900,
+          "state": "captured",
+          "at": "2026-12-05T21:51:55.777Z",
+          "tbc_pay_id": "sim85218b6609ddd1be"
+        },
+        "signer": "bank",
+        "sig": "rpJzCpSzFgilqT_6SsRXuvnckhlOnloQkB0Uml57FVAcNJr-Fo2m11-o2o7_bpinRt6NISEqDIfQO2Xon6ZKDg"
+      },
+      "verification": {
+        "node_signature_valid": true,
+        "bank_signature_valid": true,
+        "bank_binding_valid": true,
+        "seal": "pending",
+        "canonical_seal": {
+          "ok": false,
+          "merkle_root": null,
+          "solana_tx": null,
+          "seal": "pending"
+        }
+      },
+      "simulator_counts": {
+        "token": 1,
+        "execution": 1,
+        "completion": 1,
+        "cancel": 0,
+        "details": 3,
+        "callbacks": 1
+      }
+    },
+    {
+      "phase": "retry",
+      "payment_count": 1,
+      "hold": 1,
+      "capture": 1,
+      "provider": {
+        "tbc_pay_id": "sim85218b6609ddd1be",
+        "status": "Succeeded",
+        "amount_tetri": 4900,
+        "currency": "GEL",
+        "payment_id": "pay_cb568773-1246-4f77-967d-919898f2118b",
+        "source": "simulator-only lookup"
+      },
+      "payment_id": "pay_cb568773-1246-4f77-967d-919898f2118b",
+      "cart_id": "cart_f175972a-258e-486d-8473-1f052ef5e2c7",
+      "cart_hash": "fc364b10eca831ceed09476d7732c5dffc4a22e607b7a783e4cea9feae758044",
+      "cart": {
+        "id": "cart_f175972a-258e-486d-8473-1f052ef5e2c7",
+        "shop_id": "shop_a",
+        "fees_tetri": 1000,
+        "total_tetri": 4900,
+        "currency": "GEL",
+        "delivery_ref": "addr_demo_home",
+        "expires_at": "2026-12-05T22:06:18.902Z",
+        "items": [
+          {
+            "product_id": "xiaomi-type-c-earphones-white",
+            "name": "Xiaomi Type-C Earphones White",
+            "category": "electronics",
+            "qty": 1,
+            "unit_price_tetri": 3900
+          }
+        ]
+      },
+      "amount_tetri": 4900,
+      "state": "captured",
+      "remaining_tetri": 45100,
+      "receipt": {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_d0a789df-a5c8-4533-87b5-b6ae2165f532",
+          "seq": 4,
+          "payment_id": "pay_cb568773-1246-4f77-967d-919898f2118b",
+          "rule_hash": "6b10f2d40889f01ba60d08c9736b8a4a494efb9b4221e54ec407bb44a0857aa8",
+          "cart_hash": "fc364b10eca831ceed09476d7732c5dffc4a22e607b7a783e4cea9feae758044",
+          "amount_tetri": 4900,
+          "state": "captured",
+          "at": "2026-12-05T21:51:55.777Z",
+          "tbc_pay_id": "sim85218b6609ddd1be"
+        },
+        "signer": "bank",
+        "sig": "rpJzCpSzFgilqT_6SsRXuvnckhlOnloQkB0Uml57FVAcNJr-Fo2m11-o2o7_bpinRt6NISEqDIfQO2Xon6ZKDg"
+      },
+      "verification": {
+        "node_signature_valid": true,
+        "bank_signature_valid": true,
+        "bank_binding_valid": true,
+        "seal": "pending",
+        "canonical_seal": {
+          "ok": false,
+          "merkle_root": null,
+          "solana_tx": null,
+          "seal": "pending"
+        }
+      },
+      "simulator_counts": {
+        "token": 1,
+        "execution": 1,
+        "completion": 1,
+        "cancel": 0,
+        "details": 3,
+        "callbacks": 1
+      }
+    }
+  ],
+  "browser": {
+    "request": "ერთი Xiaomi Type-C Earphones White მიყიდე, კურიერით მიწოდებიანად 100 ლარამდე.",
+    "rule_total_tetri": 50000,
+    "rule_per_order_tetri": 10000,
+    "confirmation": "demo-button, label verified after reload",
+    "held_label": "თანხა დაბლოკილია",
+    "captured_label": "გადახდილია",
+    "receipt_browser_verification": true,
+    "operator_delivery_clicks": 1,
+    "same_task_retry_clicks": 1,
+    "reduced_motion": "code inspected; OS-level behavior untested; browser reported false, no emulation used"
+  }
+}
