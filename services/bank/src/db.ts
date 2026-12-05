@@ -30,6 +30,11 @@ CREATE TABLE IF NOT EXISTS receipts (
 CREATE TABLE IF NOT EXISTS audit_events (
   id TEXT PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, subject_id TEXT NOT NULL, reasons TEXT, data TEXT
 );
+CREATE TABLE IF NOT EXISTS approvals (
+  id TEXT PRIMARY KEY, payment_id TEXT NOT NULL UNIQUE REFERENCES payments(id),
+  grant_json TEXT NOT NULL, signed_cart TEXT NOT NULL, reasons TEXT NOT NULL,
+  created_at TEXT NOT NULL, approved_at TEXT
+);
 CREATE TABLE IF NOT EXISTS flagged_shops (shop_id TEXT PRIMARY KEY, reason TEXT NOT NULL, at TEXT NOT NULL);
 `;
 

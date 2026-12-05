@@ -1,8 +1,8 @@
 import { randomBytes, type KeyObject } from "node:crypto";
 import { z } from "zod";
 import {
-  CATEGORIES, CUSTOMER_ID, DELIVERY_REF, SHOP_IDS, canTransition, hashOf, newId, publicKeyFromB64u, sha256Hex, sign, verify,
-  type AuditEvent, type Cart, type Category, type Decision, type PaymentRequest, type PaymentState, type ReasonCode,
+  CATEGORIES, CUSTOMER_ID, DELIVERY_REF, SHOP_IDS, canTransition, hashOf, isHardReason, newId, publicKeyFromB64u, sha256Hex, sign, verify,
+  type ApprovalGrant, type AuditEvent, type Cart, type Category, type Decision, type PaymentRequest, type PaymentState, type ReasonCode,
   type Receipt, type Rule, type Signed,
 } from "@qedi/shared/node";
 import { claudeRuleModel, draftRule, type CallModel } from "./ai/rule-draft";
@@ -38,6 +38,9 @@ type PaymentRow = {
   cart_id: string | null; shop_id: string | null; cart_json: string | null; cart_hash: string | null;
   amount_tetri: number; refunded_tetri: number; period_start: string; state: PaymentState; reasons: string;
   tbc_pay_id: string | null; created_at: string; updated_at: string;
+};
+type ApprovalRow = {
+  id: string; payment_id: string; grant_json: string; signed_cart: string; reasons: string; created_at: string; approved_at: string | null;
 };
 
 const DAY_MS = 86_400_000;
@@ -89,6 +92,7 @@ const CreateRuleInput = z.strictObject({
 });
 const ReconcileInput = z.strictObject({ outcome: z.enum(["held", "declined"]), tbc_pay_id: z.string().min(1).optional() });
 const DraftInput = z.strictObject({ text: z.string().trim().min(1).max(2000) });
+const AnswerInput = z.strictObject({ approve: z.boolean(), assertion: z.unknown().optional() });
 
 const isInt = (n: unknown, min: number, max = Number.MAX_SAFE_INTEGER): n is number =>
   Number.isSafeInteger(n) && (n as number) >= min && (n as number) <= max;
@@ -131,6 +135,7 @@ export function createBank(deps: BankDeps) {
     return { rule: JSON.parse(row.json) as Rule, rule_hash: row.rule_hash };
   };
   const isFlagged = (shop_id: string) => !!db.prepare("SELECT 1 FROM flagged_shops WHERE shop_id = ?").get(shop_id);
+  const approvalOf = (payment_id: string) => db.prepare("SELECT * FROM approvals WHERE payment_id = ?").get(payment_id) as ApprovalRow | undefined;
 
   // Audit events are emitted to listeners only after their transaction commits.
   const listeners = new Set<(e: AuditEvent) => void>();
@@ -172,6 +177,8 @@ export function createBank(deps: BankDeps) {
       id: newId("rcpt"), seq, payment_id: p.id, rule_hash, cart_hash: p.cart_hash ?? "",
       amount_tetri: p.amount_tetri, state: p.state, at: p.updated_at,
     };
+    const approval = approvalOf(p.id);
+    if (approval?.approved_at) receipt.approval_id = approval.id;
     if (p.refunded_tetri) receipt.refunded_tetri = p.refunded_tetri;
     if (p.tbc_pay_id) receipt.tbc_pay_id = p.tbc_pay_id;
     const signed = sign("qedi/receipt/v1", receipt, "bank", bankPrivateKey);
@@ -192,7 +199,7 @@ export function createBank(deps: BankDeps) {
 
   function insertPayment(f: {
     key: KeyRow; idempotency_key: string | null; request_hash: string; cart?: Cart;
-    state: "reserved" | "declined"; reasons: ReasonCode[]; period_start: string;
+    state: "pending_approval" | "reserved" | "declined"; reasons: ReasonCode[]; period_start: string;
   }): PaymentRow {
     const id = newId("pay");
     const at = iso();
@@ -239,12 +246,17 @@ export function createBank(deps: BankDeps) {
     };
   }
 
-  function check(key: KeyRow, rule: Rule, signed: Signed<PaymentRequest>, at: Date): ReasonCode[] {
+  function keyReasons(key: KeyRow, rule: Rule, t: number): ReasonCode[] {
     const reasons: ReasonCode[] = [];
-    const t = at.getTime();
-    const req = signed.payload;
     if (key.status !== "active") reasons.push("KEY_REVOKED");
     if (!(Date.parse(rule.expires_at) > t)) reasons.push("KEY_EXPIRED");
+    return reasons;
+  }
+
+  function check(key: KeyRow, rule: Rule, signed: Signed<PaymentRequest>, at: Date): ReasonCode[] {
+    const t = at.getTime();
+    const req = signed.payload;
+    const reasons = keyReasons(key, rule, t);
     if (signed.signer !== key.agent_id || req.agent_id !== key.agent_id
       || !verify(signed, "qedi/payment-request/v1", key.agent_public_key)) reasons.push("BAD_AGENT_SIGNATURE");
     if (!(Math.abs(t - Date.parse(req.ts)) <= STALE_MS)) reasons.push("STALE_REQUEST");
@@ -256,8 +268,14 @@ export function createBank(deps: BankDeps) {
       reasons.push("BAD_CART_SIGNATURE");
       return reasons; // nothing in the cart can be trusted
     }
-    if (!(Date.parse(cart.expires_at) > t)) reasons.push("CART_EXPIRED");
-    if (db.prepare("SELECT 1 FROM payments WHERE cart_id = ? AND state != 'declined'").get(cart.id)) reasons.push("CART_ALREADY_USED");
+    return [...reasons, ...cartReasons(rule, cart, at)];
+  }
+
+  // The shop-signed cart against the rule and the budgets as of `at`. `self` is a payment being re-checked.
+  function cartReasons(rule: Rule, cart: Cart, at: Date, self = ""): ReasonCode[] {
+    const reasons: ReasonCode[] = [];
+    if (!(Date.parse(cart.expires_at) > at.getTime())) reasons.push("CART_EXPIRED");
+    if (db.prepare("SELECT 1 FROM payments WHERE cart_id = ? AND state != 'declined' AND id != ?").get(cart.id, self)) reasons.push("CART_ALREADY_USED");
     const valid = validCart(cart);
     if (!valid) reasons.push("INVALID_CART");
     else if (cart.total_tetri !== subtotal(cart) + cart.fees_tetri) reasons.push("AMOUNT_MISMATCH");
@@ -265,7 +283,6 @@ export function createBank(deps: BankDeps) {
     if (isFlagged(cart.shop_id)) reasons.push("SHOP_FLAGGED");
     if (!valid) return reasons;
 
-    // ponytail: flexible reasons decline even when rule.over_limit is "ask"; approvals (pending_approval) come in the next slice.
     if (!rule.shops.includes(cart.shop_id)) reasons.push("SHOP_NOT_ALLOWED");
     if (cart.items.some(i => !rule.categories.includes(i.category))) reasons.push("CATEGORY_NOT_ALLOWED");
     if (rule.per_order_max_tetri !== undefined && cart.total_tetri > rule.per_order_max_tetri) reasons.push("OVER_PER_ORDER");
@@ -286,7 +303,8 @@ export function createBank(deps: BankDeps) {
     const status: Decision["status"] = approved ? "approved"
       : p.state === "declined" || p.state === "released" ? "declined"
       : p.state === "pending_approval" ? "pending_approval" : "unknown";
-    return { payment_id: p.id, status, reasons };
+    const approval = approvalOf(p.id);
+    return { payment_id: p.id, status, reasons, ...(approval ? { approval_id: approval.id } : {}) };
   }
 
   function activeKey(keyId: string) {
@@ -303,7 +321,7 @@ export function createBank(deps: BankDeps) {
     return inTx(() => {
       const key = getKey(keyId);
       if (!key) throw new BankError(401, "KEY_UNKNOWN", "Unknown agent key");
-      const { rule } = ruleOf(key);
+      const { rule, rule_hash } = ruleOf(key);
       const at = now();
       const req = signed.payload;
       const request_hash = hashOf(req);
@@ -315,6 +333,20 @@ export function createBank(deps: BankDeps) {
         return { payment: insertPayment({ key, idempotency_key: null, request_hash, cart, state: "declined", reasons: ["IDEMPOTENCY_CONFLICT"], period_start }), replay: false };
       }
       const reasons = check(key, rule, signed, at);
+      // Only flexible reasons, and the rule says ask: the customer decides on this exact cart.
+      if (reasons.length && rule.over_limit === "ask" && !reasons.some(isHardReason)) {
+        expireApprovals();
+        if (!paymentsOf(key.id, "pending_approval").length) {
+          const p = insertPayment({ key, idempotency_key: req.idempotency_key, request_hash, cart, state: "pending_approval", reasons, period_start });
+          const grant: ApprovalGrant = { cart_hash: p.cart_hash!, rule_hash, key_id: key.id, amount_tetri: p.amount_tetri, expires_at: cart.expires_at };
+          const id = newId("appr");
+          db.prepare("INSERT INTO approvals (id, payment_id, grant_json, signed_cart, reasons, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+            .run(id, p.id, JSON.stringify(grant), JSON.stringify(req.cart), JSON.stringify(reasons), iso());
+          audit("approval.requested", id, reasons, { payment_id: p.id, amount_tetri: p.amount_tetri });
+          return { payment: p, replay: false };
+        }
+        reasons.push("APPROVAL_PENDING"); // one approval waits at a time
+      }
       const state = reasons.length ? "declined" : "reserved";
       return { payment: insertPayment({ key, idempotency_key: req.idempotency_key, request_hash, cart, state, reasons, period_start }), replay: false };
     });
@@ -384,6 +416,52 @@ export function createBank(deps: BankDeps) {
     return decision(await submit(reserved.payment.id));
   }
 
+  // A pending approval lapses with its cart.
+  function expireApprovals() {
+    const t = now().getTime();
+    for (const p of db.prepare("SELECT * FROM payments WHERE state = 'pending_approval'").all() as PaymentRow[]) {
+      if (!(Date.parse((JSON.parse(p.cart_json!) as Cart).expires_at) > t)) transition(p, "declined", { reasons: ["CART_EXPIRED"] });
+    }
+  }
+
+  function listApprovals() {
+    inTx(expireApprovals);
+    const rows = db.prepare(`SELECT a.* FROM approvals a JOIN payments p ON p.id = a.payment_id
+      WHERE p.state = 'pending_approval' ORDER BY a.created_at`).all() as ApprovalRow[];
+    return rows.map(a => ({
+      id: a.id, payment_id: a.payment_id, cart: JSON.parse(a.signed_cart) as Signed<Cart>,
+      grant: JSON.parse(a.grant_json) as ApprovalGrant, reasons: JSON.parse(a.reasons) as ReasonCode[],
+    }));
+  }
+
+  // The customer's answer, once. A yes re-runs every check as of now and reserves in the same transaction;
+  // it covers only the flexible reasons the customer was shown, for this payment's own signed cart.
+  async function answerApproval(approvalId: string, body: unknown): Promise<Decision> {
+    const parsed = AnswerInput.safeParse(body);
+    if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
+    const { approve } = parsed.data;
+    // MOCK: passkey assertion not verified yet (#11). Real: @simplewebauthn/server check of the ApprovalGrant challenge.
+    const answered = inTx(() => {
+      const a = db.prepare("SELECT * FROM approvals WHERE id = ?").get(approvalId) as ApprovalRow | undefined;
+      if (!a) throw new BankError(404, "NOT_FOUND", "Unknown approval");
+      const p = getPayment(a.payment_id)!;
+      if (p.state !== "pending_approval") throw new BankError(409, "ALREADY_ANSWERED", "This approval was already answered or has lapsed");
+      audit("approval.answered", a.id, undefined, { payment_id: p.id, approve });
+      if (!approve) return transition(p, "declined", { reasons: ["CUSTOMER_DECLINED"] });
+      const key = getKey(p.key_id)!;
+      const { rule } = ruleOf(key);
+      const at = now();
+      const shown = JSON.parse(a.reasons) as ReasonCode[];
+      const found = [...keyReasons(key, rule, at.getTime()), ...cartReasons(rule, JSON.parse(p.cart_json!) as Cart, at, p.id)];
+      const blocking = found.filter(r => isHardReason(r) || !shown.includes(r));
+      if (blocking.length) return transition(p, "declined", { reasons: blocking });
+      db.prepare("UPDATE approvals SET approved_at = ? WHERE id = ?").run(iso(), a.id);
+      db.prepare("UPDATE payments SET period_start = ? WHERE id = ?").run(periodStart(at, rule.period?.kind), p.id); // counts in the period it's approved in
+      return transition(getPayment(p.id)!, "reserved");
+    });
+    return decision(answered.state === "reserved" ? await submit(answered.id) : answered);
+  }
+
   function createRule(body: unknown) {
     const parsed = CreateRuleInput.safeParse(body);
     if (!parsed.success) throw new BankError(400, "INVALID_RULE", z.prettifyError(parsed.error));
@@ -428,6 +506,7 @@ export function createBank(deps: BankDeps) {
         audit("key.revoked", keyId);
       }
       for (const p of paymentsOf(keyId, "reserved")) transition(p, "released", { reasons: ["KEY_REVOKED"] });
+      for (const p of paymentsOf(keyId, "pending_approval")) transition(p, "declined", { reasons: ["KEY_REVOKED"] });
       return { ok: true, held_payment_ids: paymentsOf(keyId, "held").map(p => p.id) };
     });
   }
@@ -549,6 +628,7 @@ export function createBank(deps: BankDeps) {
       id: p.id, key_id: p.key_id, rule_id: p.rule_id, state: p.state, reasons: JSON.parse(p.reasons) as ReasonCode[],
       amount_tetri: p.amount_tetri, refunded_tetri: p.refunded_tetri, shop_id: p.shop_id,
       cart: p.cart_json ? JSON.parse(p.cart_json) as Cart : null, tbc_pay_id: p.tbc_pay_id, rail: rail.label,
+      ...(approvalOf(p.id) ? { approval_id: approvalOf(p.id)!.id } : {}),
       created_at: p.created_at, updated_at: p.updated_at, receipts: receipts.get(p.id) ?? [],
     }));
   }
@@ -602,7 +682,7 @@ export function createBank(deps: BankDeps) {
   recover();
 
   return {
-    draft, createRule, listRules, revokeKey, keyForSecret, limits, searchProducts, createCart,
+    draft, createRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, searchProducts, createCart,
     requestPayment, reserve, submit, paymentStatus, reconcile, reconcileChecked, listPayments,
     flagShop, unflagShop, onEvent, recentEvents,
   };
