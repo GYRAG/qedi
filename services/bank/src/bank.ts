@@ -5,8 +5,10 @@ import {
   type AuditEvent, type Cart, type Category, type Decision, type PaymentRequest, type PaymentState, type ReasonCode,
   type Receipt, type Rule, type Signed,
 } from "@qedi/shared/node";
+import { claudeRuleModel, draftRule, type CallModel } from "./ai/rule-draft";
 import type { Db } from "./db";
 import { BankError, type HoldResult, type Rail, type ShopClient } from "./ports";
+import { judgeHold } from "./rails/rail";
 import { summarize } from "./summary";
 
 export interface BankDeps {
@@ -17,6 +19,14 @@ export interface BankDeps {
   shopPublicKey(shop_id: string): KeyObject;
   now?: () => Date;
   railTimeoutMs?: number;
+  /**
+   * The customer's saved card (one per customer in the MVP). When set, every rule pays with it,
+   * whatever card the request names: the browser only ever sees a masked rec_id.
+   * Unset in tests that bring their own funding, and outside mock mode until card linking lands.
+   */
+  savedCard?: { rec_id: string; masked: string };
+  /** The rule converter's model. Default: Claude, created on first use so the bank starts without credentials. */
+  ruleModel?: CallModel;
 }
 
 type KeyRow = {
@@ -78,6 +88,7 @@ const CreateRuleInput = z.strictObject({
   assertion: z.unknown().optional(),
 });
 const ReconcileInput = z.strictObject({ outcome: z.enum(["held", "declined"]), tbc_pay_id: z.string().min(1).optional() });
+const DraftInput = z.strictObject({ text: z.string().trim().min(1).max(2000) });
 
 const isInt = (n: unknown, min: number, max = Number.MAX_SAFE_INTEGER): n is number =>
   Number.isSafeInteger(n) && (n as number) >= min && (n as number) <= max;
@@ -346,11 +357,15 @@ export function createBank(deps: BankDeps) {
       if (result?.outcome === "declined") return transition(p, "declined", { reasons: ["PAYMENT_DECLINED"] });
       return transition(p, "unknown");
     });
-    if (final.state === "held" && final.shop_id && final.cart_id) {
-      shops.placeOrder(final.shop_id, final.cart_id, final.id)
-        .catch(() => audit("payment.state", final.id, undefined, { place_order: "failed" }));
-    }
+    placeOrder(final);
     return final;
+  }
+
+  // After a hold, the shop gets the order. A failure is recorded; the hold stays.
+  function placeOrder(p: PaymentRow) {
+    if (p.state !== "held" || !p.shop_id || !p.cart_id) return;
+    shops.placeOrder(p.shop_id, p.cart_id, p.id)
+      .catch(() => audit("payment.state", p.id, undefined, { place_order: "failed" }));
   }
 
   async function requestPayment(keyId: string, signed: Signed<PaymentRequest>): Promise<Decision> {
@@ -380,6 +395,7 @@ export function createBank(deps: BankDeps) {
     const created_at = input.created_at ?? iso();
     const rule: Rule = {
       ...input,
+      funding: input.funding.kind === "tbc_saved_card" ? fundingOf(input.funding) : input.funding,
       id: input.id ?? newId("rule"),
       created_at,
       expires_at: input.expires_at ?? new Date(Date.parse(created_at) + 30 * DAY_MS).toISOString(),
@@ -416,17 +432,54 @@ export function createBank(deps: BankDeps) {
     });
   }
 
-  function reconcile(paymentId: string, body: unknown) {
+  const parseReconcile = (body: unknown) => {
     const parsed = ReconcileInput.safeParse(body);
     if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
-    const { outcome, tbc_pay_id } = parsed.data;
-    return inTx(() => {
+    return parsed.data;
+  };
+
+  // Settles a payment in doubt with an outcome already checked against the provider's record:
+  // by /tbc/callback (rails/callback.ts runs judgeHold first) or by reconcileChecked. Not for raw analyst input.
+  function reconcile(paymentId: string, body: unknown) {
+    const { outcome, tbc_pay_id } = parseReconcile(body);
+    const next = inTx(() => {
       const p = getPayment(paymentId);
       if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
       if (p.state !== "unknown") throw new IllegalTransition(p.id, p.state, outcome);
-      const next = outcome === "held" ? transition(p, "held", { tbc_pay_id }) : transition(p, "declined", { reasons: ["PAYMENT_DECLINED"] });
-      return { state: next.state };
+      if (tbc_pay_id && db.prepare("SELECT 1 FROM payments WHERE tbc_pay_id = ? AND id != ?").get(tbc_pay_id, p.id)) {
+        throw new BankError(409, "TBC_PAYMENT_TAKEN", "That TBC payment already belongs to another payment");
+      }
+      return outcome === "held" ? transition(p, "held", { tbc_pay_id }) : transition(p, "declined", { reasons: ["PAYMENT_DECLINED"] });
     });
+    placeOrder(next);
+    return { state: next.state };
+  }
+
+  // An analyst's outcome for a payment in doubt (POST /api/payments/:id/reconcile). When it names a
+  // TBC payment, TBC's own record has to agree: same amount, GEL, and the status the analyst claims.
+  async function reconcileChecked(paymentId: string, body: unknown) {
+    const { outcome, tbc_pay_id } = parseReconcile(body);
+    const p = getPayment(paymentId);
+    if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
+    if (p.state !== "unknown") return reconcile(paymentId, body); // refused there, with its audit event
+    if (!tbc_pay_id) {
+      if (outcome === "held") throw new BankError(400, "INVALID_REQUEST", "A hold needs TBC's payment id");
+      // TBC has no lookup by our id, so a hold whose answer was lost can only be closed on the analyst's word.
+      return reconcile(paymentId, body);
+    }
+    let record;
+    try {
+      record = await rail.details(tbc_pay_id);
+    } catch {
+      throw new BankError(502, "RAIL_UNAVAILABLE", "Couldn't read that payment at TBC. Nothing changed; try again");
+    }
+    if (!record) throw new BankError(409, "RECORD_MISMATCH", "TBC has no payment with that id");
+    // TBC may not echo our id. Then the analyst's word links the record, and amount, currency and status still have to match.
+    const verdict = judgeHold({ ...record, payment_id: record.payment_id ?? p.id }, { payment_id: p.id, amount_tetri: p.amount_tetri });
+    if (verdict.outcome !== outcome) {
+      throw new BankError(409, "RECORD_MISMATCH", `TBC's record doesn't show ${outcome}: ${verdict.outcome === "open" ? verdict.reason : verdict.outcome}`);
+    }
+    return reconcile(paymentId, body);
   }
 
   // A crash after "submitting" leaves the outcome unknown: keep the reservation, reconcile later.
@@ -455,6 +508,27 @@ export function createBank(deps: BankDeps) {
   const maskRule = (rule: Rule): Rule => rule.funding.kind === "tbc_saved_card"
     ? { ...rule, funding: { ...rule.funding, rec_id: "…" + rule.funding.rec_id.slice(-4) } }
     : rule;
+
+  function fundingOf(requested: Rule["funding"]): Rule["funding"] {
+    return deps.savedCard ? { kind: "tbc_saved_card", ...deps.savedCard } : requested;
+  }
+
+  // POST /api/rules/draft. The model proposes; code builds the rule on the saved card and writes the summary.
+  // The hash covers the full card; the browser gets it masked, and POST /api/rules puts the card back.
+  async function draft(body: unknown) {
+    const parsed = DraftInput.safeParse(body);
+    if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
+    let result;
+    try {
+      result = await draftRule(parsed.data.text, deps.ruleModel ?? claudeRuleModel(), now());
+    } catch (err) {
+      console.error(err);
+      throw new BankError(503, "MODEL_UNAVAILABLE", "The rule converter isn't available right now");
+    }
+    if ("needs_clarification" in result) return result;
+    const rule: Rule = { ...result.rule, funding: fundingOf(result.rule.funding) };
+    return { rule: maskRule(rule), summary: summarize(rule), rule_hash: hashOf(rule) };
+  }
 
   function listRules() {
     const rows = db.prepare(`SELECT r.json, r.summary, r.rule_hash, k.id AS key_id, k.status, k.agent_id
@@ -528,8 +602,8 @@ export function createBank(deps: BankDeps) {
   recover();
 
   return {
-    createRule, listRules, revokeKey, keyForSecret, limits, searchProducts, createCart,
-    requestPayment, reserve, submit, paymentStatus, reconcile, listPayments,
+    draft, createRule, listRules, revokeKey, keyForSecret, limits, searchProducts, createCart,
+    requestPayment, reserve, submit, paymentStatus, reconcile, reconcileChecked, listPayments,
     flagShop, unflagShop, onEvent, recentEvents,
   };
 }

@@ -7,6 +7,7 @@ import {
 import { createBank, type BankDeps } from "./bank";
 import { openDb } from "./db";
 import type { HoldResult, ShopClient } from "./ports";
+import type { RailRecord } from "./rails/rail";
 
 export const T0 = new Date("2026-12-05T10:00:00.000Z");
 export const MIN = 60_000;
@@ -26,7 +27,7 @@ export const baseRule = {
 
 const CATALOG: Record<string, CartItem> = { milk: { ...item("food", 450), product_id: "milk", name: "რძე" } };
 
-export function makeDeps(opts: { shopPublicKey?: () => KeyObject; railTimeoutMs?: number } = {}) {
+export function makeDeps(opts: Pick<BankDeps, "railTimeoutMs" | "savedCard" | "ruleModel"> & { shopPublicKey?: () => KeyObject } = {}) {
   const shopKeys = generateKeyPairSync("ed25519");
   const agentKeys = generateKeyPairSync("ed25519");
   const bankKeys = generateKeyPairSync("ed25519");
@@ -37,6 +38,8 @@ export function makeDeps(opts: { shopPublicKey?: () => KeyObject; railTimeoutMs?
     calls: 0,
     next: "held" as "held" | "declined" | "throw",
     gate: undefined as Promise<void> | undefined,
+    records: new Map<string, RailRecord>(),     // what details() finds at the provider
+    async details(tbc_pay_id: string) { return rail.records.get(tbc_pay_id); },
     async executeHold(): Promise<HoldResult> {
       rail.calls++;
       await rail.gate;
@@ -69,6 +72,7 @@ export function makeDeps(opts: { shopPublicKey?: () => KeyObject; railTimeoutMs?
   const deps: BankDeps = {
     db: openDb(":memory:"), rail, shops, bankPrivateKey: bankKeys.privateKey,
     shopPublicKey: opts.shopPublicKey ?? (() => shopKeys.publicKey), now: () => clock, railTimeoutMs: opts.railTimeoutMs,
+    savedCard: opts.savedCard, ruleModel: opts.ruleModel,
   };
   return {
     deps, rail, shops, makeCart, request,

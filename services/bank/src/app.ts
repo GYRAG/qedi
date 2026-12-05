@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import { createBank, type BankDeps } from "./bank";
 import { registerMcp } from "./mcp";
 import { BankError } from "./ports";
+import { tbcCallback } from "./rails/callback";
 
 export function buildApp(deps: BankDeps) {
   const bank = createBank(deps);
@@ -17,12 +18,16 @@ export function buildApp(deps: BankDeps) {
 
   type Id = { Params: { id: string } };
   app.get("/health", async () => ({ ok: true, service: "bank" }));
+  app.post("/api/rules/draft", async req => bank.draft(req.body));
   app.post("/api/rules", async req => bank.createRule(req.body));
   app.get("/api/rules", async () => bank.listRules());
   app.post<Id>("/api/keys/:id/revoke", async req => bank.revokeKey(req.params.id));
   app.get("/api/payments", async () => bank.listPayments());
-  app.post<Id>("/api/payments/:id/reconcile", async req => bank.reconcile(req.params.id, req.body));
+  app.post<Id>("/api/payments/:id/reconcile", async req => bank.reconcileChecked(req.params.id, req.body));
   app.post<Id>("/api/shops/:id/unflag", async req => bank.unflagShop(req.params.id));
+
+  // TBC's notification that a payment changed: only a hint, checked against TBC's record. Always 200.
+  app.post("/tbc/callback", async req => tbcCallback({ rail: deps.rail, bank }, req.body));
 
   // Console feed: recent audit events, then live ones.
   app.get("/api/events", (req, reply) => {
