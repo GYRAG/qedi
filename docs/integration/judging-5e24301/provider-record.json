@@ -1,0 +1,8 @@
+{
+  "tbc_pay_id": "sim42a31186226293ff",
+  "status": "Succeeded",
+  "amount_tetri": 4900,
+  "currency": "GEL",
+  "payment_id": "pay_6dab2caf-9cb1-48bd-ba4f-f7cc192eb999",
+  "source": "simulator-only lookup"
+}

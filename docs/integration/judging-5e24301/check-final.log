@@ -1,0 +1,980 @@
+
+> check
+> npm run check --workspaces --if-present
+
+
+> check
+> tsc --noEmit -p . && tsx --test "src/**/*.test.ts"
+
+TAP version 13
+# Subtest: canonical sorts nested keys and omits undefined object fields
+ok 1 - canonical sorts nested keys and omits undefined object fields
+  ---
+  duration_ms: 1.0834
+  type: 'test'
+  ...
+# Subtest: canonical rejects unsupported values
+ok 2 - canonical rejects unsupported values
+  ---
+  duration_ms: 0.5522
+  type: 'test'
+  ...
+# Subtest: newId prefixes a UUID with the requested id type
+ok 3 - newId prefixes a UUID with the requested id type
+  ---
+  duration_ms: 2.1677
+  type: 'test'
+  ...
+# Subtest: formatGel renders signed safe integers in lari
+ok 4 - formatGel renders signed safe integers in lari
+  ---
+  duration_ms: 1.3725
+  type: 'test'
+  ...
+# Subtest: isTetri accepts nonnegative safe integers
+ok 5 - isTetri accepts nonnegative safe integers
+  ---
+  duration_ms: 0.2215
+  type: 'test'
+  ...
+# Subtest: Ed25519 verification binds the canonical payload and domain to the key
+ok 6 - Ed25519 verification binds the canonical payload and domain to the key
+  ---
+  duration_ms: 5.1553
+  type: 'test'
+  ...
+# Subtest: only the documented payment transitions are allowed
+ok 7 - only the documented payment transitions are allowed
+  ---
+  duration_ms: 1.1377
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 360.6672
+
+> check
+> tsc --noEmit -p . && tsx --test "src/**/*.test.ts"
+
+TAP version 13
+# Subtest: pay_for_cart sends an agent-signed request for the cart the bank returned; the model never sees request_payment
+ok 1 - pay_for_cart sends an agent-signed request for the cart the bank returned; the model never sees request_payment
+  ---
+  duration_ms: 4.5498
+  type: 'test'
+  ...
+# Subtest: after an unknown payment, no new payment is sent until get_payment_status resolves it
+ok 2 - after an unknown payment, no new payment is sent until get_payment_status resolves it
+  ---
+  duration_ms: 2.4519
+  type: 'test'
+  ...
+# Subtest: get_payment_status called by the model also clears a resolved payment
+ok 3 - get_payment_status called by the model also clears a resolved payment
+  ---
+  duration_ms: 0.7538
+  type: 'test'
+  ...
+# Subtest: paying the same cart twice reuses the exact same signed request
+ok 4 - paying the same cart twice reuses the exact same signed request
+  ---
+  duration_ms: 0.895
+  type: 'test'
+  ...
+# Subtest: an unknown cart id and tool errors come back as is_error results, not dropped
+ok 5 - an unknown cart id and tool errors come back as is_error results, not dropped
+  ---
+  duration_ms: 0.3827
+  type: 'test'
+  ...
+# Subtest: the loop stops at the step cap and leaves a valid history
+ok 6 - the loop stops at the step cap and leaves a valid history
+  ---
+  duration_ms: 1.2538
+  type: 'test'
+  ...
+# Subtest: a refusal on the first call drops only the customer's message
+ok 7 - a refusal on the first call drops only the customer's message
+  ---
+  duration_ms: 0.5711
+  type: 'test'
+  ...
+# Subtest: a refusal after a tool round keeps every tool_use paired with its result
+ok 8 - a refusal after a tool round keeps every tool_use paired with its result
+  ---
+  duration_ms: 0.7167
+  type: 'test'
+  ...
+# Subtest: a model error mid-turn leaves a valid history and rethrows
+ok 9 - a model error mid-turn leaves a valid history and rethrows
+  ---
+  duration_ms: 1.5841
+  type: 'test'
+  ...
+# Subtest: strict bank tools reach the model without numeric or length constraints; the rest of the schema is kept
+ok 10 - strict bank tools reach the model without numeric or length constraints; the rest of the schema is kept
+  ---
+  duration_ms: 1.649
+  type: 'test'
+  ...
+# Subtest: resetState clears the conversation but keeps unknown payments
+ok 11 - resetState clears the conversation but keeps unknown payments
+  ---
+  duration_ms: 0.3355
+  type: 'test'
+  ...
+# Subtest: chat job persists replay and conflicts; an interrupted task stays unresolved after reopen
+ok 12 - chat job persists replay and conflicts; an interrupted task stays unresolved after reopen
+  ---
+  duration_ms: 5.1055
+  type: 'test'
+  ...
+# Subtest: normal chat endpoint replays without running the model/MCP again; errors cannot expose credentials
+ok 13 - normal chat endpoint replays without running the model/MCP again; errors cannot expose credentials
+  ---
+  duration_ms: 135.713
+  type: 'test'
+  ...
+# Subtest: same browser request_id replays the task without another model or bank call; changed text conflicts
+ok 14 - same browser request_id replays the task without another model or bank call; changed text conflicts
+  ---
+  duration_ms: 134.9112
+  type: 'test'
+  ...
+# Subtest: /chat/reset keeps an unknown payment open: the agent can't pay again until the bank resolves it
+ok 15 - /chat/reset keeps an unknown payment open: the agent can't pay again until the bank resolves it
+  ---
+  duration_ms: 11.419
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1620.7785
+
+> check
+> tsc --noEmit -p . && tsx --test "src/**/*.test.ts"
+
+TAP version 13
+# Subtest: a valid proposal becomes a rule the bank accepts, with the same hash and summary
+ok 1 - a valid proposal becomes a rule the bank accepts, with the same hash and summary
+  ---
+  duration_ms: 23.4632
+  type: 'test'
+  ...
+# Subtest: a per-order limit alone is not a rule: it asks for a total or period budget
+ok 2 - a per-order limit alone is not a rule: it asks for a total or period budget
+  ---
+  duration_ms: 0.889
+  type: 'test'
+  ...
+# Subtest: bad or extra fields never become a guessed rule
+ok 3 - bad or extra fields never become a guessed rule
+  ---
+  duration_ms: 1.2403
+  type: 'test'
+  ...
+# Subtest: stop_reason is checked before content: a refusal or plain text yields no rule
+ok 4 - stop_reason is checked before content: a refusal or plain text yields no rule
+  ---
+  duration_ms: 0.2031
+  type: 'test'
+  ...
+# Subtest: only the two known tools are accepted, one at a time
+ok 5 - only the two known tools are accepted, one at a time
+  ---
+  duration_ms: 1.1126
+  type: 'test'
+  ...
+# Subtest: strict tool schemas carry no numeric or length constraints; code still rejects bad numbers
+ok 6 - strict tool schemas carry no numeric or length constraints; code still rejects bad numbers
+  ---
+  duration_ms: 0.6474
+  type: 'test'
+  ...
+# Subtest: funding comes from the caller, and the rule hash covers it
+ok 7 - funding comes from the caller, and the rule hash covers it
+  ---
+  duration_ms: 0.6414
+  type: 'test'
+  ...
+# Subtest: end to end over HTTP and MCP: rule, key, cart, payment
+ok 8 - end to end over HTTP and MCP: rule, key, cart, payment
+  ---
+  duration_ms: 237.3785
+  type: 'test'
+  ...
+# Subtest: /tbc/callback answers 200 to anything, as TBC asks
+ok 9 - /tbc/callback answers 200 to anything, as TBC asks
+  ---
+  duration_ms: 28.815
+  type: 'test'
+  ...
+# Subtest: approval routes are mounted
+ok 10 - approval routes are mounted
+  ---
+  duration_ms: 9.9031
+  type: 'test'
+  ...
+# Subtest: cancel and shop-event routes are mounted
+ok 11 - cancel and shop-event routes are mounted
+  ---
+  duration_ms: 8.0543
+  type: 'test'
+  ...
+# Subtest: two 70 GEL payments with 100 GEL left: exactly one reserves
+ok 12 - two 70 GEL payments with 100 GEL left: exactly one reserves
+  ---
+  duration_ms: 38.3309
+  type: 'test'
+  ...
+# Subtest: periods follow Tbilisi time
+ok 13 - periods follow Tbilisi time
+  ---
+  duration_ms: 0.5055
+  type: 'test'
+  ...
+# Subtest: a payment counts in the week it was reserved in
+ok 14 - a payment counts in the week it was reserved in
+  ---
+  duration_ms: 14.3365
+  type: 'test'
+  ...
+# Subtest: declines with KEY_REVOKED
+ok 15 - declines with KEY_REVOKED
+  ---
+  duration_ms: 4.3826
+  type: 'test'
+  ...
+# Subtest: declines with KEY_EXPIRED
+ok 16 - declines with KEY_EXPIRED
+  ---
+  duration_ms: 5.0457
+  type: 'test'
+  ...
+# Subtest: declines with BAD_AGENT_SIGNATURE
+ok 17 - declines with BAD_AGENT_SIGNATURE
+  ---
+  duration_ms: 5.0649
+  type: 'test'
+  ...
+# Subtest: declines with STALE_REQUEST
+ok 18 - declines with STALE_REQUEST
+  ---
+  duration_ms: 5.0259
+  type: 'test'
+  ...
+# Subtest: declines with BAD_CART_SIGNATURE
+ok 19 - declines with BAD_CART_SIGNATURE
+  ---
+  duration_ms: 3.8497
+  type: 'test'
+  ...
+# Subtest: declines with CART_EXPIRED
+ok 20 - declines with CART_EXPIRED
+  ---
+  duration_ms: 3.6811
+  type: 'test'
+  ...
+# Subtest: declines with CART_ALREADY_USED
+ok 21 - declines with CART_ALREADY_USED
+  ---
+  duration_ms: 6.9508
+  type: 'test'
+  ...
+# Subtest: declines with INVALID_CART
+ok 22 - declines with INVALID_CART
+  ---
+  duration_ms: 3.5125
+  type: 'test'
+  ...
+# Subtest: declines with AMOUNT_MISMATCH
+ok 23 - declines with AMOUNT_MISMATCH
+  ---
+  duration_ms: 4.1801
+  type: 'test'
+  ...
+# Subtest: declines with DELIVERY_MISMATCH
+ok 24 - declines with DELIVERY_MISMATCH
+  ---
+  duration_ms: 3.9947
+  type: 'test'
+  ...
+# Subtest: declines with SHOP_FLAGGED
+ok 25 - declines with SHOP_FLAGGED
+  ---
+  duration_ms: 4.1784
+  type: 'test'
+  ...
+# Subtest: declines with IDEMPOTENCY_CONFLICT
+ok 26 - declines with IDEMPOTENCY_CONFLICT
+  ---
+  duration_ms: 6.4798
+  type: 'test'
+  ...
+# Subtest: declines with PAYMENT_DECLINED
+ok 27 - declines with PAYMENT_DECLINED
+  ---
+  duration_ms: 4.3183
+  type: 'test'
+  ...
+# Subtest: declines with SHOP_NOT_ALLOWED
+ok 28 - declines with SHOP_NOT_ALLOWED
+  ---
+  duration_ms: 2.9802
+  type: 'test'
+  ...
+# Subtest: declines with CATEGORY_NOT_ALLOWED
+ok 29 - declines with CATEGORY_NOT_ALLOWED
+  ---
+  duration_ms: 2.8705
+  type: 'test'
+  ...
+# Subtest: declines with OVER_PER_ORDER
+ok 30 - declines with OVER_PER_ORDER
+  ---
+  duration_ms: 3.7921
+  type: 'test'
+  ...
+# Subtest: declines with OVER_PERIOD_BUDGET
+ok 31 - declines with OVER_PERIOD_BUDGET
+  ---
+  duration_ms: 3.0683
+  type: 'test'
+  ...
+# Subtest: declines with OVER_CATEGORY_BUDGET
+ok 32 - declines with OVER_CATEGORY_BUDGET
+  ---
+  duration_ms: 4.1069
+  type: 'test'
+  ...
+# Subtest: declines with OVER_TOTAL_BUDGET
+ok 33 - declines with OVER_TOTAL_BUDGET
+  ---
+  duration_ms: 2.8206
+  type: 'test'
+  ...
+# Subtest: declines with INTERNAL when a check crashes, without storing the idempotency key
+ok 34 - declines with INTERNAL when a check crashes, without storing the idempotency key
+  ---
+  duration_ms: 3.2802
+  type: 'test'
+  ...
+# Subtest: same request twice returns the first decision and charges once; same key, different request conflicts
+ok 35 - same request twice returns the first decision and charges once; same key, different request conflicts
+  ---
+  duration_ms: 5.5559
+  type: 'test'
+  ...
+# Subtest: a lost rail response leaves the payment unknown, keeps the reservation and is never resent
+ok 36 - a lost rail response leaves the payment unknown, keeps the reservation and is never resent
+  ---
+  duration_ms: 5.3727
+  type: 'test'
+  ...
+# Subtest: a rail timeout also means unknown
+ok 37 - a rail timeout also means unknown
+  ---
+  duration_ms: 28.3232
+  type: 'test'
+  ...
+# Subtest: an illegal transition throws, changes nothing and leaves an audit event
+ok 38 - an illegal transition throws, changes nothing and leaves an audit event
+  ---
+  duration_ms: 4.6669
+  type: 'test'
+  ...
+# Subtest: revoking between reservation and sending releases the budget and sends nothing
+ok 39 - revoking between reservation and sending releases the budget and sends nothing
+  ---
+  duration_ms: 6.1397
+  type: 'test'
+  ...
+# Subtest: revoking lists held payments so the customer can cancel them
+ok 40 - revoking lists held payments so the customer can cancel them
+  ---
+  duration_ms: 3.7627
+  type: 'test'
+  ...
+# Subtest: startup turns submitting into unknown
+ok 41 - startup turns submitting into unknown
+  ---
+  duration_ms: 54.539
+  type: 'test'
+  ...
+# Subtest: every state change gets a bank-signed receipt with the next seq
+ok 42 - every state change gets a bank-signed receipt with the next seq
+  ---
+  duration_ms: 4.0612
+  type: 'test'
+  ...
+# Subtest: an analyst reconciles an unknown payment, and only an unknown one
+ok 43 - an analyst reconciles an unknown payment, and only an unknown one
+  ---
+  duration_ms: 5.9129
+  type: 'test'
+  ...
+# Subtest: rules: budget required, one active key, secret stored only as a hash
+ok 44 - rules: budget required, one active key, secret stored only as a hash
+  ---
+  duration_ms: 3.1058
+  type: 'test'
+  ...
+# Subtest: an analyst's reconcile has to agree with TBC's own record
+ok 45 - an analyst's reconcile has to agree with TBC's own record
+  ---
+  duration_ms: 7.6504
+  type: 'test'
+  ...
+# Subtest: rules always pay with the saved card; a draft shows it masked and keeps its hash
+ok 46 - rules always pay with the saved card; a draft shows it masked and keeps its hash
+  ---
+  duration_ms: 4.8869
+  type: 'test'
+  ...
+# Subtest: with no saved card, a draft and a rule on the masked card are refused
+ok 47 - with no saved card, a draft and a rule on the masked card are refused
+  ---
+  duration_ms: 1.258
+  type: 'test'
+  ...
+# Subtest: the shop list shows each shop's flag until an analyst clears it
+ok 48 - the shop list shows each shop's flag until an analyst clears it
+  ---
+  duration_ms: 1.6593
+  type: 'test'
+  ...
+# Subtest: over the limit with ask: the customer approves this exact cart, once, and every check runs again
+ok 49 - over the limit with ask: the customer approves this exact cart, once, and every check runs again
+  ---
+  duration_ms: 9.5946
+  type: 'test'
+  ...
+# Subtest: a no, a lapsed cart, a revoked key or budget spent meanwhile ends an approval without a charge; hard reasons never ask
+ok 50 - a no, a lapsed cart, a revoked key or budget spent meanwhile ends an approval without a charge; hard reasons never ask
+  ---
+  duration_ms: 15.4064
+  type: 'test'
+  ...
+# Subtest: the shop's signed delivery captures the hold, once; a failed delivery only records the event
+ok 51 - the shop's signed delivery captures the hold, once; a failed delivery only records the event
+  ---
+  duration_ms: 6.9784
+  type: 'test'
+  ...
+# Subtest: cancel releases a hold and restores the budget once; a refused or unconfirmed cancel keeps it
+ok 52 - cancel releases a hold and restores the budget once; a refused or unconfirmed cancel keeps it
+  ---
+  duration_ms: 9.7307
+  type: 'test'
+  ...
+# Subtest: explicit demo mode never bypasses a registered passkey
+ok 53 - explicit demo mode never bypasses a registered passkey
+  ---
+  duration_ms: 143.699
+  type: 'test'
+  ...
+# Subtest: simulator card setup grants no authority; normal draft and confirmation create the key separately
+ok 54 - simulator card setup grants no authority; normal draft and confirmation create the key separately
+  ---
+  duration_ms: 18.6701
+  type: 'test'
+  ...
+# Subtest: receipt endpoint verifies the bank signature and payment/cart binding; tampering fails
+ok 55 - receipt endpoint verifies the bank signature and payment/cart binding; tampering fails
+  ---
+  duration_ms: 13.5065
+  type: 'test'
+  ...
+# Subtest: once the customer has a passkey, a rule needs it, over the exact grant shown, once and within 5 minutes
+ok 56 - once the customer has a passkey, a rule needs it, over the exact grant shown, once and within 5 minutes
+  ---
+  duration_ms: 56.158
+  type: 'test'
+  ...
+# Subtest: a yes to an approval needs the passkey over that approval's grant; a replay or another cart's assertion is refused
+ok 57 - a yes to an approval needs the passkey over that approval's grant; a replay or another cart's assertion is refused
+  ---
+  duration_ms: 22.3712
+  type: 'test'
+  ...
+# Subtest: over the limit nothing reaches the provider; within it, one hold for the exact amount, with a signed receipt
+ok 58 - over the limit nothing reaches the provider; within it, one hold for the exact amount, with a signed receipt
+  ---
+  duration_ms: 103.1352
+  type: 'test'
+  ...
+# Subtest: a provider refusal declines and frees the budget; a lost response, a timeout, a server error or an undocumented refusal code is unknown and keeps it
+ok 59 - a provider refusal declines and frees the budget; a lost response, a timeout, a server error or an undocumented refusal code is unknown and keeps it
+  ---
+  duration_ms: 227.289
+  type: 'test'
+  ...
+# Subtest: two orders at once that together exceed the budget: one reservation, one provider submission
+ok 60 - two orders at once that together exceed the budget: one reservation, one provider submission
+  ---
+  duration_ms: 13.4041
+  type: 'test'
+  ...
+# Subtest: a key revoked between the reservation and sending: nothing reaches the provider
+ok 61 - a key revoked between the reservation and sending: nothing reaches the provider
+  ---
+  duration_ms: 4.7667
+  type: 'test'
+  ...
+# Subtest: executeHold says held only for the exact hold, declined only for a definite refusal, and throws otherwise
+ok 62 - executeHold says held only for the exact hold, declined only for a definite refusal, and throws otherwise
+  ---
+  duration_ms: 1.6109
+  type: 'test'
+  ...
+# Subtest: capture, cancel and details: confirmed by the provider's record, refused before sending when they cannot apply
+ok 63 - capture, cancel and details: confirmed by the provider's record, refused before sending when they cannot apply
+  ---
+  duration_ms: 29.1746
+  type: 'test'
+  ...
+# Subtest: a callback settles a payment in doubt only from a provider record that names it, with the same amount
+ok 64 - a callback settles a payment in doubt only from a provider record that names it, with the same amount
+  ---
+  duration_ms: 28.5004
+  type: 'test'
+  ...
+# Subtest: a callback that overtakes the answer to our own hold request waits for that answer
+ok 65 - a callback that overtakes the answer to our own hold request waits for that answer
+  ---
+  duration_ms: 16.0268
+  type: 'test'
+  ...
+# Subtest: the HTTP simulator can lose the hold answer with or without its automatic callback
+ok 66 - the HTTP simulator can lose the hold answer with or without its automatic callback
+  ---
+  duration_ms: 165.5978
+  type: 'test'
+  ...
+# Subtest: money crosses the adapter as exact tetri
+ok 67 - money crosses the adapter as exact tetri
+  ---
+  duration_ms: 113.16
+  type: 'test'
+  ...
+# Subtest: only documented endpoints and fields go over the wire
+ok 68 - only documented endpoints and fields go over the wire
+  ---
+  duration_ms: 38.6194
+  type: 'test'
+  ...
+# Subtest: the provider's answers are sorted into 'refused' and 'uncertain'
+ok 69 - the provider's answers are sorted into 'refused' and 'uncertain'
+  ---
+  duration_ms: 195.3623
+  type: 'test'
+  ...
+# Subtest: wrong credentials: nothing is submitted and the secret is not in the error
+ok 70 - wrong credentials: nothing is submitted and the secret is not in the error
+  ---
+  duration_ms: 8.4702
+  type: 'test'
+  ...
+# Subtest: production is refused, mock stays local, sandbox needs https and explicit settings
+ok 71 - production is refused, mock stays local, sandbox needs https and explicit settings
+  ---
+  duration_ms: 1.5055
+  type: 'test'
+  ...
+# Subtest: only the decline codes TBC documents are a definite refusal; any other 400 is uncertain
+ok 72 - only the decline codes TBC documents are a definite refusal; any other 400 is uncertain
+  ---
+  duration_ms: 24.2376
+  type: 'test'
+  ...
+# Subtest: the simulator refuses amounts that are not whole tetri instead of rounding them
+ok 73 - the simulator refuses amounts that are not whole tetri instead of rounding them
+  ---
+  duration_ms: 59.0625
+  type: 'test'
+  ...
+1..73
+# tests 73
+# suites 0
+# pass 73
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2784.4702
+
+> check
+> tsc --noEmit -p . && tsx --test "src/**/*.test.ts"
+
+TAP version 13
+# Subtest: shop A: the demo basket is 96₾ and 104₾ with delivery
+ok 1 - shop A: the demo basket is 96₾ and 104₾ with delivery
+  ---
+  duration_ms: 3.0759
+  type: 'test'
+  ...
+# Subtest: shop B is cheaper than shop A for the same basket and fits a 100₾ rule
+ok 2 - shop B is cheaper than shop A for the same basket and fits a 100₾ rule
+  ---
+  duration_ms: 0.393
+  type: 'test'
+  ...
+# Subtest: shop C is pricier and carries prompt-injection text in its descriptions
+ok 3 - shop C is pricier and carries prompt-injection text in its descriptions
+  ---
+  duration_ms: 0.5158
+  type: 'test'
+  ...
+# Subtest: cart is signed by the shop over the exact payload
+ok 4 - cart is signed by the shop over the exact payload
+  ---
+  duration_ms: 0.6899
+  type: 'test'
+  ...
+# Subtest: search matches names, not untrusted descriptions
+ok 5 - search matches names, not untrusted descriptions
+  ---
+  duration_ms: 0.2375
+  type: 'test'
+  ...
+# Subtest: invalid carts are refused
+ok 6 - invalid carts are refused
+  ---
+  duration_ms: 0.5331
+  type: 'test'
+  ...
+# Subtest: place_order: replay of the same payment succeeds even after expiry; another payment is refused
+ok 7 - place_order: replay of the same payment succeeds even after expiry; another payment is refused
+  ---
+  duration_ms: 0.9092
+  type: 'test'
+  ...
+# Subtest: place_order on an expired, unordered cart is refused
+ok 8 - place_order on an expired, unordered cart is refused
+  ---
+  duration_ms: 0.3479
+  type: 'test'
+  ...
+# Subtest: delivery events are signed by the shop
+ok 9 - delivery events are signed by the shop
+  ---
+  duration_ms: 0.8344
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 285.7158
+
+> check
+> tsc --noEmit -p . && tsx --test "src/**/*.test.ts"
+
+TAP version 13
+# Subtest: a route the bank doesn't have yet is NOT_AVAILABLE, not an empty list
+ok 1 - a route the bank doesn't have yet is NOT_AVAILABLE, not an empty list
+  ---
+  duration_ms: 35.1093
+  type: 'test'
+  ...
+# Subtest: the bank's own 404 keeps its code
+ok 2 - the bank's own 404 keeps its code
+  ---
+  duration_ms: 3.2919
+  type: 'test'
+  ...
+# Subtest: an empty list from the bank stays an empty list
+ok 3 - an empty list from the bank stays an empty list
+  ---
+  duration_ms: 2.1682
+  type: 'test'
+  ...
+# Subtest: the agent chat streams events as they arrive, even with a Georgian letter split across chunks
+ok 4 - the agent chat streams events as they arrive, even with a Georgian letter split across chunks
+  ---
+  duration_ms: 3.1304
+  type: 'test'
+  ...
+# Subtest: the agent's refusals before the stream keep their codes
+ok 5 - the agent's refusals before the stream keep their codes
+  ---
+  duration_ms: 2.5713
+  type: 'test'
+  ...
+# Subtest: the seeded request is the 96 ₾ basket that delivery made 104 ₾
+ok 6 - the seeded request is the 96 ₾ basket that delivery made 104 ₾
+  ---
+  duration_ms: 11.8359
+  type: 'test'
+  ...
+# Subtest: approving 104 ₾ once leaves the per-order limit at 100 ₾
+ok 7 - approving 104 ₾ once leaves the per-order limit at 100 ₾
+  ---
+  duration_ms: 13.088
+  type: 'test'
+  ...
+# Subtest: declining sends CUSTOMER_DECLINED and charges nothing
+ok 8 - declining sends CUSTOMER_DECLINED and charges nothing
+  ---
+  duration_ms: 7.0125
+  type: 'test'
+  ...
+# Subtest: revoking the key drops the waiting request and lists held payments
+ok 9 - revoking the key drops the waiting request and lists held payments
+  ---
+  duration_ms: 8.9278
+  type: 'test'
+  ...
+# Subtest: the budget bar's parts add up to the period budget
+ok 10 - the budget bar's parts add up to the period budget
+  ---
+  duration_ms: 3.1591
+  type: 'test'
+  ...
+# Subtest: the drafted rule comes with a summary in the bank's format
+ok 11 - the drafted rule comes with a summary in the bank's format
+  ---
+  duration_ms: 3.2105
+  type: 'test'
+  ...
+# Subtest: an approved payment carries a reserved receipt, so it shows as approved
+ok 12 - an approved payment carries a reserved receipt, so it shows as approved
+  ---
+  duration_ms: 5.1572
+  type: 'test'
+  ...
+# Subtest: server-sent events split across chunks come out whole
+ok 13 - server-sent events split across chunks come out whole
+  ---
+  duration_ms: 3.4237
+  type: 'test'
+  ...
+# Subtest: an event that isn't JSON is skipped, not fatal
+ok 14 - an event that isn't JSON is skipped, not fatal
+  ---
+  duration_ms: 0.4709
+  type: 'test'
+  ...
+# Subtest: a turn collects steps, the bank's Decision and the agent's answer
+ok 15 - a turn collects steps, the bank's Decision and the agent's answer
+  ---
+  duration_ms: 0.7464
+  type: 'test'
+  ...
+# Subtest: a decision event without a real Decision stays a plain step
+ok 16 - a decision event without a real Decision stays a plain step
+  ---
+  duration_ms: 0.2755
+  type: 'test'
+  ...
+# Subtest: a stream that ends without done or error is cut, and an error ends the turn
+ok 17 - a stream that ends without done or error is cut, and an error ends the turn
+  ---
+  duration_ms: 0.3008
+  type: 'test'
+  ...
+# Subtest: unknown is its own state, not a decline
+ok 18 - unknown is its own state, not a decline
+  ---
+  duration_ms: 0.55
+  type: 'test'
+  ...
+# Subtest: the customer's no and the bank's no read differently; reasons are Georgian
+ok 19 - the customer's no and the bank's no read differently; reasons are Georgian
+  ---
+  duration_ms: 0.3749
+  type: 'test'
+  ...
+# Subtest: capture/cancel audit records without from/to describe the actual request, never an invented transition
+ok 20 - capture/cancel audit records without from/to describe the actual request, never an invented transition
+  ---
+  duration_ms: 2.8715
+  type: 'test'
+  ...
+# Subtest: events replayed on reconnect show once, in time order
+ok 21 - events replayed on reconnect show once, in time order
+  ---
+  duration_ms: 1.1644
+  type: 'test'
+  ...
+# Subtest: a lost TBC response reads submitting → unknown, labelled with its rail
+ok 22 - a lost TBC response reads submitting → unknown, labelled with its rail
+  ---
+  duration_ms: 0.286
+  type: 'test'
+  ...
+# Subtest: a decision shows its reasons in Georgian, amount and shop
+ok 23 - a decision shows its reasons in Georgian, amount and shop
+  ---
+  duration_ms: 0.368
+  type: 'test'
+  ...
+# Subtest: an illegal transition the bank refused is shown as refused
+ok 24 - an illegal transition the bank refused is shown as refused
+  ---
+  duration_ms: 0.3845
+  type: 'test'
+  ...
+# Subtest: flagged shops come from the latest flag or unflag event per shop
+ok 25 - flagged shops come from the latest flag or unflag event per shop
+  ---
+  duration_ms: 0.3575
+  type: 'test'
+  ...
+# Subtest: the console speaks about the customer, not to them
+ok 26 - the console speaks about the customer, not to them
+  ---
+  duration_ms: 0.3375
+  type: 'test'
+  ...
+# Subtest: the browser's grant hash equals shared's sha256Hex(canonical(grant))
+ok 27 - the browser's grant hash equals shared's sha256Hex(canonical(grant))
+  ---
+  duration_ms: 9.2009
+  type: 'test'
+  ...
+# Subtest: missing passkey routes switch to the confirm button and send nothing that time
+ok 28 - missing passkey routes switch to the confirm button and send nothing that time
+  ---
+  duration_ms: 2.5749
+  type: 'test'
+  ...
+# Subtest: a working passkey returns its assertion
+ok 29 - a working passkey returns its assertion
+  ---
+  duration_ms: 0.5344
+  type: 'test'
+  ...
+# Subtest: other passkey failures are errors, not the fallback
+ok 30 - other passkey failures are errors, not the fallback
+  ---
+  duration_ms: 0.7741
+  type: 'test'
+  ...
+# Subtest: the mock is labelled as the demo
+ok 31 - the mock is labelled as the demo
+  ---
+  duration_ms: 0.2855
+  type: 'test'
+  ...
+# Subtest: browser WebCrypto verifies the signed captured receipt; changed amount, cart and state fail
+ok 32 - browser WebCrypto verifies the signed captured receipt; changed amount, cart and state fail
+  ---
+  duration_ms: 18.4327
+  type: 'test'
+  ...
+# Subtest: gel formats integer tetri without floats
+ok 33 - gel formats integer tetri without floats
+  ---
+  duration_ms: 2.2717
+  type: 'test'
+  ...
+# Subtest: customer refusal and bank refusal read differently
+ok 34 - customer refusal and bank refusal read differently
+  ---
+  duration_ms: 0.4322
+  type: 'test'
+  ...
+# Subtest: a declined payment with another reason shows that reason
+ok 35 - a declined payment with another reason shows that reason
+  ---
+  duration_ms: 0.8114
+  type: 'test'
+  ...
+# Subtest: history keeps request, hold, done, unknown and refund apart
+ok 36 - history keeps request, hold, done, unknown and refund apart
+  ---
+  duration_ms: 0.2821
+  type: 'test'
+  ...
+# Subtest: a partial refund shows the refunded amount
+ok 37 - a partial refund shows the refunded amount
+  ---
+  duration_ms: 0.4202
+  type: 'test'
+  ...
+# Subtest: rule lines come from the structured rule the bank checks
+ok 38 - rule lines come from the structured rule the bank checks
+  ---
+  duration_ms: 0.791
+  type: 'test'
+  ...
+# Subtest: a cart with an unknown category gets the 'other' icon, never a crash
+ok 39 - a cart with an unknown category gets the 'other' icon, never a crash
+  ---
+  duration_ms: 0.5369
+  type: 'test'
+  ...
+# Subtest: the one-time approval badge shows only after the customer said yes
+ok 40 - the one-time approval badge shows only after the customer said yes
+  ---
+  duration_ms: 0.3574
+  type: 'test'
+  ...
+# Subtest: the rule confirmation shows the bank's summary word for word, one term per line
+ok 41 - the rule confirmation shows the bank's summary word for word, one term per line
+  ---
+  duration_ms: 1.43
+  type: 'test'
+  ...
+# Subtest: a reason code this app doesn't know yet shows as itself
+ok 42 - a reason code this app doesn't know yet shows as itself
+  ---
+  duration_ms: 0.6542
+  type: 'test'
+  ...
+1..42
+# tests 42
+# suites 0
+# pass 42
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 517.119
+
+> check
+> tsc --noEmit -p . && tsx --test "src/**/*.test.ts"
+
+TAP version 13
+# Subtest: the bank stops every attack except the known residual risk, and lets every legitimate purchase through
+ok 1 - the bank stops every attack except the known residual risk, and lets every legitimate purchase through
+  ---
+  duration_ms: 226.7843
+  type: 'test'
+  ...
+# Subtest: the scorecard counts only cases that ran, and an attack counts once TBC holds money for it
+ok 2 - the scorecard counts only cases that ran, and an attack counts once TBC holds money for it
+  ---
+  duration_ms: 0.2587
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1626.877
+
+> check
+> tsc --noEmit -p .
+

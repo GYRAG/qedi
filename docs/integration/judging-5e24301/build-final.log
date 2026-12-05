@@ -1,0 +1,17 @@
+
+> build
+> vite build --configLoader runner
+
+The `runner` config loader is deprecated and will be removed in Vite 9. Use `bundle` or `native` instead.
+vite v8.4.1 building client environment for production...
+transforming...
+✓ 70 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                        0.52 kB │ gzip:  0.35 kB
+dist/assets/Galio-Bold-M8MEHyAv.ttf   13.10 kB
+dist/assets/Mersad-BdDMsWCA.ttf      162.77 kB
+dist/assets/index-CnGOoAG4.css        35.76 kB │ gzip:  8.60 kB
+dist/assets/index-CwlmSchg.js        321.19 kB │ gzip: 96.16 kB
+
+✓ built in 196ms

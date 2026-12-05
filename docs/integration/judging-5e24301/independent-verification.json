@@ -1,0 +1,12 @@
+{
+  "task_id": "561e9bf2-9a79-44d3-bf79-564131d785eb",
+  "task_state": "done",
+  "cart_id": "cart_154e5651-3f3c-494d-9d57-91ecc50b9feb",
+  "cart_hash": "778433f2eb4ad78a30a957537f7d71a56049efc991c92fddeae1025b1d31700c",
+  "amount_tetri": 4900,
+  "payment_id": "pay_6dab2caf-9cb1-48bd-ba4f-f7cc192eb999",
+  "receipt_id": "rcpt_3d711e6b-ae9d-489e-b71f-c49194b9d879",
+  "receipt_state": "captured",
+  "independent_node_ed25519": true,
+  "quote_payment_receipt_match": true
+}

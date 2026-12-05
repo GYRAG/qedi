@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "merkle_root": "",
+  "solana_tx": "",
+  "seal": "pending",
+  "signature_valid": true,
+  "binding_valid": true,
+  "receipt": {
+    "domain": "qedi/receipt/v1",
+    "payload": {
+      "id": "rcpt_3d711e6b-ae9d-489e-b71f-c49194b9d879",
+      "seq": 4,
+      "payment_id": "pay_6dab2caf-9cb1-48bd-ba4f-f7cc192eb999",
+      "rule_hash": "2cc0b8a15099500f0055c31b965754325513dac5f2ad8881ef21581646d6ef95",
+      "cart_hash": "778433f2eb4ad78a30a957537f7d71a56049efc991c92fddeae1025b1d31700c",
+      "amount_tetri": 4900,
+      "state": "captured",
+      "at": "2026-12-05T21:12:07.745Z",
+      "tbc_pay_id": "sim42a31186226293ff"
+    },
+    "signer": "bank",
+    "sig": "k-UOJPlZiSJY54kc3V0YaBtijrdHziLEYAxKWgfbJBXJpkCMV7OuKmz12V2qc7dUB33bYBBiVR628u16SDSRCA"
+  },
+  "public_key": "GYcnIAQVy26d1VaGOlhyh1R4Zh38mPzsfwJlzwyKyeA"
+}
