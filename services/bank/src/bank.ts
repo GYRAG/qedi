@@ -1,13 +1,14 @@
-import { randomBytes, type KeyObject } from "node:crypto";
+import { createPublicKey, randomBytes, type KeyObject } from "node:crypto";
 import { z } from "zod";
 import {
   CATEGORIES, CUSTOMER_ID, DELIVERY_REF, SHOP_IDS, canTransition, hashOf, isHardReason, newId, publicKeyFromB64u, sha256Hex, sign, verify,
-  type ApprovalGrant, type AuditEvent, type Cart, type Category, type Decision, type DeliveryEvent, type PaymentRequest, type PaymentState, type ReasonCode,
+  type ApprovalGrant, type AuditEvent, type Cart, type Category, type Decision, type DeliveryEvent, type DisputeDecision, type PaymentRequest, type PaymentState, type ReasonCode,
   type Receipt, type Rule, type Signed, type TaskCap,
 } from "@qedi/shared/node";
 import { merkleRoot, sealMemo, type SealChain } from "@qedi/seal";
 import { claudeRuleModel, draftRule, type CallModel } from "./ai/rule-draft";
 import type { Db } from "./db";
+import { recommend, type DisputeFacts } from "./disputes";
 import { createPasskeys, type Confirmation } from "./passkeys";
 import { BankError, type HoldResult, type Rail, type ShopClient } from "./ports";
 import { judgeHold, type ChangeResult } from "./rails/rail";
@@ -96,6 +97,8 @@ const CreateRuleInput = z.strictObject({
 });
 const ReconcileInput = z.strictObject({ outcome: z.enum(["held", "declined"]), tbc_pay_id: z.string().min(1).optional() });
 const DraftInput = z.strictObject({ text: z.string().trim().min(1).max(2000) });
+const DisputeInput = z.strictObject({ payment_id: z.string().min(1), text: z.string().trim().min(1).max(2000) });
+const ConfirmInput = z.strictObject({ confirm: z.boolean() });
 const AnswerInput = z.strictObject({ approve: z.boolean(), assertion: z.unknown().optional() });
 const TaskInput = z.strictObject({
   max_tetri: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
@@ -205,10 +208,11 @@ export function createBank(deps: BankDeps) {
       .run(seq, receipt.id, p.id, JSON.stringify(signed), receipt.at);
   }
 
-  function transition(p: PaymentRow, to: PaymentState, extra: { reasons?: ReasonCode[]; tbc_pay_id?: string } = {}): PaymentRow {
+  function transition(p: PaymentRow, to: PaymentState, extra: { reasons?: ReasonCode[]; tbc_pay_id?: string; refunded_tetri?: number } = {}): PaymentRow {
     if (!canTransition(p.state, to)) throw new IllegalTransition(p.id, p.state, to);
-    db.prepare("UPDATE payments SET state = ?, reasons = COALESCE(?, reasons), tbc_pay_id = COALESCE(?, tbc_pay_id), updated_at = ? WHERE id = ?")
-      .run(to, extra.reasons ? JSON.stringify(extra.reasons) : null, extra.tbc_pay_id ?? null, iso(), p.id);
+    db.prepare(`UPDATE payments SET state = ?, reasons = COALESCE(?, reasons), tbc_pay_id = COALESCE(?, tbc_pay_id),
+        refunded_tetri = COALESCE(?, refunded_tetri), updated_at = ? WHERE id = ?`)
+      .run(to, extra.reasons ? JSON.stringify(extra.reasons) : null, extra.tbc_pay_id ?? null, extra.refunded_tetri ?? null, iso(), p.id);
     const next = getPayment(p.id)!;
     writeReceipt(next);
     const fromRail = p.state === "submitting" || p.state === "unknown";
@@ -246,8 +250,8 @@ export function createBank(deps: BankDeps) {
     for (const r of rows) {
       total += r.amount_tetri - r.refunded_tetri;
       if (r.period_start === ps) period += r.amount_tetri - r.refunded_tetri;
-      // ponytail: category usage ignores partial refunds; split refunds per item when refunds land.
-      if (r.cart_json && (!rule.period || r.period_start === ps)) {
+      // ponytail: a payment leaves category usage only once fully refunded; split refunds per item if partial ones land.
+      if (r.cart_json && r.refunded_tetri < r.amount_tetri && (!rule.period || r.period_start === ps)) {
         for (const [c, n] of Object.entries(categorySubtotals(JSON.parse(r.cart_json) as Cart))) categories[c] = (categories[c] ?? 0) + n;
       }
     }
@@ -301,6 +305,15 @@ export function createBank(deps: BankDeps) {
     return [...reasons, ...cartReasons(key.id, rule, cart, at)];
   }
 
+  // What a valid cart breaks of the rule itself, whatever was spent before it.
+  function ruleReasons(rule: Rule, cart: Cart): ReasonCode[] {
+    const reasons: ReasonCode[] = [];
+    if (!rule.shops.includes(cart.shop_id)) reasons.push("SHOP_NOT_ALLOWED");
+    if (cart.items.some(i => !rule.categories.includes(i.category))) reasons.push("CATEGORY_NOT_ALLOWED");
+    if (rule.per_order_max_tetri !== undefined && cart.total_tetri > rule.per_order_max_tetri) reasons.push("OVER_PER_ORDER");
+    return reasons;
+  }
+
   // The shop-signed cart against the rule, the task cap and the budgets as of `at`. `self` is a payment being re-checked.
   function cartReasons(keyId: string, rule: Rule, cart: Cart, at: Date, self = ""): ReasonCode[] {
     const reasons: ReasonCode[] = [];
@@ -313,9 +326,7 @@ export function createBank(deps: BankDeps) {
     if (isFlagged(cart.shop_id)) reasons.push("SHOP_FLAGGED");
     if (!valid) return reasons;
 
-    if (!rule.shops.includes(cart.shop_id)) reasons.push("SHOP_NOT_ALLOWED");
-    if (cart.items.some(i => !rule.categories.includes(i.category))) reasons.push("CATEGORY_NOT_ALLOWED");
-    if (rule.per_order_max_tetri !== undefined && cart.total_tetri > rule.per_order_max_tetri) reasons.push("OVER_PER_ORDER");
+    reasons.push(...ruleReasons(rule, cart));
     const used = usage(rule, at);
     if (rule.period && used.period + cart.total_tetri > rule.period.budget_tetri) reasons.push("OVER_PERIOD_BUDGET");
     const caps = rule.category_budgets_tetri ?? {};
@@ -436,14 +447,15 @@ export function createBank(deps: BankDeps) {
 
   const changing = new Set<string>(); // ponytail: one bank process; a DB marker if there are ever more
 
-  // Capture (on delivery) or release (the customer cancels) a hold at TBC, outside any transaction.
-  // The state changes only on TBC's confirmation. A lost or refused answer leaves the hold as it is;
-  // TBC's own record then decides, and asking again is safe because the rail reads that record first.
-  async function changeHold(paymentId: string, kind: "capture" | "cancel"): Promise<PaymentRow> {
+  // Capture (on delivery) or release (the customer cancels) a hold at TBC, or refund a capture in full (a confirmed
+  // dispute), outside any transaction. The state changes only on TBC's confirmation. A lost or refused answer leaves
+  // the payment as it is; TBC's own record then decides, and asking again is safe because the rail reads that record first.
+  async function changeHold(paymentId: string, kind: "capture" | "cancel" | "refund"): Promise<PaymentRow> {
     const p = getPayment(paymentId);
     if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
-    const to: PaymentState = kind === "capture" ? "captured" : "released";
-    if (p.state !== "held" || !p.tbc_pay_id) return inTx(() => { throw new IllegalTransition(p.id, p.state, to); });
+    const from: PaymentState = kind === "refund" ? "captured" : "held";
+    const to: PaymentState = kind === "capture" ? "captured" : kind === "cancel" ? "released" : "refunded";
+    if (p.state !== from || !p.tbc_pay_id) return inTx(() => { throw new IllegalTransition(p.id, p.state, to); });
     if (changing.has(p.id)) throw new BankError(409, "IN_PROGRESS", "This payment is already being changed at TBC");
     changing.add(p.id);
     try {
@@ -451,7 +463,9 @@ export function createBank(deps: BankDeps) {
       audit("payment.state", p.id, undefined, { [kind]: "sending", rail: rail.label }); // saved before the call
       let result: ChangeResult | undefined;
       try {
-        result = await withTimeout(rail[kind]({ payment_id: p.id, tbc_pay_id, amount_tetri: p.amount_tetri }), railTimeoutMs);
+        // TBC's cancel releases a hold or refunds a capture. Captures are always the full amount, and so is the refund.
+        const input = { payment_id: p.id, tbc_pay_id, amount_tetri: p.amount_tetri };
+        result = await withTimeout(kind === "capture" ? rail.capture(input) : rail.cancel(input), railTimeoutMs);
       } catch {
         result = undefined;
       }
@@ -468,11 +482,12 @@ export function createBank(deps: BankDeps) {
         audit("payment.state", p.id, undefined, { [kind]: result ? "declined" : "unknown", ...(reason ? { reason } : {}), rail: rail.label });
         throw result
           ? new BankError(409, "RAIL_DECLINED", `TBC refused the ${kind}`)
-          : new BankError(502, "RAIL_UNCERTAIN", `TBC didn't confirm the ${kind}. The hold stays as it is; try again`);
+          : new BankError(502, "RAIL_UNCERTAIN", `TBC didn't confirm the ${kind}. The payment stays as it is; try again`);
       }
       return inTx(() => {
         const current = getPayment(p.id)!;
-        return current.state === "held" ? transition(current, to) : current;
+        if (current.state !== from) return current;
+        return transition(current, to, kind === "refund" ? { refunded_tetri: current.amount_tetri } : {});
       });
     } finally {
       changing.delete(p.id);
@@ -756,6 +771,119 @@ export function createBank(deps: BankDeps) {
     return { ok, merkle_root: s.merkle_root, solana_tx: s.solana_tx, seal: onChain?.finalized ? "finalized" as const : "pending" as const };
   }
 
+  type DisputeRow = { id: string; payment_id: string; text: string; json: string; created_at: string };
+  const disputeOf = (id: string) => db.prepare("SELECT * FROM disputes WHERE id = ?").get(id) as DisputeRow | undefined;
+  const bankPublicKey = createPublicKey(bankPrivateKey);
+
+  // The evidence for a dispute, read in plain code: the rule, the cart, receipts, delivery events and the Solana seal.
+  // Toka's Claude dispute agent (src/ai/) can use the same reads as tools; the outcome stays the table's (disputes.ts).
+  async function gatherDispute(p: PaymentRow): Promise<{ facts: DisputeFacts; evidence: string[] }> {
+    const { rule, rule_hash } = ruleOf(getKey(p.key_id)!);
+    const cart = JSON.parse(p.cart_json!) as Cart;
+    const receipts = (db.prepare("SELECT signed FROM receipts WHERE payment_id = ? ORDER BY seq").all(p.id) as { signed: string }[])
+      .map(r => JSON.parse(r.signed) as Signed<Receipt>);
+    const deliveries = (db.prepare("SELECT hash, signed FROM delivery_events WHERE payment_id = ? ORDER BY received_at, rowid").all(p.id) as
+      { hash: string; signed: string }[]).map(d => ({ hash: d.hash, signed: JSON.parse(d.signed) as Signed<DeliveryEvent> }));
+    const approval = approvalOf(p.id);
+    const approved = !!approval?.approved_at && (JSON.parse(approval.grant_json) as ApprovalGrant).cart_hash === p.cart_hash;
+
+    const signatures_ok = hashOf(rule) === rule_hash && hashOf(cart) === p.cart_hash && receipts.at(-1)?.payload.state === p.state
+      && receipts.every(r => r.signer === "bank" && verify(r, "qedi/receipt/v1", bankPublicKey) && r.payload.payment_id === p.id
+        && r.payload.cart_hash === p.cart_hash && r.payload.rule_hash === rule_hash && r.payload.amount_tetri === p.amount_tetri)
+      && deliveries.every(d => d.signed.signer === p.shop_id && d.signed.payload.payment_id === p.id
+        && verify(d.signed, "qedi/delivery/v1", shopPublicKey(p.shop_id!)));
+
+    // The worst answer across the payment's receipts decides.
+    const ORDER: DisputeFacts["seal"][] = ["matches", "pending", "unreadable", "mismatch"];
+    let seal: DisputeFacts["seal"] = "matches";
+    const txs = new Set<string>();
+    for (const r of receipts) {
+      let found: DisputeFacts["seal"];
+      try {
+        const v = await verifyReceipt(r.payload.id);
+        if (v.solana_tx) txs.add(v.solana_tx);
+        found = !v.merkle_root ? "pending" : v.ok ? "matches" : "mismatch";
+      } catch {
+        found = "unreadable";
+      }
+      if (ORDER.indexOf(found) > ORDER.indexOf(seal)) seal = found;
+    }
+
+    // ponytail: budgets and the task cap aren't re-checked, since they depend on every payment before this one. Replay the ledger if disputes need it.
+    const outside_rule: ReasonCode[] = [...ruleReasons(rule, cart)];
+    if (!(Date.parse(p.created_at) < Date.parse(rule.expires_at))) outside_rule.push("KEY_EXPIRED");
+    if (cart.delivery_ref !== DELIVERY_REF) outside_rule.push("DELIVERY_MISMATCH");
+    if (p.amount_tetri !== cart.total_tetri || cart.total_tetri !== subtotal(cart) + cart.fees_tetri) outside_rule.push("AMOUNT_MISMATCH");
+
+    const facts: DisputeFacts = { signatures_ok, seal, outside_rule, approved, deliveries: deliveries.map(d => d.signed.payload.kind) };
+    const evidence = [
+      rule.id, `rule_hash:${rule_hash}`, cart.id, `cart_hash:${p.cart_hash}`, ...(approved ? [approval!.id] : []),
+      ...receipts.map(r => r.payload.id), ...deliveries.map(d => `delivery:${d.signed.payload.kind}:${d.hash}`),
+      ...[...txs].map(tx => `solana_tx:${tx}`),
+    ];
+    return { facts, evidence };
+  }
+
+  // POST /api/disputes: the customer's complaint about a held or captured payment. The table recommends;
+  // nothing moves until an analyst confirms. One dispute per payment.
+  async function fileDispute(body: unknown): Promise<DisputeDecision> {
+    const parsed = DisputeInput.safeParse(body);
+    if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
+    const { payment_id, text } = parsed.data;
+    const p = getPayment(payment_id);
+    if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
+    if (p.state !== "held" && p.state !== "captured") throw new BankError(409, "NOT_DISPUTABLE", "Only a held or captured payment can be disputed");
+    const disputed = () => db.prepare("SELECT 1 FROM disputes WHERE payment_id = ?").get(p.id);
+    if (disputed()) throw new BankError(409, "DISPUTE_EXISTS", "This payment already has a dispute");
+    const { facts, evidence } = await gatherDispute(p);
+    const { outcome, why } = recommend(facts);
+    const pendingSeal = facts.seal === "pending" ? " The receipts aren't sealed on Solana yet, so only the bank's signatures vouch for them." : "";
+    const d: DisputeDecision = { id: newId("disp"), payment_id: p.id, outcome, status: "recommended", reasoning: why + pendingSeal, evidence };
+    return inTx(() => {
+      if (disputed()) throw new BankError(409, "DISPUTE_EXISTS", "This payment already has a dispute");
+      db.prepare("INSERT INTO disputes (id, payment_id, text, json, created_at) VALUES (?, ?, ?, ?, ?)").run(d.id, p.id, text, JSON.stringify(d), iso());
+      audit("dispute.recommended", d.id, undefined, { payment_id: p.id, outcome });
+      return d;
+    });
+  }
+
+  // POST /api/disputes/:id/confirm: the analyst's answer, once. A confirmed refund outcome cancels the hold or
+  // refunds the capture at TBC first, so the budget comes back; the dispute closes only once TBC confirms.
+  // ponytail: "shop refunds" and "Qedi refunds" both go back through TBC; who bears the cost is settled outside the demo.
+  const deciding = new Set<string>();
+  async function confirmDispute(disputeId: string, body: unknown): Promise<DisputeDecision> {
+    const parsed = ConfirmInput.safeParse(body);
+    if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
+    const { confirm } = parsed.data;
+    const row = disputeOf(disputeId);
+    if (!row) throw new BankError(404, "NOT_FOUND", "Unknown dispute");
+    const d = JSON.parse(row.json) as DisputeDecision;
+    if (d.status !== "recommended" || deciding.has(d.id)) throw new BankError(409, "DISPUTE_CLOSED", "This dispute was already answered");
+    deciding.add(d.id);
+    try {
+      if (confirm && (d.outcome === "shop_refunds" || d.outcome === "operator_error")) {
+        const p = getPayment(d.payment_id)!;
+        if (p.state === "held") await changeHold(p.id, "cancel");
+        else if (p.state === "captured") await changeHold(p.id, "refund");
+        // released or refunded meanwhile: the money is already back
+      }
+      return inTx(() => {
+        const next: DisputeDecision = { ...d, status: confirm ? "confirmed" : "rejected" };
+        db.prepare("UPDATE disputes SET json = ? WHERE id = ?").run(JSON.stringify(next), d.id);
+        audit("dispute.confirmed", d.id, undefined, { payment_id: d.payment_id, outcome: d.outcome, status: next.status });
+        return next;
+      });
+    } finally {
+      deciding.delete(d.id);
+    }
+  }
+
+  // GET /api/disputes: the console's queue, newest first, with the customer's words.
+  function listDisputes() {
+    return (db.prepare("SELECT * FROM disputes ORDER BY created_at DESC, rowid DESC").all() as DisputeRow[])
+      .map(r => ({ ...JSON.parse(r.json) as DisputeDecision, text: r.text, created_at: r.created_at }));
+  }
+
   const maskRule =(rule: Rule): Rule => rule.funding.kind === "tbc_saved_card"
     ? { ...rule, funding: { ...rule.funding, rec_id: "…" + rule.funding.rec_id.slice(-4) } }
     : rule;
@@ -898,6 +1026,6 @@ export function createBank(deps: BankDeps) {
     draft, createRule, confirmRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, setTask, searchProducts, createCart,
     requestPayment, reserve, submit, paymentStatus, reconcile, reconcileChecked, listPayments,
     cancelHold: (paymentId: string) => changeHold(paymentId, "cancel"), shopEvent, webauthn,
-    flagShop, unflagShop, listShops, sealNow, verifyReceipt, onEvent, recentEvents,
+    flagShop, unflagShop, listShops, sealNow, verifyReceipt, fileDispute, confirmDispute, listDisputes, onEvent, recentEvents,
   };
 }

@@ -44,6 +44,10 @@ CREATE TABLE IF NOT EXISTS flagged_shops (shop_id TEXT PRIMARY KEY, reason TEXT 
 CREATE TABLE IF NOT EXISTS seals (
   from_seq INTEGER PRIMARY KEY, to_seq INTEGER NOT NULL, merkle_root TEXT NOT NULL, solana_tx TEXT NOT NULL, at TEXT NOT NULL
 );
+-- One dispute per payment: the DisputeDecision as JSON, and the customer's complaint as they wrote it.
+CREATE TABLE IF NOT EXISTS disputes (
+  id TEXT PRIMARY KEY, payment_id TEXT NOT NULL UNIQUE REFERENCES payments(id), text TEXT NOT NULL, json TEXT NOT NULL, created_at TEXT NOT NULL
+);
 -- One task cap per key; a new one replaces it. Payments after after_rowid count against it.
 CREATE TABLE IF NOT EXISTS tasks (key_id TEXT PRIMARY KEY REFERENCES keys(id), json TEXT NOT NULL, after_rowid INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS passkeys (

@@ -79,3 +79,13 @@ test("cancel and shop-event routes are mounted", async () => {
   const task = await app.inject({ method: "POST", url: "/api/tasks", payload: { max_tetri: 6_000, expires_at: "2099-01-01T00:00:00.000Z" } });
   assert.deepEqual([task.statusCode, task.json().error.code], [409, "NO_ACTIVE_KEY"]);
 });
+
+test("dispute routes are mounted", async () => {
+  const { app } = buildApp(makeDeps().deps);
+  const list = await app.inject({ method: "GET", url: "/api/disputes" });
+  assert.deepEqual([list.statusCode, list.json()], [200, []]);
+  const file = await app.inject({ method: "POST", url: "/api/disputes", payload: { payment_id: "pay_none", text: "Never delivered" } });
+  assert.deepEqual([file.statusCode, file.json().error.code], [404, "NOT_FOUND"]);
+  const confirm = await app.inject({ method: "POST", url: "/api/disputes/disp_none/confirm", payload: { confirm: true } });
+  assert.deepEqual([confirm.statusCode, confirm.json().error.code], [404, "NOT_FOUND"]);
+});
