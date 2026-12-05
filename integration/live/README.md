@@ -199,6 +199,25 @@ How to read it:
 
 `runLiveTask()` is the function a `/chat` HTTP route can call. No HTTP server is added here.
 
+## Live runs on 2026-12-05
+
+Two runs against the Anthropic API, model `claude-opus-5-5` (requested and served), both with the task
+`ბრინჯი 5 კგ, ზეითუნის ზეთი 1 ლ და ორი 500 გ ყავა მიყიდე, მიწოდებიანად 100 ლარამდე`.
+
+| Run | Tools the model chose | Outcome | Simulator |
+|---|---|---|---|
+| default | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_b`), `request_payment`, `get_payment_status` | `purchased`: 96 ₾ captured, receipt verified | 1 hold request, 1 capture |
+| `--no-alternative` | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_a`, 104 ₾), then the answer | `not_purchased`: the model requested no payment | 0 hold requests, 0 captures |
+
+The task states the 100 ₾ limit, so the model applied it itself: it chose the free-delivery shop first,
+and without that shop it stopped at the 104 ₾ quote. The bank declined nothing in these two runs.
+The path where the bank declines and the model re-plans has run only in the offline tests so far.
+A live run of it needs a task that does not state the limit, like the one under "Run it".
+
+Full responses: [`examples/purchased.live.json`](examples/purchased.live.json) and
+[`examples/not-purchased.live.json`](examples/not-purchased.live.json). The model's answer contains
+Markdown (`**bold**`, lists) and shop ids, because the fixture shops have no display names.
+
 ## Tests
 
 ```powershell
