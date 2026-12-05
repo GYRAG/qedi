@@ -24,6 +24,7 @@ export function buildApp(deps: BankDeps) {
   app.get("/api/approvals", async () => bank.listApprovals());
   app.post<Id>("/api/approvals/:id", async req => bank.answerApproval(req.params.id, req.body));
   app.post<Id>("/api/keys/:id/revoke", async req => bank.revokeKey(req.params.id));
+  app.post("/api/tasks", async req => bank.setTask(req.body));
   app.get("/api/payments", async () => bank.listPayments());
   app.post<Id>("/api/payments/:id/cancel", async req => ({ state: (await bank.cancelHold(req.params.id)).state }));
   app.post<Id>("/api/payments/:id/reconcile", async req => bank.reconcileChecked(req.params.id, req.body));
