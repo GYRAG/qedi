@@ -31,6 +31,9 @@ export function buildApp(deps: BankDeps) {
   app.get("/api/shops", async () => bank.listShops());
   app.get<Id>("/api/receipts/:id/verify", async req => bank.verifyReceipt(req.params.id));
   app.post<Id>("/api/shops/:id/unflag", async req => bank.unflagShop(req.params.id));
+  app.get("/api/disputes", async () => bank.listDisputes());
+  app.post("/api/disputes", async req => bank.fileDispute(req.body));
+  app.post<Id>("/api/disputes/:id/confirm", async req => bank.confirmDispute(req.params.id, req.body));
 
   app.post("/api/webauthn/register/options", async () => bank.webauthn.registerOptions());
   app.post("/api/webauthn/register/verify", async req => bank.webauthn.registerVerify(req.body));

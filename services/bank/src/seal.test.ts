@@ -1,24 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MEMO_PATTERN } from "@qedi/seal";
 import { createBank } from "./bank";
-import { baseRule, item, makeDeps } from "./test-helpers";
-
-// MOCK: a chain in memory. Real: Solana devnet (@qedi/seal/devnet).
-function fakeChain() {
-  const txs = new Map<string, { memo: string; finalized: boolean }>();
-  return {
-    txs, failNext: false,
-    async write(memo: string) {
-      if (this.failNext) { this.failNext = false; throw new Error("devnet unreachable"); }
-      assert.match(memo, MEMO_PATTERN);
-      const tx = `tx_${txs.size + 1}`;
-      txs.set(tx, { memo, finalized: false });
-      return tx;
-    },
-    async read(tx: string) { return txs.get(tx); },
-  };
-}
+import { baseRule, fakeChain, item, makeDeps } from "./test-helpers";
 
 function world() {
   const k = makeDeps();
