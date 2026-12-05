@@ -4,10 +4,14 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
-    "check": "tsc --noEmit -p ."
+    "check": "tsc --noEmit -p . && tsx --test \"src/**/*.test.ts\"",
+    "e2e": "tsx --test \"e2e/*.test.ts\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@qedi/shared": "*",
-    "fastify": "^5.12.8"
+    "fastify": "^5.12.8",
+    "zod": "^4.6.7"
   }
 }
