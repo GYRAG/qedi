@@ -4,6 +4,7 @@ import { api, passkeys, type AgentIdentity, type DraftResult } from "../api";
 import { PasskeyButton, PasskeyFallbackNote } from "../components/Passkey";
 import { Button, ErrorText, Icon, Notice, useAction } from "../components/ui";
 import { grantHash } from "../hash";
+import { assertionOf, explainConfirmError, rememberMethod } from "../passkey";
 import { t } from "../strings";
 import { summaryParts } from "../view";
 
@@ -75,12 +76,18 @@ export function RuleSetup({
     run(async () => {
       // The passkey confirms the RuleGrant: the rule and the agent it's for (AGENTS.md §5).
       const grant: RuleGrant = { rule: s.draft.rule, agent_id: s.agent.agent_id, agent_public_key: s.agent.public_key };
-      const confirmed = await passkeys.confirm("rule", await grantHash(grant));
-      if (!confirmed) return; // no passkey routes yet: the button turns into a plain confirm
-      // TODO(bank): the bank allows one active key, so the old one is revoked first. Gari is adding
-      // an atomic "replace key" to the bank; switch to it when it lands.
-      if (replaceKeyId) await api.revokeKey(replaceKeyId);
-      const created = await api.createRule({ ...grant, ...confirmed });
+      let created;
+      try {
+        const confirmed = await passkeys.confirm("rule", await grantHash(grant));
+        if (!confirmed) return; // no passkey routes: the button turns into a plain confirm
+        // TODO(bank): the bank allows one active key, so the old one is revoked first (revoking twice is
+        // harmless, so pressing again is safe). Switch to an atomic "replace key" when the bank has one (#9).
+        if (replaceKeyId) await api.revokeKey(replaceKeyId);
+        created = await api.createRule({ ...grant, ...assertionOf(confirmed) });
+        rememberMethod(created.rule_id, confirmed.method);
+      } catch (err) {
+        throw explainConfirmError(err, passkeys);
+      }
       // Show the secret as soon as the key exists, before the handoff can fail.
       setStep({ kind: "issued", keyId: created.key_id, secret: created.secret, handoff: "sending" });
       onCreated();
