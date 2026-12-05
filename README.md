@@ -161,8 +161,8 @@ Every mock is marked in the code as `// MOCK: <what's fake>. Real: <what it woul
 | Customer app in mock mode | `VITE_QEDI_API=mock` runs the bank and the agent in browser memory: rule drafts, a keyword dispute agent, the receipt check | The bank layer and the agent, with `VITE_QEDI_API=live` | `apps/web/src/api/mock.ts` |
 | Smoke-test setup | Fixture customer, card and key | Real card linking and the customer's consent | `integration/smoke/` |
 | Offline model | Exact rehearsal rule plus scripted weekly basket, using real MCP calls and catalog prices | Existing live Claude adapters | `services/agent/src/fixture-model.ts`, `services/bank/src/ai/fixture-rule.ts` |
-| Solana seals | Not built yet. Only the devnet keypair exists. | Receipts sealed on devnet once a minute | — |
-| Disputes | Not built in the bank yet. The customer app's mock shows the flow. | The dispute agent recommends, and an analyst confirms | — |
+| Solana seals | Implemented by the bank; disabled in the explicit local demo. Signature verification and seal status remain separate. No Devnet claim for this rehearsal. | The normal bank sealer batches receipts on Devnet | `services/seal/`, `services/bank/src/index.ts` |
+| Disputes | The merged bank has a deterministic recommendation table and analyst-confirmed full refunds; not part of this purchase rehearsal. | Human-reviewed dispute handling | `services/bank/src/disputes.ts` |
 | Money | Simulator and sandbox only | — | — |
 
 ## Demo vs production
