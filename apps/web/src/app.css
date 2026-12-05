@@ -576,3 +576,7 @@ main.wrap { padding-bottom: 72px; }
 /* Let the transcript settle above the sticky composer and the mobile navigation. */
 .chat-end { scroll-margin-bottom: 32px; }
 @media (max-width: 720px) { .chat-end { scroll-margin-bottom: calc(120px + env(safe-area-inset-bottom)); } }
+
+/* Scroll the review content instead of compressing its allowance card at short widths. */
+.setup-review-scroll { display: flex; flex-direction: column; }
+.setup-review-scroll > * { flex-shrink: 0; }
