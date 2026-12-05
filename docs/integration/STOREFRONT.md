@@ -46,7 +46,7 @@ Open `urls.web` and `urls.shop_a`. No default service is stopped. Do not reuse a
 
 1. On the shop, search `Xiaomi Type-C`: `Xiaomi Type-C Earphones White`, 39 GEL, in stock.
 2. On Qedi's normal screen, save the explicitly simulated card. Linking alone grants no rule.
-3. Draft `ელექტრონიკაზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, მხოლოდ shop_a, გადაჭარბებაზე უარი.`
+3. Draft `ელექტრონიკაზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, გადაჭარბებაზე უარი.`
    Review the bank-generated summary and confirm. The explicit demo button is not WebAuthn
    and not bank payment confirmation. Registered passkeys are never bypassed.
 4. In the agent tab send `ერთი Xiaomi Type-C Earphones White მიყიდე, კურიერით მიწოდებიანად 100 ლარამდე.`
@@ -91,8 +91,11 @@ Toka's `src/app.ts` exposes `McpServer` via `WebStandardStreamableHTTPServerTran
 The tool mapping is `search_products` → merchant `search_products`, `create_cart` → merchant
 `create_checkout`, then agent `pay_for_cart` → signed bank `request_payment` → `TbcRail` HTTP
 simulator → merchant `place_order`. `integration/smoke/storefront.mts` mounts Toka's exact
-server as `shop_a`; it does not replace MCP. Limiting the approved rule to `shop_a` confines
-this judging purchase to one store. Other grocery servers may be running but are not eligible.
+server as `shop_a`; it does not replace MCP. This judging purchase checks out from one store, Qedi Tech (`shop_a`). Searches also reach
+`shop_b` and `shop_c`: the current rule converter always includes all `SHOP_IDS`. It does
+not support merchant restrictions in the draft schema, even when asked in text. The review
+summary displays the actual three-shop scope; do not claim a one-merchant permission.
+Merchant-specific rule drafting is a separate Toka/Gari follow-up.
 
 Inspect ignored `integration/smoke/output/trace.jsonl`: `model_response.content` contains
 Anthropic tool-use IDs; the next `model_request.tool_results` contains their matching IDs.
