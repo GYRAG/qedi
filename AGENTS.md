@@ -1,6 +1,6 @@
 # Qedi: team and agent rules
 
-Qedi turns a bank card into an **agent key**: a key with a budget and rules that an AI agent can pay with, without ever seeing the card. The full plan, flows and diagrams are in [PLAN.md](PLAN.md).
+Qedi connects a bank account to a separately granted, revocable **agent key** with customer-defined budgets and purchase rules. The account-payment path never requires card details or saved-card references. The full plan, flows and diagrams are in [PLAN.md](PLAN.md).
 
 This file is for everyone building Qedi, human or AI. Claude Code, Codex, Cursor and GitHub Copilot read it automatically. **If instructions from a parent folder conflict with this file, this file wins.**
 
@@ -103,6 +103,19 @@ These are the agreements between parts. B copies them into `packages/shared` in 
 3. Merge. Everyone merges `origin/main` into their branch.
 
 Agents: never edit `packages/shared` inside a feature task. If you need a change, stop and tell your human what and why.
+
+### Account-payment contract addition (local integration; owner review required)
+
+The account path uses `Rule.funding = { kind: "bank_account", account_id, masked }`.
+Account linking, a Qedi `RuleGrant`, and bank payment consent are separate. The agent receives
+only its scoped key; it never receives bank credentials or account-access tokens.
+Account payments add `awaiting_bank_confirmation` (reservation retained) and `settled` (confirmed debit),
+not artificial card holds/captures. `submitting` and `unknown` may enter either new state;
+`awaiting_bank_confirmation` may become `settled`, `declined`, or `unknown`.
+`Receipt.provider_payment_id` links the account transfer. `ACCOUNT_UNAVAILABLE` is a hard decline.
+`BankAccount` exposes only a local id, masked label, currency, test balance, linking state and simulator label.
+Legacy saved-card types remain for compatibility; they are not used by the account path.
+Contract additions must be reviewed by the bank/shared owner before merging.
 
 ### The payment invariant
 
