@@ -30,6 +30,10 @@ export const t = {
     confirm: "დაადასტურე passkey-ით",
     confirmMock: "დადასტურება · დემო",
     protected: "დაცულია passkey-ით",
+    // The fallback while the bank has no passkey routes (AGENTS.md, cut order).
+    confirmPlain: "დადასტურება",
+    fallback: "Passkey ბანკთან ჯერ არ არის მიერთებული. სანამ მიერთდება, დაადასტურე ამ ღილაკით.",
+    fallbackChip: "passkey-ის გარეშე",
   },
 
   budget: {
@@ -122,6 +126,7 @@ export const t = {
   },
 
   approvals: {
+    alreadyAnswered: "ეს მოთხოვნა უკვე დამუშავებულია ან მისი ვადა ამოიწურა. სიიდან მოიხსნა.",
     mismatch: "მოთხოვნის თანხა კალათის ჯამს არ ემთხვევა, ამიტომ დადასტურება შეჩერდა. ბანკს შეატყობინე.",
     none: "დასადასტურებელი არაფერია. როცა აგენტი შენს წესს გადააჭარბებს, მოთხოვნა აქ გამოჩნდება.",
     asks: "აგენტს სურს გადახდა",
