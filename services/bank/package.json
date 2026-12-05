@@ -8,6 +8,7 @@
     "check": "tsc --noEmit -p . && tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@qedi/shared": "*",
     "better-sqlite3": "^12.11.1",
