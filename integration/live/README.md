@@ -20,8 +20,13 @@ The second trial uses the same task with the cheaper offer removed from the envi
 .\run-live.ps1 "მიყიდე 5 კგ ბრინჯი, 1 ლ ზეითუნის ზეთი და ორი 500 გ ყავა, სახლში მიწოდებით. უმჯობესია დღესვე მომიტანონ, მაგრამ თუ არ გამოვა, ხვალაც მაწყობს." --no-alternative
 ```
 
+A `.env` file at the repository root works too: copy `.env.example`, set `ANTHROPIC_API_KEY` and keep
+`TBC_MODE=mock`. A value set in the terminal wins over the file.
+
 Needs Node 22.18 or newer, `npm ci --prefix services/agent` once, and Rust for the receipt engine
-(`run-live.ps1` builds it offline). Without `ANTHROPIC_API_KEY` the command stops with exit code 2.
+(`run-live.ps1` builds it offline; on a new computer run
+`cargo fetch --locked --manifest-path services/receipt-engine/Cargo.toml` once first).
+Without `ANTHROPIC_API_KEY` the command stops with exit code 2.
 It never runs a scripted model in place of Claude. The offline demo (`run-demo.ps1`) still needs no key.
 
 | Option | Meaning |

@@ -74,3 +74,42 @@ flowchart TD
 | A receipt is edited after sealing | The original receipt verifies against the Devnet record. The edited copy fails verification. |
 
 For each demonstration, identify the environment on screen: **local simulator**, **provider sandbox** or **Solana Devnet**. A TBC sandbox payment counts as verified once the team can show the provider’s status for that attempt.
+
+## Run the engine
+
+The shopping agent, the bank checks, the payment engine, the payment simulator and the receipt engine run from Windows PowerShell at the repository root. Payments go to a local simulator: no real money moves and TBC is never called. You need Node 22.18 or newer and Rust stable.
+
+Install once:
+
+```powershell
+npm ci --prefix services/agent
+cargo fetch --locked --manifest-path services/receipt-engine/Cargo.toml
+```
+
+Offline demo of a full purchase. Free, no API key:
+
+```powershell
+.\run-demo.ps1
+```
+
+Payment engine acceptance demo. Free, no API key:
+
+```powershell
+node --disable-warning=ExperimentalWarning services/bank/src/rails/demo.mts
+```
+
+Tests. Free, no API key:
+
+```powershell
+npm run check --prefix services/agent
+node --experimental-strip-types --test integration/integration.test.mts integration/live/live.test.mts services/receipt-engine/receipt.test.mjs
+node --experimental-strip-types --test services/bank/src/rails/*.test.mts
+```
+
+Live agent. Paid: each run calls the Anthropic API. Copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`, or set it in the terminal with `$env:ANTHROPIC_API_KEY = "<your key>"`. Keep `TBC_MODE=mock`.
+
+```powershell
+.\run-live.ps1 "მიყიდე 5 კგ ბრინჯი, 1 ლ ზეითუნის ზეთი და ორი 500 გ ყავა, სახლში მიწოდებით. უმჯობესია დღესვე მომიტანონ, მაგრამ თუ არ გამოვა, ხვალაც მაწყობს."
+```
+
+More: [live agent and its JSON output](./integration/live/README.md) · [offline integration demo, in Georgian](./integration/README.md) · [payment engine and simulator](./services/bank/src/rails/README.md).
