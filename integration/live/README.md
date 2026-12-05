@@ -201,16 +201,17 @@ How to read it:
 
 ## Live runs on 2026-12-05
 
-Three runs against the Anthropic API, model `claude-opus-5-5` (requested and served).
+Four runs against the Anthropic API, model `claude-opus-5-5` (requested and served).
 
 - Runs 1 and 2 used the task `ბრინჯი 5 კგ, ზეითუნის ზეთი 1 ლ და ორი 500 გ ყავა მიყიდე, მიწოდებიანად 100 ლარამდე`.
-- Run 3 used the task under "Run it", which does not state the limit.
+- Runs 3 and 4 used the task under "Run it", which does not state the limit.
 
 | Run | Tools the model chose | Outcome | Simulator |
 |---|---|---|---|
 | 1, default | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_b`), `request_payment`, `get_payment_status` | `purchased`: 96 ₾ captured, receipt verified | 1 hold request, 1 capture |
 | 2, `--no-alternative` | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_a`, 104 ₾), then the answer | `not_purchased`: the model requested no payment | 0 hold requests, 0 captures |
 | 3, default, no limit in the task | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_a`, 104 ₾), `request_payment`, `create_cart` (`shop_b`, 96 ₾), `request_payment`, `get_payment_status` | `purchased`: 96 ₾ captured, receipt verified. The bank declined the first request with `OVER_PER_ORDER` | 1 hold request, 1 capture |
+| 4, `--no-alternative`, no limit in the task | `get_my_limits` and 3 × `search_products` in one step, `create_cart` (`shop_a`, 104 ₾), `request_payment`, then the answer | `not_purchased`: the bank declined the only request with `OVER_PER_ORDER` | 0 hold requests, 0 captures |
 
 In runs 1 and 2 the task states the 100 ₾ limit, so the model applied it itself: it chose the
 free-delivery shop first, and without that shop it stopped at the 104 ₾ quote. The bank declined
@@ -222,13 +223,27 @@ decision went back to the model as the tool result. Its next call was a new cart
 the bank approved. The answer tells the customer why the delivery is tomorrow and not today.
 The run took 7 model calls, 9 tool calls, 27,517 input and 1,308 output tokens, about 18 seconds.
 
-Not run live: a bank decline with `--no-alternative`, `pending_approval`, `unknown` and a provider
-decline. Those paths run in the offline tests only.
+In run 4 the only shop was the 104 ₾ one. The bank declined the request with `OVER_PER_ORDER`, and
+the model sent nothing more: one payment request, 0 hold requests at the simulator. The answer says
+that nothing was bought and nothing was charged, and names the bank's reason. The run took 4 model
+calls, 6 tool calls, 12,853 input and 1,209 output tokens, about 15 seconds.
+
+Two things in the run 4 answer to know about:
+
+- It offers, if the customer asks for it, to place the items as separate orders. The model did not
+  split the order by itself. The demo rule sets only a per-order limit, with no total or period
+  budget, so nothing in this rule bounds the sum of several smaller orders.
+- It says "four products". The cart has three products and four items.
+
+Not run live: `pending_approval`, `unknown` and a provider decline. Those paths run in the offline
+tests only.
 
 Full responses: [`examples/purchased.live.json`](examples/purchased.live.json),
-[`examples/not-purchased.live.json`](examples/not-purchased.live.json) and
-[`examples/purchased-after-decline.live.json`](examples/purchased-after-decline.live.json). The model's
-answer contains Markdown (`**bold**`, lists) and shop ids, because the fixture shops have no display names.
+[`examples/not-purchased.live.json`](examples/not-purchased.live.json),
+[`examples/purchased-after-decline.live.json`](examples/purchased-after-decline.live.json) and
+[`examples/not-purchased-after-decline.live.json`](examples/not-purchased-after-decline.live.json).
+The model's answer contains Markdown (`**bold**`, lists) and shop ids, because the fixture shops have
+no display names.
 
 ## Tests
 

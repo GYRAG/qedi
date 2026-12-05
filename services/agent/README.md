@@ -51,9 +51,10 @@ Live რეჟიმი (`src/live-agent.mts`, prompt `src/live-shopping.md`): �
 მოდელს უბრუნდება და შემდეგ ნაბიჯს მოდელი ირჩევს; `pending_approval`, `unknown` და
 `approved`-ის შემდეგ host კოდით კეტავს ახალ კალათასა და გადახდას. გაშვება და
 აღწერა: `integration/live/README.md`. ამ რეჟიმის 15 ტესტი ოფლაინ სკრიპტებს იყენებს;
-ნამდვილი Anthropic API-ით ის სამჯერ გაეშვა 2026-12-05-ს (`claude-opus-5-5`); მესამე
+ნამდვილი Anthropic API-ით ის ოთხჯერ გაეშვა 2026-12-05-ს (`claude-opus-5-5`); მესამე
 გაშვებაში ბანკმა პირველი გადახდა უარყო (`OVER_PER_ORDER`) და მოდელმა სხვა მაღაზიაში
-გადაგეგმა (იხ. იგივე README). `pending_approval` და `unknown` live-ზე არ გაშვებულა.
+გადაგეგმა, მეოთხეში ალტერნატივა არ იყო და უარის შემდეგ მოდელმა აღარაფერი გაგზავნა
+(იხ. იგივე README). `pending_approval` და `unknown` live-ზე არ გაშვებულა.
 
 გაშვებული შემოწმება: TypeScript + 32 node:test case (17 ძველი, 15 live რეჟიმის), მათ შორის ნამდვილი
 SDK Streamable HTTP კავშირი localhost fixture bank-თან და Anthropic SDK-ის
