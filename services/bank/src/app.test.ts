@@ -51,3 +51,27 @@ test("end to end over HTTP and MCP: rule, key, cart, payment", async () => {
     await app.close();
   }
 });
+
+test("/tbc/callback answers 200 to anything, as TBC asks", async () => {
+  const { app } = buildApp(makeDeps().deps);
+  for (const payload of [{ PaymentId: "nobody" }, { junk: true }]) {
+    const res = await app.inject({ method: "POST", url: "/tbc/callback", payload });
+    assert.deepEqual([res.statusCode, res.json()], [200, { ok: true }]);
+  }
+});
+
+test("approval routes are mounted", async () => {
+  const { app } = buildApp(makeDeps().deps);
+  const list = await app.inject({ method: "GET", url: "/api/approvals" });
+  assert.deepEqual([list.statusCode, list.json()], [200, []]);
+  const answer = await app.inject({ method: "POST", url: "/api/approvals/appr_none", payload: { approve: true } });
+  assert.deepEqual([answer.statusCode, answer.json().error.code], [404, "NOT_FOUND"]);
+});
+
+test("cancel and shop-event routes are mounted", async () => {
+  const { app } = buildApp(makeDeps().deps);
+  const cancel = await app.inject({ method: "POST", url: "/api/payments/pay_none/cancel" });
+  assert.deepEqual([cancel.statusCode, cancel.json().error.code], [404, "NOT_FOUND"]);
+  const event = await app.inject({ method: "POST", url: "/shop-events", payload: { junk: true } });
+  assert.deepEqual([event.statusCode, event.json().error.code], [400, "INVALID_REQUEST"]);
+});

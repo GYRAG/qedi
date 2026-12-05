@@ -7,6 +7,7 @@ import {
 import { createBank, type BankDeps } from "./bank";
 import { openDb } from "./db";
 import type { HoldResult, ShopClient } from "./ports";
+import type { ChangeInput, ChangeResult, RailRecord } from "./rails/rail";
 
 export const T0 = new Date("2026-12-05T10:00:00.000Z");
 export const MIN = 60_000;
@@ -26,7 +27,7 @@ export const baseRule = {
 
 const CATALOG: Record<string, CartItem> = { milk: { ...item("food", 450), product_id: "milk", name: "რძე" } };
 
-export function makeDeps(opts: { shopPublicKey?: () => KeyObject; railTimeoutMs?: number } = {}) {
+export function makeDeps(opts: Pick<BankDeps, "railTimeoutMs" | "savedCard" | "ruleModel"> & { shopPublicKey?: () => KeyObject } = {}) {
   const shopKeys = generateKeyPairSync("ed25519");
   const agentKeys = generateKeyPairSync("ed25519");
   const bankKeys = generateKeyPairSync("ed25519");
@@ -37,6 +38,12 @@ export function makeDeps(opts: { shopPublicKey?: () => KeyObject; railTimeoutMs?
     calls: 0,
     next: "held" as "held" | "declined" | "throw",
     gate: undefined as Promise<void> | undefined,
+    records: new Map<string, RailRecord>(),     // what details() finds at the provider
+    async details(tbc_pay_id: string) { return rail.records.get(tbc_pay_id); },
+    change: "done" as "done" | "declined" | "throw",  // what TBC does with the next capture or cancel
+    changes: [] as string[],                           // "capture:pay_…", one per call
+    capture: (p: ChangeInput) => change("capture", p),
+    cancel: (p: ChangeInput) => change("cancel", p),
     async executeHold(): Promise<HoldResult> {
       rail.calls++;
       await rail.gate;
@@ -44,6 +51,21 @@ export function makeDeps(opts: { shopPublicKey?: () => KeyObject; railTimeoutMs?
       return rail.next === "held" ? { outcome: "held", tbc_pay_id: "tbc_" + rail.calls } : { outcome: "declined" };
     },
   };
+
+  // "throw" still does it at TBC (the answer is lost); "declined" does nothing.
+  async function change(kind: "capture" | "cancel", p: ChangeInput): Promise<ChangeResult> {
+    rail.changes.push(`${kind}:${p.payment_id}`);
+    await rail.gate;
+    if (rail.change === "declined") return { outcome: "declined", reason: "test_refusal" };
+    const record: RailRecord = {
+      tbc_pay_id: p.tbc_pay_id, payment_id: p.payment_id, status: kind === "capture" ? "succeeded" : "returned", currency: "GEL",
+      amount_tetri: p.amount_tetri, captured_tetri: kind === "capture" ? p.amount_tetri : 0, returned_tetri: kind === "cancel" ? p.amount_tetri : 0,
+      pre_auth: true, card_masked: undefined,
+    };
+    rail.records.set(p.tbc_pay_id, record);
+    if (rail.change === "throw") throw new Error("response lost");
+    return { outcome: "done", record };
+  }
 
   const makeCart = (items: CartItem[], over: Partial<Cart> = {}): Signed<Cart> => {
     const cart: Cart = {
@@ -69,6 +91,7 @@ export function makeDeps(opts: { shopPublicKey?: () => KeyObject; railTimeoutMs?
   const deps: BankDeps = {
     db: openDb(":memory:"), rail, shops, bankPrivateKey: bankKeys.privateKey,
     shopPublicKey: opts.shopPublicKey ?? (() => shopKeys.publicKey), now: () => clock, railTimeoutMs: opts.railTimeoutMs,
+    savedCard: opts.savedCard, ruleModel: opts.ruleModel,
   };
   return {
     deps, rail, shops, makeCart, request,
