@@ -16,6 +16,17 @@ cached-ია; runner იყენებს `cargo build --locked --offline`. �
 არც ერთი საწყისი checkout არ იცვლება. `integration/output/latest.json` შეიცავს
 agent tool trace-ს, ქვითარს, წყაროს ველებსა და ადგილობრივ Merkle proof-ს.
 
+## Live რეჟიმი (ნამდვილი Claude, ლოკალური სიმულატორი)
+
+```powershell
+& 'C:\Users\gagan\Desktop\qedi-live-agent-claude\run-live.ps1' "<დავალება ქართულად>"
+```
+
+საჭიროა `ANTHROPIC_API_KEY` ტერმინალში. გასაღების გარეშე ბრძანება ჩერდება და
+scripted მოდელზე არ გადადის. დეტალები, JSON მაგალითი ფრონტენდისთვის და
+real-vs-mock ცხრილი: [`live/README.md`](live/README.md). ზემოთ აღწერილი ოფლაინ
+დემო უცვლელია და გასაღებს არ საჭიროებს.
+
 ## საწყისი წყაროები
 
 ზუსტი provenance: `sources.json`.
@@ -85,12 +96,13 @@ approval guards არ შესუსტებულა. ახალი bridge
 ## შემოწმებები
 
 ```powershell
-node --experimental-strip-types --test integration/integration.test.mts services/receipt-engine/receipt.test.mjs
+node --experimental-strip-types --test integration/integration.test.mts integration/live/live.test.mts services/receipt-engine/receipt.test.mjs
 npm run check --prefix services/agent
 node services/agent/node_modules/typescript/bin/tsc --noEmit -p integration/tsconfig.json
 node --experimental-strip-types --test services/bank/src/rails/*.test.mts
 ```
 
-Integration: 2 სცენარი; receipt: 5 ტესტი; agent: TypeScript + 17 ტესტი.
+Integration: 2 სცენარი; live რეჟიმი: 11 ოფლაინ ტესტი (მოდელი MOCK script-ია);
+receipt: 5 ტესტი; agent: TypeScript + 32 ტესტი (აქედან 15 live რეჟიმზე).
 ფაქტობრივი ორჯერ გაშვების stdout ინახება `evidence/run-1.txt` და `run-2.txt`-ში.
 დეტალური JSON traces არის ignored `output/run-1.json`, `output/run-2.json`.

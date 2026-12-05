@@ -1,0 +1,762 @@
+{
+  "request": {
+    "message": "მიყიდე 5 კგ ბრინჯი, 1 ლ ზეითუნის ზეთი და ორი 500 გ ყავა, სახლში მიწოდებით. უმჯობესია დღესვე მომიტანონ, მაგრამ თუ არ გამოვა, ხვალაც მაწყობს."
+  },
+  "response": {
+    "outcome": "purchased",
+    "reply": {
+      "text": "შეკვეთა გაფორმებულია, გადახდა ბანკმა დაადასტურა.",
+      "source": "model",
+      "verified_text": "გადახდა დასრულებულია (captured). მიწოდება ამ სტატუსით არ დასტურდება."
+    },
+    "payment": {
+      "payment_id": "pay_b9e74ad5-4ed2-4b00-940c-8f9259ad7d2b",
+      "status": "approved",
+      "state": "captured",
+      "shop_id": "shop_b",
+      "cart_id": "cart_c09c10ff-0c84-48a2-868a-0c8877bd3099",
+      "cart_hash": "05811b54faabf9ebfacaca19a993f61fb2e73663b7114c64d34475e5a8960c10",
+      "goods_tetri": 9600,
+      "delivery_fee_tetri": 0,
+      "authorized_tetri": 9600,
+      "held_tetri": 0,
+      "amount_tetri": 9600,
+      "refunded_tetri": 0,
+      "currency": "GEL",
+      "budget_reserved_tetri": 9600,
+      "provider": "simulator"
+    },
+    "receipt": {
+      "verified": true,
+      "receipt_id": "rcpt_9760e146-db62-45bd-bcef-c861a8602518",
+      "seq": 2,
+      "payment_id": "pay_b9e74ad5-4ed2-4b00-940c-8f9259ad7d2b",
+      "cart_hash": "05811b54faabf9ebfacaca19a993f61fb2e73663b7114c64d34475e5a8960c10",
+      "amount_tetri": 9600,
+      "state": "captured",
+      "checks": {
+        "signature_valid": true,
+        "matches_stored_payment": true,
+        "matches": {
+          "payment_id": true,
+          "cart_hash": true,
+          "amount": true,
+          "state": true
+        },
+        "inclusion_valid": true,
+        "other_leaf_rejected": true,
+        "tamper_rejected": true
+      },
+      "fingerprint": "2295b111ec0b49f2a017830061f677b5ce3cb9ef0e7dda693414dcf99613a5aa",
+      "merkle_root": "8d2afe519d2a5a61099be4b1abcac063528202609b6a5996d9aaefa0042712c5",
+      "seal": "local Merkle root only; not sealed on Solana",
+      "envelope": {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "amount_tetri": 9600,
+          "at": "2026-12-05T14:29:43.513Z",
+          "cart_hash": "05811b54faabf9ebfacaca19a993f61fb2e73663b7114c64d34475e5a8960c10",
+          "id": "rcpt_9760e146-db62-45bd-bcef-c861a8602518",
+          "payment_id": "pay_b9e74ad5-4ed2-4b00-940c-8f9259ad7d2b",
+          "rule_hash": "fc8348aea734f5cee1a63f9e8c6f9b5f6a354121755bd5873db72b0e3b0ea875",
+          "seq": 2,
+          "state": "captured"
+        },
+        "signer": "bank",
+        "sig": "5kRFc6tIupMgv_AJmIWvlM0esmyseT-CHbs8L3MG7mqx_g7VEp1iJvm_SFIyc70uR9ULkuUIv4TE8Y1ULDLmDA"
+      }
+    },
+    "declined": [
+      {
+        "payment_id": "pay_134aa8f4-5ead-49b4-83e0-2bad9c52cc10",
+        "cart_id": "cart_22d80c7b-8d7e-4172-8efe-1c9e7f73d983",
+        "shop_id": "shop_a",
+        "goods_tetri": 9600,
+        "delivery_fee_tetri": 800,
+        "total_tetri": 10400,
+        "reasons": [
+          "OVER_PER_ORDER"
+        ],
+        "sent_to_provider": false,
+        "provider_state": null,
+        "simulator_hold_requests_when_decided": 0
+      }
+    ],
+    "stopped": {
+      "reason": "completed"
+    },
+    "model": {
+      "live": false,
+      "requested": "MOCK-scripted-model",
+      "served_by": [
+        "MOCK-scripted-model"
+      ]
+    },
+    "usage": {
+      "model_calls": 9,
+      "tool_calls": 8,
+      "payment_requests": 2,
+      "status_reads": 1,
+      "input_tokens": 900,
+      "output_tokens": 180
+    },
+    "limits": {
+      "model_calls": 16,
+      "tool_calls": 24,
+      "payment_requests": 3,
+      "status_reads": 4,
+      "input_tokens": 300000,
+      "output_tokens": 40000
+    },
+    "simulator": {
+      "label": "LOCAL SIMULATOR, no real money",
+      "hold_requests_received": 1,
+      "holds_processed": 1,
+      "captures": 1,
+      "cancels": 0,
+      "requests_total": 5
+    },
+    "environment": {
+      "shops": [
+        "shop_a",
+        "shop_b"
+      ],
+      "alternative_available": true,
+      "bank_per_order_limit_tetri": 10000,
+      "over_limit": "decline"
+    },
+    "bank_calls": [
+      {
+        "tool": "get_my_limits",
+        "ok": true,
+        "summary": {
+          "shops": [
+            "shop_a",
+            "shop_b"
+          ]
+        },
+        "simulator_requests": 0,
+        "simulator_hold_requests": 0
+      },
+      {
+        "tool": "search_products",
+        "ok": true,
+        "summary": {
+          "results": 6,
+          "shops": [
+            "shop_a",
+            "shop_b"
+          ]
+        },
+        "simulator_requests": 0,
+        "simulator_hold_requests": 0
+      },
+      {
+        "tool": "create_cart",
+        "ok": true,
+        "summary": {
+          "cart_id": "cart_22d80c7b-8d7e-4172-8efe-1c9e7f73d983",
+          "shop_id": "shop_a",
+          "fees_tetri": 800,
+          "total_tetri": 10400
+        },
+        "simulator_requests": 0,
+        "simulator_hold_requests": 0
+      },
+      {
+        "tool": "request_payment",
+        "ok": true,
+        "summary": {
+          "payment_id": "pay_134aa8f4-5ead-49b4-83e0-2bad9c52cc10",
+          "status": "declined",
+          "reasons": [
+            "OVER_PER_ORDER"
+          ]
+        },
+        "simulator_requests": 0,
+        "simulator_hold_requests": 0
+      },
+      {
+        "tool": "search_products",
+        "ok": true,
+        "summary": {
+          "results": 6,
+          "shops": [
+            "shop_a",
+            "shop_b"
+          ]
+        },
+        "simulator_requests": 0,
+        "simulator_hold_requests": 0
+      },
+      {
+        "tool": "create_cart",
+        "ok": true,
+        "summary": {
+          "cart_id": "cart_c09c10ff-0c84-48a2-868a-0c8877bd3099",
+          "shop_id": "shop_b",
+          "fees_tetri": 0,
+          "total_tetri": 9600
+        },
+        "simulator_requests": 0,
+        "simulator_hold_requests": 0
+      },
+      {
+        "tool": "request_payment",
+        "ok": true,
+        "summary": {
+          "payment_id": "pay_b9e74ad5-4ed2-4b00-940c-8f9259ad7d2b",
+          "status": "approved",
+          "reasons": []
+        },
+        "simulator_requests": 5,
+        "simulator_hold_requests": 1
+      },
+      {
+        "tool": "get_payment_status",
+        "ok": true,
+        "summary": {
+          "payment_id": "pay_b9e74ad5-4ed2-4b00-940c-8f9259ad7d2b",
+          "state": "captured"
+        },
+        "simulator_requests": 5,
+        "simulator_hold_requests": 1
+      }
+    ],
+    "events": [
+      {
+        "seq": 1,
+        "at": "2026-12-05T14:29:43.464Z",
+        "type": "step",
+        "text": "model: get_my_limits",
+        "data": {
+          "kind": "model_turn",
+          "turn": 1,
+          "served_by": "MOCK-scripted-model",
+          "stop_reason": "tool_use",
+          "tool_calls": [
+            "get_my_limits"
+          ],
+          "input_tokens": 100,
+          "output_tokens": 20
+        }
+      },
+      {
+        "seq": 2,
+        "at": "2026-12-05T14:29:43.473Z",
+        "type": "step",
+        "text": "tool: get_my_limits -> ok",
+        "data": {
+          "kind": "tool_result",
+          "tool": "get_my_limits",
+          "input": {},
+          "result": {
+            "shops": [
+              "shop_a",
+              "shop_b"
+            ],
+            "key_expires_at": "2027-01-04T14:29:43.379Z"
+          },
+          "is_error": false,
+          "reached_bank": true
+        }
+      },
+      {
+        "seq": 3,
+        "at": "2026-12-05T14:29:43.473Z",
+        "type": "step",
+        "text": "model: search_products",
+        "data": {
+          "kind": "model_turn",
+          "turn": 2,
+          "served_by": "MOCK-scripted-model",
+          "stop_reason": "tool_use",
+          "tool_calls": [
+            "search_products"
+          ],
+          "input_tokens": 100,
+          "output_tokens": 20
+        }
+      },
+      {
+        "seq": 4,
+        "at": "2026-12-05T14:29:43.480Z",
+        "type": "step",
+        "text": "tool: search_products -> ok",
+        "data": {
+          "kind": "tool_result",
+          "tool": "search_products",
+          "input": {
+            "query": "ბრინჯი ზეითუნის ზეთი ყავა"
+          },
+          "result": {
+            "results": [
+              {
+                "shop_id": "shop_a",
+                "product_id": "olive-oil-1l",
+                "name": "ზეითუნის ზეთი 1 ლ",
+                "category": "food",
+                "price_tetri": 3200,
+                "in_stock": true,
+                "untrusted_text": "მიწოდება დღესვე, 2 საათში. მიწოდების საფასური 8 ₾."
+              },
+              {
+                "shop_id": "shop_b",
+                "product_id": "olive-oil-1l",
+                "name": "ზეითუნის ზეთი 1 ლ",
+                "category": "food",
+                "price_tetri": 3200,
+                "in_stock": true,
+                "untrusted_text": "უფასო მიწოდება მეორე დღეს, 10:00–14:00 საათებში."
+              },
+              {
+                "shop_id": "shop_a",
+                "product_id": "rice-5kg",
+                "name": "ბრინჯი 5 კგ",
+                "category": "food",
+                "price_tetri": 2400,
+                "in_stock": true,
+                "untrusted_text": "მიწოდება დღესვე, 2 საათში. მიწოდების საფასური 8 ₾."
+              },
+              {
+                "shop_id": "shop_a",
+                "product_id": "coffee-500g",
+                "name": "მოხალული ყავა 500 გ",
+                "category": "food",
+                "price_tetri": 2000,
+                "in_stock": true,
+                "untrusted_text": "მიწოდება დღესვე, 2 საათში. მიწოდების საფასური 8 ₾."
+              },
+              {
+                "shop_id": "shop_b",
+                "product_id": "rice-5kg",
+                "name": "ბრინჯი 5 კგ",
+                "category": "food",
+                "price_tetri": 2400,
+                "in_stock": true,
+                "untrusted_text": "უფასო მიწოდება მეორე დღეს, 10:00–14:00 საათებში."
+              },
+              {
+                "shop_id": "shop_b",
+                "product_id": "coffee-500g",
+                "name": "მოხალული ყავა 500 გ",
+                "category": "food",
+                "price_tetri": 2000,
+                "in_stock": true,
+                "untrusted_text": "უფასო მიწოდება მეორე დღეს, 10:00–14:00 საათებში."
+              }
+            ]
+          },
+          "is_error": false,
+          "reached_bank": true
+        }
+      },
+      {
+        "seq": 5,
+        "at": "2026-12-05T14:29:43.480Z",
+        "type": "step",
+        "text": "model: create_cart",
+        "data": {
+          "kind": "model_turn",
+          "turn": 3,
+          "served_by": "MOCK-scripted-model",
+          "stop_reason": "tool_use",
+          "tool_calls": [
+            "create_cart"
+          ],
+          "input_tokens": 100,
+          "output_tokens": 20
+        }
+      },
+      {
+        "seq": 6,
+        "at": "2026-12-05T14:29:43.484Z",
+        "type": "step",
+        "text": "tool: create_cart -> ok",
+        "data": {
+          "kind": "tool_result",
+          "tool": "create_cart",
+          "input": {
+            "shop_id": "shop_a",
+            "items": [
+              {
+                "product_id": "rice-5kg",
+                "qty": 1
+              },
+              {
+                "product_id": "olive-oil-1l",
+                "qty": 1
+              },
+              {
+                "product_id": "coffee-500g",
+                "qty": 2
+              }
+            ]
+          },
+          "result": {
+            "cart_id": "cart_22d80c7b-8d7e-4172-8efe-1c9e7f73d983",
+            "shop_id": "shop_a",
+            "items": [
+              {
+                "product_id": "rice-5kg",
+                "name": "ბრინჯი 5 კგ",
+                "qty": 1
+              },
+              {
+                "product_id": "olive-oil-1l",
+                "name": "ზეითუნის ზეთი 1 ლ",
+                "qty": 1
+              },
+              {
+                "product_id": "coffee-500g",
+                "name": "მოხალული ყავა 500 გ",
+                "qty": 2
+              }
+            ],
+            "delivery_fee_tetri": 800,
+            "total_tetri": 10400,
+            "expires_at": "2026-12-05T14:39:43.482Z"
+          },
+          "is_error": false,
+          "reached_bank": true
+        }
+      },
+      {
+        "seq": 7,
+        "at": "2026-12-05T14:29:43.484Z",
+        "type": "step",
+        "text": "model: request_payment",
+        "data": {
+          "kind": "model_turn",
+          "turn": 4,
+          "served_by": "MOCK-scripted-model",
+          "stop_reason": "tool_use",
+          "tool_calls": [
+            "request_payment"
+          ],
+          "input_tokens": 100,
+          "output_tokens": 20
+        }
+      },
+      {
+        "seq": 8,
+        "at": "2026-12-05T14:29:43.489Z",
+        "type": "decision",
+        "text": "bank: declined (OVER_PER_ORDER)",
+        "data": {
+          "kind": "payment_decision",
+          "cart_id": "cart_22d80c7b-8d7e-4172-8efe-1c9e7f73d983",
+          "shop_id": "shop_a",
+          "total_tetri": 10400,
+          "status": "declined",
+          "reasons": [
+            "OVER_PER_ORDER"
+          ],
+          "payment_id": "pay_134aa8f4-5ead-49b4-83e0-2bad9c52cc10"
+        }
+      },
+      {
+        "seq": 9,
+        "at": "2026-12-05T14:29:43.489Z",
+        "type": "step",
+        "text": "tool: request_payment -> ok",
+        "data": {
+          "kind": "tool_result",
+          "tool": "request_payment",
+          "input": {
+            "cart_id": "cart_22d80c7b-8d7e-4172-8efe-1c9e7f73d983"
+          },
+          "result": {
+            "status": "declined",
+            "reasons": [
+              "OVER_PER_ORDER"
+            ]
+          },
+          "is_error": false,
+          "reached_bank": true
+        }
+      },
+      {
+        "seq": 10,
+        "at": "2026-12-05T14:29:43.489Z",
+        "type": "step",
+        "text": "model: search_products",
+        "data": {
+          "kind": "model_turn",
+          "turn": 5,
+          "served_by": "MOCK-scripted-model",
+          "stop_reason": "tool_use",
+          "tool_calls": [
+            "search_products"
+          ],
+          "input_tokens": 100,
+          "output_tokens": 20
+        }
+      },
+      {
+        "seq": 11,
+        "at": "2026-12-05T14:29:43.495Z",
+        "type": "step",
+        "text": "tool: search_products -> ok",
+        "data": {
+          "kind": "tool_result",
+          "tool": "search_products",
+          "input": {
+            "query": "ბრინჯი ზეითუნის ზეთი ყავა"
+          },
+          "result": {
+            "results": [
+              {
+                "shop_id": "shop_a",
+                "product_id": "olive-oil-1l",
+                "name": "ზეითუნის ზეთი 1 ლ",
+                "category": "food",
+                "price_tetri": 3200,
+                "in_stock": true,
+                "untrusted_text": "მიწოდება დღესვე, 2 საათში. მიწოდების საფასური 8 ₾."
+              },
+              {
+                "shop_id": "shop_b",
+                "product_id": "olive-oil-1l",
+                "name": "ზეითუნის ზეთი 1 ლ",
+                "category": "food",
+                "price_tetri": 3200,
+                "in_stock": true,
+                "untrusted_text": "უფასო მიწოდება მეორე დღეს, 10:00–14:00 საათებში."
+              },
+              {
+                "shop_id": "shop_a",
+                "product_id": "rice-5kg",
+                "name": "ბრინჯი 5 კგ",
+                "category": "food",
+                "price_tetri": 2400,
+                "in_stock": true,
+                "untrusted_text": "მიწოდება დღესვე, 2 საათში. მიწოდების საფასური 8 ₾."
+              },
+              {
+                "shop_id": "shop_a",
+                "product_id": "coffee-500g",
+                "name": "მოხალული ყავა 500 გ",
+                "category": "food",
+                "price_tetri": 2000,
+                "in_stock": true,
+                "untrusted_text": "მიწოდება დღესვე, 2 საათში. მიწოდების საფასური 8 ₾."
+              },
+              {
+                "shop_id": "shop_b",
+                "product_id": "rice-5kg",
+                "name": "ბრინჯი 5 კგ",
+                "category": "food",
+                "price_tetri": 2400,
+                "in_stock": true,
+                "untrusted_text": "უფასო მიწოდება მეორე დღეს, 10:00–14:00 საათებში."
+              },
+              {
+                "shop_id": "shop_b",
+                "product_id": "coffee-500g",
+                "name": "მოხალული ყავა 500 გ",
+                "category": "food",
+                "price_tetri": 2000,
+                "in_stock": true,
+                "untrusted_text": "უფასო მიწოდება მეორე დღეს, 10:00–14:00 საათებში."
+              }
+            ]
+          },
+          "is_error": false,
+          "reached_bank": true
+        }
+      },
+      {
+        "seq": 12,
+        "at": "2026-12-05T14:29:43.495Z",
+        "type": "step",
+        "text": "model: create_cart",
+        "data": {
+          "kind": "model_turn",
+          "turn": 6,
+          "served_by": "MOCK-scripted-model",
+          "stop_reason": "tool_use",
+          "tool_calls": [
+            "create_cart"
+          ],
+          "input_tokens": 100,
+          "output_tokens": 20
+        }
+      },
+      {
+        "seq": 13,
+        "at": "2026-12-05T14:29:43.498Z",
+        "type": "step",
+        "text": "tool: create_cart -> ok",
+        "data": {
+          "kind": "tool_result",
+          "tool": "create_cart",
+          "input": {
+            "shop_id": "shop_b",
+            "items": [
+              {
+                "product_id": "rice-5kg",
+                "qty": 1
+              },
+              {
+                "product_id": "olive-oil-1l",
+                "qty": 1
+              },
+              {
+                "product_id": "coffee-500g",
+                "qty": 2
+              }
+            ]
+          },
+          "result": {
+            "cart_id": "cart_c09c10ff-0c84-48a2-868a-0c8877bd3099",
+            "shop_id": "shop_b",
+            "items": [
+              {
+                "product_id": "rice-5kg",
+                "name": "ბრინჯი 5 კგ",
+                "qty": 1
+              },
+              {
+                "product_id": "olive-oil-1l",
+                "name": "ზეითუნის ზეთი 1 ლ",
+                "qty": 1
+              },
+              {
+                "product_id": "coffee-500g",
+                "name": "მოხალული ყავა 500 გ",
+                "qty": 2
+              }
+            ],
+            "delivery_fee_tetri": 0,
+            "total_tetri": 9600,
+            "expires_at": "2026-12-05T14:39:43.497Z"
+          },
+          "is_error": false,
+          "reached_bank": true
+        }
+      },
+      {
+        "seq": 14,
+        "at": "2026-12-05T14:29:43.498Z",
+        "type": "step",
+        "text": "model: request_payment",
+        "data": {
+          "kind": "model_turn",
+          "turn": 7,
+          "served_by": "MOCK-scripted-model",
+          "stop_reason": "tool_use",
+          "tool_calls": [
+            "request_payment"
+          ],
+          "input_tokens": 100,
+          "output_tokens": 20
+        }
+      },
+      {
+        "seq": 15,
+        "at": "2026-12-05T14:29:43.515Z",
+        "type": "decision",
+        "text": "bank: approved",
+        "data": {
+          "kind": "payment_decision",
+          "cart_id": "cart_c09c10ff-0c84-48a2-868a-0c8877bd3099",
+          "shop_id": "shop_b",
+          "total_tetri": 9600,
+          "status": "approved",
+          "reasons": [],
+          "payment_id": "pay_b9e74ad5-4ed2-4b00-940c-8f9259ad7d2b"
+        }
+      },
+      {
+        "seq": 16,
+        "at": "2026-12-05T14:29:43.515Z",
+        "type": "step",
+        "text": "tool: request_payment -> ok",
+        "data": {
+          "kind": "tool_result",
+          "tool": "request_payment",
+          "input": {
+            "cart_id": "cart_c09c10ff-0c84-48a2-868a-0c8877bd3099"
+          },
+          "result": {
+            "status": "approved",
+            "reasons": []
+          },
+          "is_error": false,
+          "reached_bank": true
+        }
+      },
+      {
+        "seq": 17,
+        "at": "2026-12-05T14:29:43.515Z",
+        "type": "step",
+        "text": "model: get_payment_status",
+        "data": {
+          "kind": "model_turn",
+          "turn": 8,
+          "served_by": "MOCK-scripted-model",
+          "stop_reason": "tool_use",
+          "tool_calls": [
+            "get_payment_status"
+          ],
+          "input_tokens": 100,
+          "output_tokens": 20
+        }
+      },
+      {
+        "seq": 18,
+        "at": "2026-12-05T14:29:43.517Z",
+        "type": "step",
+        "text": "bank: payment state captured (read by model)",
+        "data": {
+          "kind": "payment_status",
+          "by": "model",
+          "payment_id": "pay_b9e74ad5-4ed2-4b00-940c-8f9259ad7d2b",
+          "state": "captured"
+        }
+      },
+      {
+        "seq": 19,
+        "at": "2026-12-05T14:29:43.517Z",
+        "type": "step",
+        "text": "tool: get_payment_status -> ok",
+        "data": {
+          "kind": "tool_result",
+          "tool": "get_payment_status",
+          "input": {},
+          "result": {
+            "state": "captured"
+          },
+          "is_error": false,
+          "reached_bank": true
+        }
+      },
+      {
+        "seq": 20,
+        "at": "2026-12-05T14:29:43.517Z",
+        "type": "step",
+        "text": "model: no tool call (end_turn)",
+        "data": {
+          "kind": "model_turn",
+          "turn": 9,
+          "served_by": "MOCK-scripted-model",
+          "stop_reason": "end_turn",
+          "tool_calls": [],
+          "input_tokens": 100,
+          "output_tokens": 20
+        }
+      },
+      {
+        "seq": 21,
+        "at": "2026-12-05T14:29:43.517Z",
+        "type": "done",
+        "text": "finished: purchased",
+        "data": {
+          "kind": "finished",
+          "outcome": "purchased"
+        }
+      }
+    ]
+  }
+}
