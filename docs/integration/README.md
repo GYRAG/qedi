@@ -77,4 +77,35 @@ The [93.20 versus 96 GEL question](https://github.com/GYRAG/qedi/pull/22#issueco
 | Tamar red-team #27 | `c117fe52e65e07c71b8249f1f66afcc547b3ad88` |
 | Tamar documentation #28 | `e20ea2ad753a050c9f3b7d68339f4a6cb5b462ac` |
 
-Galio headings/amounts, Mersad text, Georgian copy, explicit payment labels and reduced-motion CSS are retained from the design kit. Confirmation amounts do not count up. See the PR for exact tested integration SHA, observed results and desktop/mobile screenshots.
+Galio headings/amounts, Mersad text, Georgian copy, explicit payment labels and reduced-motion CSS are retained from the design kit. Confirmation amounts do not count up. Mobile layout was inspected at 390 × 844 with no horizontal overflow. Reduced-motion styles were inspected; a real OS accessibility toggle was not exercised.
+
+## Observed results (local, not GitHub CI)
+
+Clean-source automated run: `5c111a232b39753f00c11396ad2705ac6fcd37f7`, including #32. Live browser run: `a23308b7f158550fb05e421c07a207a0f35ebe1d`, before #32. The subsequent bank follow-up was retested offline; no second paid model journey was silently substituted. All funds were simulated.
+
+| Check | Observed result | Evidence |
+| --- | --- | --- |
+| Repository check | 148 tests, zero failures: shared 7, agent 15, bank 73, shops 9, web 42, redteam 2; type checks pass | `npm run check` |
+| Build | Pass; bundled Galio/Mersad. Vite reports a non-blocking deprecated config-loader warning | `npm run build -w apps/web` |
+| Existing compatibility | 10/10 offline acceptance and authenticated MCP/SQLite-reopen tests | `integration/smoke/{offline,mcp}.test.mts` |
+| Weekly fixture purchase | 9,320 tetri; one hold → one capture; 40,680 remaining from a 50,000 rule | [fixture evidence](./fixture-evidence.json), `success-held`, `success-captured` |
+| Direct over-limit check | 10,400 tetri declined by Qedi; zero provider holds | Same file, `over_limit`; this decline is separate from the fixture model's quote comparison |
+| Task/capture retry | Still one hold/one capture; same budget; cached task result is historical | Same file, `retry` |
+| Cancellation | Separate 9,320 hold released; zero captures for it; 40,680 remaining | Same file, `cancellation`; also exercised in the browser |
+| Lost response with callback | `unknown` receipt then checked `held`; one hold/zero captures | Same file, `drop` |
+| Lost response and callback | `unknown`, 9,320 still reserved; retry adds zero holds. Missing-ID decline rejected 400. Exact-reference reconcile → `held`, same budget | Same file, `drop_no_callback`, `missing_reference`, `checked-reconciliation`; browser console also exercised |
+| Bank DB reopen | 9,600 hold remains `held` or `unknown`, 400 remaining; no second dispatch | Existing `mcp.test.mts`, separate fixture/explicit-adapter test, not the browser task |
+| Revoked key / lower task cap | New payment blocked after revoke; 90 GEL fixture task submits no payment | Same file, `revoked`, `lower_budget` |
+| Live browser customer journey | Rule converter and shopping model returned HTTP 200 as `claude-opus-5-5`. Agent compared three shops for 2 × 1 L milk and selected 1,320 tetri including 500 delivery. One HTTP hold, then one capture after the operator simulated delivery | [live evidence](./live-evidence.json); payment `pay_929d55e9-6d7f-411a-ae43-73752934bdb1` |
+| Receipt | Bank Ed25519 and browser WebCrypto verification passed; payment ID, cart hash, amount and captured state match. SQLite check also matched the persisted rule hash. Tampered amount/cart/state fail tests | Live/fixture receipts and `apps/web/src/receipt.test.ts` |
+| Registered passkey | Even explicit demo mode rejects assertion-free grant once a credential exists | `services/bank/src/hackathon.test.ts`; real authenticator untested |
+
+Signing is real local Ed25519. Required verify response fields are present: `ok`, `merkle_root`, `solana_tx`, `seal`; no external seal exists, so strings are empty and seal is pending. The additive `receipt`, `public_key`, `signature_valid`, `binding_valid` response fields enable browser verification and require Gari's API review before landing. No `packages/shared` contract was edited. The public key comes from the same local bank origin; this is not an independently anchored bank identity or blockchain proof.
+
+The test-only changes still need owner adoption: **Gari** — simulator card setup, receipt endpoint, delivery/evidence controls; **Toka** — ChatJobs/replay, safe error response, held wording, optional fixtures; **Tamar** — real API default, retry button, WebCrypto verification, passkey recovery errors and explicit capture/reconcile labels. The launcher, evidence and rehearsal recipe stay with this integration test. `GET /api/shops` is available in #32; replacing the console's historical flag-feed view remains Tamar's separate follow-up. #14's classifier, production card linking, bank SCA, disputes and Solana sealing are not demonstrated here.
+
+### Desktop and mobile: the same live-selected, captured purchase
+
+![Desktop captured purchase and verified receipt](./desktop-live-captured.jpg)
+
+![Mobile captured purchase and verified receipt](./mobile-live-captured.jpg)
