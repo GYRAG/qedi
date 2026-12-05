@@ -21,7 +21,7 @@ node --experimental-strip-types services/agent/src/demo.mts
 შემოწმება (მხოლოდ agent-ის საქაღალდეში):
 
 ```powershell
-Set-Location C:\Users\gagan\Desktop\qedi-engine\services\agent
+Set-Location services\agent
 npm ci --ignore-scripts
 npm run check
 npm run demo
