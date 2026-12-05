@@ -3,7 +3,17 @@ import Fastify from "fastify";
 import { connectBank, type BankTools } from "./bank-client.js";
 import { newState, realModel, runAgent, type AgentEvent, type CallModel } from "./agent.js";
 import { AGENT_ID } from "./payment.js";
+import { geminiModel } from "./gemini.js";
 import { PORTS, loadKeys } from "./shared-shim.js";
+
+/** Claude when ANTHROPIC_API_KEY is set (team standard); otherwise Gemini for local testing (DEV). */
+function pickModel(): CallModel {
+  if (!process.env.ANTHROPIC_API_KEY && process.env.GEMINI_API_KEY) {
+    console.warn("[agent] DEV: using Gemini because ANTHROPIC_API_KEY is not set");
+    return geminiModel(process.env.GEMINI_API_KEY);
+  }
+  return realModel();
+}
 
 export function buildApp(deps: { model?: CallModel; connect?: (secret: string) => Promise<BankTools> } = {}) {
   const app = Fastify({ logger: false });
@@ -38,7 +48,7 @@ export function buildApp(deps: { model?: CallModel; connect?: (secret: string) =
     busy = true;
     let bank: BankTools | undefined;
     try {
-      model ??= realModel();
+      model ??= pickModel();
       bank = await connect(key.secret);
       await runAgent({ message, bank, model, state, emit });
     } catch (e) {

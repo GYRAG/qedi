@@ -101,3 +101,18 @@ test("a refusal ends the turn with an error event", async () => {
   assert.equal(events.at(-1)?.type, "error");
   assert.equal(state.history.length, 0);
 });
+
+import { fromOpenAi, toOpenAi } from "../src/gemini.js";
+
+test("Gemini adapter maps tool calls and tool results both ways", () => {
+  const msgs = toOpenAi("sys", [
+    { role: "user", content: "hi" },
+    { role: "assistant", content: [{ type: "text", text: "" }, { type: "tool_use", id: "c1", name: "get_my_limits", input: {} }] },
+    { role: "user", content: [{ type: "tool_result", tool_use_id: "c1", content: "{\"ok\":1}" }] },
+  ]);
+  assert.deepEqual(msgs.map((m) => m.role), ["system", "user", "assistant", "tool"]);
+  const reply = fromOpenAi({ finish_reason: "tool_calls", message: { content: null, tool_calls: [{ id: "x", function: { name: "pay_for_cart", arguments: "{\"cart_id\":\"cart_1\"}" } }] } });
+  assert.equal(reply.stop_reason, "tool_use");
+  assert.deepEqual(reply.content[0], { type: "tool_use", id: "x", name: "pay_for_cart", input: { cart_id: "cart_1" } });
+  assert.equal(fromOpenAi({ message: { content: "გამარჯობა" } }).stop_reason, "end_turn");
+});
