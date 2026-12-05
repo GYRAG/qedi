@@ -6,6 +6,7 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
+import type { AuditEvent } from "@qedi/shared";
 import { ApiError, NOT_AVAILABLE, type QediApi } from "./types";
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
@@ -67,4 +68,21 @@ export const liveApi: QediApi = {
   cancelHold: (paymentId) => post(`/api/payments/${encodeURIComponent(paymentId)}/cancel`),
   fileDispute: (body) => post("/api/disputes", body),
   verifyReceipt: (receiptId) => get(`/api/receipts/${encodeURIComponent(receiptId)}/verify`),
+
+  watchEvents(onEvent, onConnection) {
+    // EventSource reconnects by itself; the bank then replays its recent events, so the console drops repeats by id.
+    const source = new EventSource("/api/events");
+    source.onopen = () => onConnection?.(true);
+    source.onerror = () => onConnection?.(false);
+    source.onmessage = (message) => {
+      try {
+        onEvent(JSON.parse(message.data as string) as AuditEvent);
+      } catch {
+        // not an event: skip it
+      }
+    };
+    return () => source.close();
+  },
+  reconcile: (paymentId, body) => post(`/api/payments/${encodeURIComponent(paymentId)}/reconcile`, body),
+  unflagShop: (shopId) => post(`/api/shops/${encodeURIComponent(shopId)}/unflag`),
 };
