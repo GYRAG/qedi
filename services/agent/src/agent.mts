@@ -27,10 +27,10 @@ export const tools = [
   { name: 'request_payment', description: 'Ask the bank to authorize a stored exact cart.', input_schema: object({ cart_id: str }) }
 ].map(t => ({ ...t, strict: true }));
 const system = readFileSync(new URL('./shopping.md', import.meta.url), 'utf8');
-const safeText = (value: unknown) => typeof value === 'string'
+export const safeText = (value: unknown) => typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) : '';
-const integer = (v: unknown) => Number.isSafeInteger(v) && Number(v) >= 0;
-const exact = (a: ObjectValue, keys: string[]) => a && typeof a === 'object' && !Array.isArray(a)
+export const integer = (v: unknown) => Number.isSafeInteger(v) && Number(v) >= 0;
+export const exact = (a: ObjectValue, keys: string[]) => a && typeof a === 'object' && !Array.isArray(a)
   && Object.keys(a).length === keys.length && keys.every(k => Object.hasOwn(a, k));
 
 export class ShoppingAgent {

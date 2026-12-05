@@ -47,7 +47,13 @@ npm run demo
 - TBC-ის რაიმე endpoint-ს agent არ უკავშირდება. Zero-real-money sandbox-ის
   დადასტურებამდე sandbox/production რეჟიმის ჩართვა არ არის განხორციელებული.
 
-გაშვებული შემოწმება: TypeScript + 17 node:test case, მათ შორის ნამდვილი
+Live რეჟიმი (`src/live-agent.mts`, prompt `src/live-shopping.md`): ბანკის Decision
+მოდელს უბრუნდება და შემდეგ ნაბიჯს მოდელი ირჩევს; `pending_approval`, `unknown` და
+`approved`-ის შემდეგ host კოდით კეტავს ახალ კალათასა და გადახდას. გაშვება და
+აღწერა: `integration/live/README.md`. ამ რეჟიმის 15 ტესტი ოფლაინ სკრიპტებს იყენებს;
+ნამდვილი Anthropic API-ით ის ჯერ არ გაშვებულა.
+
+გაშვებული შემოწმება: TypeScript + 32 node:test case (17 ძველი, 15 live რეჟიმის), მათ შორის ნამდვილი
 SDK Streamable HTTP კავშირი localhost fixture bank-თან და Anthropic SDK-ის
 request serialization intercepted fetch-ით. რეალური Anthropic/TBC call არ ყოფილა.
 შეზღუდულ sandbox-ში loopback fetch დაიბლოკა; იმავე ტესტმა ჩვეულებრივ
