@@ -13,6 +13,7 @@ export interface Rule {
   id: string;                          // rule_…
   customer_id: string;                 // "cus_demo"
   funding:
+    | { kind: "bank_account"; account_id: string; masked: string }
     | { kind: "tbc_saved_card"; rec_id: string; masked: string }
     | { kind: "solana_allowance"; owner: string; mint: string };   // optional rail
   total_budget_tetri?: Tetri;
@@ -81,7 +82,7 @@ export interface PaymentRequest {
 
 export const PAYMENT_STATES = [
   "pending_approval", "reserved", "submitting", "unknown",
-  "held", "captured", "released", "refunded", "declined",
+  "held", "captured", "released", "refunded", "declined", "awaiting_bank_confirmation", "settled",
 ] as const;
 export type PaymentState = typeof PAYMENT_STATES[number];
 // Allowed transitions; anything else is an error and an audit event:
@@ -97,7 +98,7 @@ export type PaymentState = typeof PAYMENT_STATES[number];
 
 export interface Decision {
   payment_id: string;                  // pay_…, created for every request
-  status: "approved" | "pending_approval" | "declined" | "unknown";   // unknown: don't retry; poll get_payment_status
+  status: "approved" | "pending_approval" | "declined" | "unknown" | "awaiting_bank_confirmation";   // unknown: don't retry; poll get_payment_status
   reasons: ReasonCode[];               // empty when approved
   approval_id?: string;                // appr_…, when pending
 }
@@ -113,6 +114,7 @@ export interface Receipt {
   refunded_tetri?: Tetri;              // running total once refunds start
   state: PaymentState;
   tbc_pay_id?: string;
+  provider_payment_id?: string; // account-payment reference, never a card or bank access token
   at: string;
 }
 // Stored as Signed<Receipt>, signed by "bank". A new receipt for every state change; receipts are never edited.
@@ -138,7 +140,7 @@ export interface DisputeDecision {
 
 export interface AuditEvent {
   id: string; at: string;              // evt_…
-  kind: "rule.created" | "key.issued" | "key.revoked" | "card.removed" | "task.set"
+  kind: "rule.created" | "key.issued" | "key.revoked" | "account.linked" | "account.disconnected" | "card.removed" | "task.set"
       | "filter.flagged" | "shop.unflagged" | "payment.decided" | "payment.state"
       | "approval.requested" | "approval.answered" | "dispute.recommended" | "dispute.confirmed" | "seal.written";
   subject_id: string;                  // the rule_/key_/pay_/appr_/disp_ id it's about
@@ -147,3 +149,13 @@ export interface AuditEvent {
 }
 
 export interface ApiError { error: { code: string; message: string } }
+
+/** Public account data only. Linking is not a grant of agent spending authority or bank payment consent. */
+export interface BankAccount {
+  id: string;
+  masked: string;
+  currency: "GEL";
+  balance_tetri: Tetri;
+  linked: boolean;
+  mode: "simulator";
+}

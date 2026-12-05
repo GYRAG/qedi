@@ -1,5 +1,6 @@
 // hard: always decline, never overridable
 export const HARD_REASONS = [
+  "ACCOUNT_UNAVAILABLE",
   "KEY_UNKNOWN", "KEY_REVOKED", "KEY_EXPIRED", "BAD_AGENT_SIGNATURE", "STALE_REQUEST",
   "BAD_CART_SIGNATURE", "CART_EXPIRED", "CART_ALREADY_USED",
   "INVALID_CART",       // quantity, price, currency or unknown product
