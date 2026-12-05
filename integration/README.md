@@ -3,7 +3,7 @@
 ## ერთი ბრძანება PowerShell-ში
 
 ```powershell
-& 'C:\Users\gagan\Desktop\qedi-integration-codex\run-demo.ps1'
+.\run-demo.ps1
 ```
 
 საჭიროა Node >=22.18 და Rust stable. Cargo crates ამ კომპიუტერზე უკვე
@@ -19,7 +19,7 @@ agent tool trace-ს, ქვითარს, წყაროს ველებ�
 ## Live რეჟიმი (ნამდვილი Claude, ლოკალური სიმულატორი)
 
 ```powershell
-& 'C:\Users\gagan\Desktop\qedi-live-agent-claude\run-live.ps1' "<დავალება ქართულად>"
+.\run-live.ps1 "<დავალება ქართულად>"
 ```
 
 საჭიროა `ANTHROPIC_API_KEY` ტერმინალში. გასაღების გარეშე ბრძანება ჩერდება და
