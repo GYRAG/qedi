@@ -1,7 +1,7 @@
 import { demoPost,useDemoInfo } from '../components/DemoMode';
 import { demoText as d } from '../strings';
 import { useState } from "react";
-import { api, type PaymentView, type SealCheck } from "../api";
+import { api, ApiError, type PaymentView, type SealCheck } from "../api";
 import { Button, Chip, Confirm, Dialog, ErrorText, Facts, Icon, useAction } from "../components/ui";
 import { dateTime, gel } from "../format";
 import { disputeText, reasonLabel, shopName, stateText, t } from "../strings";
@@ -9,7 +9,8 @@ import { PaymentBanner, CartBreakdown } from "../components/PaymentSummary";
 import { receiptCheckFor } from "../payment-presentation";
 import { approvedByCustomer, paymentStatus } from "../view";
 
-const DISPUTABLE = new Set(["held", "captured", "refunded"]);
+// Like the bank: only money that's held or captured can be disputed.
+const DISPUTABLE = new Set(["held", "captured"]);
 
 /** Everything about one payment: what happened, in order, and what the customer can do now. */
 export function PaymentDetail({
@@ -48,7 +49,14 @@ export function PaymentDetail({
 
   const report = () =>
     action.run(async () => {
-      await api.fileDispute({ payment_id: p.id, text: reportText });
+      try {
+        await api.fileDispute({ payment_id: p.id, text: reportText });
+      } catch (err) {
+        const ours = err instanceof ApiError ? t.history.reportErrors[err.code] : undefined;
+        if (!ours) throw err;
+        if (err instanceof ApiError && err.code === "DISPUTE_EXISTS") onChange(); // the existing one shows up
+        throw new Error(ours);
+      }
       setReportOpen(false);
       onChange();
     });
@@ -175,7 +183,7 @@ export function PaymentDetail({
                   <small>
                     {seal
                       ? // A receipt can only match its seal once the seal is written.
-                        seal.seal === "pending"
+                        seal.seal === "pending" && !seal.merkle_root
                         ? t.history.seal.pending
                         : seal.ok
                           ? t.history.seal.ok

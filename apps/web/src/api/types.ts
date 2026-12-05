@@ -88,7 +88,7 @@ export interface PaymentView {
   updated_at: string;
   receipts: Signed<Receipt>[];
   approval_id?: string; // PROPOSAL: set when the customer approved an over-limit payment
-  dispute?: DisputeDecision; // PROPOSAL
+  dispute?: DisputeDecision; // the live client joins it from GET /api/disputes (one per payment)
 }
 
 /** One server-sent event of POST /agent/chat. A `decision` carries the bank's Decision in `data`. */
@@ -106,12 +106,24 @@ export interface RevokeResult {
 export interface SealCheck {
   receipt?: Signed<Receipt>; public_key?: string; signature_valid?: boolean; binding_valid?: boolean; browser_valid?: boolean;
   ok: boolean;
-  merkle_root: string | null;
+  merkle_root: string | null; // null until the receipt's batch is sealed
   solana_tx: string | null;
-  seal: "pending" | "finalized";
+  seal: "pending" | "finalized"; // pending: not sealed yet, or sealed and not finalized on devnet
 }
 
 export type PasskeyPurpose = "rule" | "approval";
+
+/** One item of GET /api/shops: every shop and its flag. */
+export interface ShopView {
+  shop_id: string;
+  flagged: { at: string; reason: string } | null;
+}
+
+/** One item of GET /api/disputes, newest first: the bank's DisputeDecision with the customer's words. */
+export interface DisputeView extends DisputeDecision {
+  text: string; // untrusted: shown as plain text
+  created_at: string;
+}
 
 export interface QediApi {
   readonly mode: "mock" | "live";
@@ -150,6 +162,15 @@ export interface QediApi {
   reconcile(paymentId: string, body: { outcome: "held" | "declined"; tbc_pay_id?: string }): Promise<{ state: PaymentState }>;
   /** POST /api/shops/:id/unflag: an analyst clears a false flag. */
   unflagShop(shopId: string): Promise<{ ok: boolean }>;
+  /** GET /api/shops: every shop and whether it's flagged. */
+  listShops(): Promise<ShopView[]>;
+  /** GET /api/disputes: the analyst's queue, newest first. */
+  listDisputes(): Promise<DisputeView[]>;
+  /**
+   * POST /api/disputes/:id/confirm: the analyst's answer, once. Confirming shop_refunds or operator_error
+   * cancels the hold or refunds the capture at TBC first; the dispute closes only when TBC confirms.
+   */
+  confirmDispute(id: string, confirm: boolean): Promise<DisputeDecision>;
 }
 
 export class ApiError extends Error {
@@ -165,6 +186,15 @@ export class ApiError extends Error {
 export const NOT_AVAILABLE = "NOT_AVAILABLE";
 
 export const isNotAvailable = (err: unknown): boolean => err instanceof ApiError && err.code === NOT_AVAILABLE;
+
+/** Gives each payment its dispute, if it has one. The bank lists disputes apart from payments. */
+export function withDisputes(payments: PaymentView[], disputes: DisputeView[]): PaymentView[] {
+  const byPayment = new Map(disputes.map(({ text: _text, created_at: _at, ...d }) => [d.payment_id, d]));
+  return payments.map((p) => {
+    const dispute = byPayment.get(p.id);
+    return dispute ? { ...p, dispute } : p;
+  });
+}
 
 /**
  * Resolves to null when the route isn't there yet, so the screen can say "not available yet"

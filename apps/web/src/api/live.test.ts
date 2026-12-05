@@ -76,11 +76,11 @@ test("local signature proof cannot overwrite the bank's pending seal result", as
     paths.push(String(url));
     const body = String(url).startsWith("/api/demo/")
       ? { ok: true, signature_valid: true, binding_valid: true, seal: "pending" }
-      : String(url) === "/api/payments" ? [] : { ok: false, merkle_root: null, solana_tx: null, seal: "pending" };
+      : ["/api/payments", "/api/disputes"].includes(String(url)) ? [] : { ok: false, merkle_root: null, solana_tx: null, seal: "pending" };
     return Response.json(body);
   };
   const result = await liveApi.verifyReceipt("rcpt_test");
-  assert.deepEqual(paths, ["/api/receipts/rcpt_test/verify", "/api/demo/receipts/rcpt_test/verify", "/api/payments"]);
+  assert.deepEqual(paths, ["/api/receipts/rcpt_test/verify", "/api/demo/receipts/rcpt_test/verify", "/api/payments", "/api/disputes"]);
   assert.equal(result.ok, false);
   assert.equal(result.seal, "pending");
   assert.equal(result.browser_valid, false, "missing signature evidence must not pass browser verification");

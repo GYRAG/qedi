@@ -5,7 +5,7 @@
 
 import { formatGel, type AuditEvent, type Cart, type CartItem, type Decision, type DisputeDecision, type PaymentState, type ReasonCode, type Receipt, type Rule, type Signed } from "@qedi/shared";
 import { categoryName } from "../strings";
-import { ApiError, type ApprovalView, type ChatEvent, type PaymentView, type QediApi, type RuleView, type SavedCard } from "./types";
+import { ApiError, type ApprovalView, type ChatEvent, type DisputeView, type PaymentView, type QediApi, type RuleView, type SavedCard } from "./types";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -213,6 +213,24 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     evidence: [refunded.cart!.id, ...refunded.receipts.map((r) => r.payload.id), "evt_mock_wrong_item"],
   };
 
+  // MOCK: the analyst's dispute queue. Real: GET /api/disputes (services/bank), one dispute per payment.
+  const captured = payments[2]!;
+  captured.dispute = {
+    id: "disp_mock_2",
+    payment_id: captured.id,
+    outcome: "shop_refunds",
+    status: "recommended",
+    reasoning: "მაღაზიისგან მიწოდების დადასტურება არ არის, ამიტომ რეკომენდაციაა, რომ მაღაზიამ თანხა დააბრუნოს.",
+    evidence: [captured.cart!.id, ...captured.receipts.map((r) => r.payload.id)],
+  };
+  const disputes: DisputeView[] = [
+    { ...captured.dispute, text: "შეკვეთა არ მოსულა, კურიერმა არ დარეკა.", created_at: iso(-40 * MIN) },
+    { ...refunded.dispute, text: "იოგურტის ნაცვლად სხვა რამ მომიტანეს.", created_at: iso(-2 * DAY) },
+  ];
+
+  // MOCK: the shops' flags. Real: GET /api/shops. Shop C's listing hid an instruction for the agent (PLAN.md §10).
+  const flags = new Map([["shop_c", { at: iso(-3 * HOUR), reason: "აღწერაში აგენტისთვის დამალული ინსტრუქცია იყო" }]]);
+
   // The 96 ₾ basket that delivery turned into 104 ₾: waiting for the customer.
   const pending = payment(
     "shop_b",
@@ -276,8 +294,7 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
   };
   const seedEvents = () => {
     const seeded = [...payments].sort((a, b) => a.created_at.localeCompare(b.created_at));
-    // Shop C is flagged: its listing hid an instruction for the agent (PLAN.md §10).
-    audit("filter.flagged", "shop_c", iso(-3 * HOUR), ["SHOP_FLAGGED"], { reason: "აღწერაში აგენტისთვის დამალული ინსტრუქცია იყო" });
+    for (const [shop, flag] of flags) audit("filter.flagged", shop, flag.at, ["SHOP_FLAGGED"], { reason: flag.reason });
     for (const p of seeded) {
       const states = p.receipts.map((r) => r.payload.state);
       audit("payment.decided", p.id, p.created_at, states[0] === "declined" ? p.reasons : [], {
@@ -289,7 +306,15 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
         }),
       );
     }
+    for (const d of disputes) audit("dispute.recommended", d.id, d.created_at, [], { payment_id: d.payment_id, outcome: d.outcome });
     events.sort((a, b) => a.at.localeCompare(b.at));
+  };
+
+  // Like the bank's changeHold: the call to TBC is logged before the state changes.
+  const changeHold = (p: PaymentView, kind: "cancel" | "refund") => {
+    audit("payment.state", p.id, nowIso(), [], { [kind]: "sending", rail: "simulator" });
+    if (kind === "refund") p.refunded_tetri = p.amount_tetri;
+    setState(p, kind === "cancel" ? "released" : "refunded");
   };
 
   const setState = (p: PaymentView, state: PaymentState, reasons: ReasonCode[] = []) => {
@@ -485,13 +510,15 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
 
     async cancelHold(paymentId) {
       const p = find(paymentId);
-      if (p.state === "held") setState(p, "released");
+      if (p.state === "held") changeHold(p, "cancel");
       return reply({ state: p.state });
     },
 
     async fileDispute({ payment_id, text }) {
       // MOCK: a keyword stands in for A's dispute agent. An analyst still confirms in the console.
       const p = find(payment_id);
+      if (p.state !== "held" && p.state !== "captured") throw new ApiError("NOT_DISPUTABLE", "Only a held or captured payment can be disputed");
+      if (disputes.some((d) => d.payment_id === payment_id)) throw new ApiError("DISPUTE_EXISTS", "This payment already has a dispute");
       const notDelivered = /არ მო|never|not deliver/i.test(text);
       const decision: DisputeDecision = {
         id: id("disp"),
@@ -504,11 +531,31 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
         evidence: [...(p.cart ? [p.cart.id] : []), ...p.receipts.map((r) => r.payload.id)],
       };
       p.dispute = decision;
+      disputes.unshift({ ...decision, text, created_at: nowIso() });
+      audit("dispute.recommended", decision.id, nowIso(), [], { payment_id, outcome: decision.outcome });
+      return reply(decision);
+    },
+
+    listDisputes: () => reply(disputes),
+
+    async confirmDispute(disputeId, confirm) {
+      const d = disputes.find((x) => x.id === disputeId);
+      if (!d) throw new ApiError("NOT_FOUND", "Unknown dispute");
+      if (d.status !== "recommended") throw new ApiError("DISPUTE_CLOSED", "This dispute was already answered");
+      const p = find(d.payment_id);
+      if (confirm && (d.outcome === "shop_refunds" || d.outcome === "operator_error")) {
+        if (p.state === "held") changeHold(p, "cancel");
+        else if (p.state === "captured") changeHold(p, "refund");
+      }
+      d.status = confirm ? "confirmed" : "rejected";
+      const { text: _text, created_at: _at, ...decision } = d;
+      p.dispute = decision;
+      audit("dispute.confirmed", d.id, nowIso(), [], { payment_id: d.payment_id, outcome: d.outcome, status: d.status });
       return reply(decision);
     },
 
     // MOCK: no Solana call. Real: GET /api/receipts/:id/verify checks the devnet seal.
-    verifyReceipt: () => reply({ ok: true, merkle_root: "mock_merkle_root", solana_tx: "", seal: "pending" as const }),
+    verifyReceipt: () => reply({ ok: false, merkle_root: null, solana_tx: null, seal: "pending" as const }),
 
     watchEvents(onEvent, onConnection) {
       // Like the bank: the recent events first, then live ones.
@@ -537,8 +584,11 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
 
     async unflagShop(shopId) {
       if (!["shop_a", "shop_b", "shop_c"].includes(shopId)) throw new ApiError("NOT_FOUND", "Unknown shop");
+      flags.delete(shopId);
       audit("shop.unflagged", shopId, nowIso());
       return reply({ ok: true });
     },
+
+    listShops: () => reply(["shop_a", "shop_b", "shop_c"].map((shop_id) => ({ shop_id, flagged: flags.get(shop_id) ?? null }))),
   };
 }
