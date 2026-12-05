@@ -1,9 +1,11 @@
 // MOCK: fictional shops. Real: merchant MCP servers.
-import Fastify from "fastify";
-import { PORTS, SHOP_IDS } from "@qedi/shared";
+import { PORTS, SHOP_IDS, loadKeys } from "@qedi/shared/node";
+import { shopConfig } from "./catalog";
+import { Shop } from "./shop";
+import { buildShopApp } from "./server";
 
 for (const shopId of SHOP_IDS) {
-  const app = Fastify();
-  app.get("/health", async () => ({ ok: true, service: shopId }));
-  await app.listen({ host: "127.0.0.1", port: PORTS[shopId] });
+  const shop = new Shop(() => shopConfig(shopId), loadKeys(shopId).privateKey);
+  await buildShopApp(shop).listen({ host: "127.0.0.1", port: PORTS[shopId] });
+  console.log(`${shopId} ${shop.name} on :${PORTS[shopId]} (MCP at /mcp)`);
 }
