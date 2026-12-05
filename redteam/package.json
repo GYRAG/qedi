@@ -1,0 +1,9 @@
+{
+  "name": "@qedi/redteam",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "check": "tsc --noEmit -p ."
+  }
+}
