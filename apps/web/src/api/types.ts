@@ -1,9 +1,8 @@
 // Response shapes the customer app reads from the bank layer (B) and the demo agent (A).
 //
-// GET /api/rules and GET /api/payments follow what services/bank returns today (bank-core).
-// Fields marked PROPOSAL, and the routes the bank doesn't have yet (cards, rule drafts,
-// approvals, cancel, disputes, receipt checks, WebAuthn), are this app's proposal. They need
-// B's agreement in a `contract:` PR before the live bank layer relies on them.
+// The shapes follow what services/bank returns. Fields marked PROPOSAL, and the card routes the
+// bank doesn't have yet, are this app's proposal. They need B's agreement in a `contract:` PR
+// before the live bank layer relies on them.
 
 import type {
   ApprovalGrant,
