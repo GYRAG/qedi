@@ -416,3 +416,159 @@ main.wrap { padding-bottom: 72px; }
 
 .demo-mode { display:grid; gap:8px; padding:16px 0; font-size:13px; }
 .demo-mode details button { margin:8px 8px 0 0; }
+
+/* Judging scene: keep the same order and amount still as held becomes paid.
+   Kit colours and shapes carry the transition; words and money never spring. */
+.q-dialog.detail { width: min(640px, calc(100% - 24px)); height: min(680px, calc(100dvh - 32px)); max-height: calc(100dvh - 32px); scrollbar-gutter: stable; }
+.detail .q-payment { min-height: 100%; }
+.detail .payment-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; min-height: 174px; padding: 20px 28px; transition: background-color 180ms var(--q-ease); }
+.detail .q-payment-byline { grid-column: 1 / -1; margin: 0; min-height: 44px; font-size: 16px; }
+.detail .payment-mark { width: 40px; height: 40px; border: 1.5px solid currentColor; background: transparent; }
+.detail [data-state="captured"] .payment-mark { color: var(--q-lime); background: var(--q-ink); border-color: var(--q-ink); }
+.detail [data-state="captured"] .payment-mark .icon { animation: q-pop var(--q-dur-snappy) var(--q-spring-snappy) both; }
+.detail .payment-identity { align-self: end; min-width: 0; }
+.detail .payment-identity h3 { font: 400 16px/1.5 var(--q-font); letter-spacing: 0; overflow-wrap: anywhere; }
+.detail .q-payment-amount { align-self: end; margin: 0; font-size: 64px; line-height: 1; white-space: nowrap; }
+.detail .rail { margin-top: 8px; white-space: normal; }
+.payment-basket { margin: 0 0 14px; }
+.payment-basket div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
+.payment-basket dt { min-width: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.payment-basket .qty { display: inline-block; white-space: nowrap; }
+.payment-basket dd { text-align: right; }
+.payment-basket .q-money { font-size: 22px; }
+.payment-basket .total .q-money { font-size: 28px; }
+.detail .payment-note { min-height: 46px; margin-bottom: 8px; }
+.detail .q-payment-actions { margin: 8px 0 12px; }
+.detail .q-payment-actions:empty, .payment-secondary:empty { display: none; }
+.detail .q-payment-actions .q-button { flex: 1 1 auto; }
+.detail .seal { margin: 12px 0 16px; border: 1px solid var(--q-line); background: var(--q-paper); }
+.detail .seal[data-state="captured"] { border-color: var(--q-positive); }
+.detail .seal[data-state="captured"] .line-icon { background: var(--q-lime); }
+.detail .seal-text p { margin: 6px 0; font-size: 14px; line-height: 1.5; }
+.detail .seal-text small { display: block; line-height: 1.6; }
+.detail .seal .q-button { min-height: 44px; }
+.receipt-reveal[data-state="captured"] { animation: receipt-reveal 220ms var(--q-ease) both; }
+@keyframes receipt-reveal { from { opacity: 0; } to { opacity: 1; } }
+.payment-secondary { margin-bottom: 8px; }
+.rule-limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.rule-limits > div { padding: 14px; border-radius: var(--q-radius-input); background: var(--q-neutral-bg); }
+.rule-limits dt { font-size: 13px; line-height: 1.55; color: var(--q-muted); }
+.rule-limits dd { margin: 8px 0 0; font-size: 34px; line-height: 1; }
+.chat-replay { display: flex; align-items: start; gap: 8px; font-size: 14px; line-height: 1.55; color: var(--q-muted); }
+.chat-replay .icon { margin-top: 3px; }
+.chat-now { font-size: 13px; color: var(--q-muted); }
+.chat-links a { min-height: 44px; }
+.chat-you, .chat-answer, .chat-step { overflow-wrap: anywhere; }
+.chat-amount { white-space: nowrap; }
+.chat-decision header { align-items: start; }
+.chat-decision header b { min-width: 0; }
+.chat-compose textarea { max-height: 28dvh; font-size: 16px; line-height: 1.55; }
+.chat-actions { flex-wrap: wrap; }
+.chat-compose { z-index: 4; }
+.q-dialog :focus-visible, .chat :focus-visible { outline: 3px solid var(--q-cobalt); outline-offset: 3px; }
+.q-dialog.detail :focus-visible { scroll-margin-block: 16px; }
+@media (max-width: 480px) {
+  .detail .payment-summary { padding: 18px; gap: 10px 12px; min-height: 164px; }
+  .detail .q-payment-byline { font-size: 14px; }
+  .detail .q-payment-amount { font-size: 56px; }
+  .detail .payment-identity h3 { font-size: 15px; }
+  .detail .q-payment-body { padding: 16px 18px 24px; }
+  .detail .q-payment-actions { flex-direction: column; }
+  .detail .q-payment-actions .q-button { width: 100%; }
+  .detail .seal { grid-template-columns: 28px minmax(0, 1fr); gap: 8px; padding: 12px; }
+  .detail .seal .line-icon { width: 28px; height: 28px; border-radius: 10px; }
+  .detail .seal .q-button { grid-column: 1 / -1; width: 100%; }
+  .payment-basket { font-size: 14px; }
+  .payment-basket div { gap: 10px; }
+  .sheet-actions { grid-template-columns: 1fr; }
+  .sheet-actions .q-button { white-space: normal; }
+  .rule-limits > div { padding: 12px; }
+  .chat-you { max-width: 94%; }
+  .chat-compose { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .chat-actions .q-button { padding-inline: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .detail .payment-summary { transition: none; }
+  .detail [data-state="captured"] .payment-mark .icon, .receipt-reveal[data-state="captured"] { animation: none; }
+  .q-dialog, .q-dialog[open], .q-dialog::backdrop, .q-dialog[open]::backdrop { transition: none; }
+  @starting-style { .q-dialog[open], .q-dialog[open]::backdrop { opacity: 1; scale: none; translate: none; } }
+}
+
+/* The rule is an allowance with a smaller per-order guardrail, not two competing balances. */
+.rule-dialog:has(.setup[data-step="check"])[open] { width: min(560px, calc(100% - 24px)); height: min(740px, calc(100dvh - 24px)); max-height: calc(100dvh - 24px); display: flex; flex-direction: column; overflow: hidden; }
+.rule-dialog .setup[data-step="check"] { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
+.setup-review-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 12px 0; display: grid; gap: 12px; }
+.setup-review-scroll .q-hint { font-size: 13px; }
+.setup-review-scroll .summary-lines li { font-size: 13px; padding: 6px 0; font-weight: 400; }
+.setup-review-scroll .agent-line { font-size: 13px; }
+.setup-review-footer { flex: none; padding-top: 12px; border-top: 1px solid var(--q-line); }
+.setup-review-footer .grant-consequence { font-size: 13px; line-height: 1.55; }
+.setup-review-footer .notice { margin-top: 8px; padding: 10px 12px; font-size: 12px; }
+.setup-review-footer .sheet-actions { margin-top: 10px; }
+.rule-limits { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 0; overflow: hidden; border-radius: 18px; background: var(--q-neutral-bg); }
+.rule-limits > div { border-radius: 0; padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+.rule-limits .rule-allowance { background: var(--q-cobalt); color: white; }
+.rule-limits .rule-allowance dt { color: white; }
+.rule-limits .rule-allowance dd { font-size: 48px; }
+.rule-limits dd { margin: 0; }
+.rule-limits .rule-order-cap dd { font-size: 32px; margin-top: auto; }
+.rule-limits .rule-order-cap small { display: block; font: 400 12px/1.5 var(--q-font); margin-top: 5px; }
+.rule-limits > div > span { font-size: 12px; line-height: 1.5; }
+/* The conversation uses the bank's cart for a scannable offer, not parsed model prose. */
+.narrow.chat { max-width: 720px; }
+.chat-decision { background: var(--q-surface); border: 1px solid var(--q-line); padding: 20px; }
+.chat-decision[data-state="held"] { background: var(--q-surface); border-color: var(--q-lilac); }
+.chat-decision[data-state="held"] header { color: var(--q-review); }
+.chat-decision[data-state="captured"] { background: var(--q-surface); border-color: var(--q-positive); }
+.chat-decision .payment-basket { margin: 8px 0; }
+.chat-decision .payment-basket .total { margin-top: 3px; }
+.chat-decision .chat-amount { font-size: 28px; }
+.chat-decision .chat-shop { display: flex; align-items: center; gap: 8px; }
+.chat-decision .chat-links { border-top: 1px solid var(--q-line); padding-top: 6px; margin: 4px 0 0 !important; }
+.chat-trace { font-size: 13px; }
+.chat-trace .chat-step { margin-bottom: 6px; }
+.chat-answer { font-size: 15px; }
+.chat-answer strong { font-weight: var(--q-emphasis-weight); }
+.repeat-outcome { padding: 18px 20px; border-radius: 18px; background: var(--q-review-bg); display: grid; gap: 10px; justify-items: start; }
+.repeat-heading { display: flex; gap: 10px; align-items: start; line-height: 1.55; font-size: 14px; }
+.repeat-heading strong { font-weight: var(--q-control-weight); }
+.repeat-heading .icon { margin-top: 2px; }
+.repeat-budget { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #191a2426; padding-top: 12px; font-size: 13px; }
+.repeat-budget .q-money { font-size: 36px; }
+.order-reference { font-size: 12px; color: var(--q-muted); line-height: 1.5; }
+/* A receipt joins the same order across a perforation. Only the paper and mark reveal. */
+.receipt-ticket { position: relative; margin: 10px 0 16px; }
+.receipt-divider { border-top: 1px dashed var(--q-line); position: relative; margin: 0 0 10px; }
+.receipt-divider::before, .receipt-divider::after { content: ""; position: absolute; top: -5px; width: 9px; height: 9px; border: 1px solid var(--q-line); border-radius: 50%; background: var(--q-surface); }
+.receipt-divider::before { left: -4px; }
+.receipt-divider::after { right: -4px; }
+.receipt-ticket[data-state="captured"] .receipt-divider { border-color: var(--q-positive); }
+.detail .receipt-ticket .seal { margin: 0; border: 0; border-radius: 6px 6px 18px 18px; padding: 16px; }
+.receipt-ticket[data-state="captured"] .seal { box-shadow: inset 0 -3px 0 var(--q-lime); }
+.receipt-ticket .seal-text b { font-size: 15px; line-height: 1.5; }
+.receipt-ticket .order-reference { display: block; margin: 4px 0 8px; }
+.receipt-identifiers { grid-column: 1 / -1; width: 100%; margin-top: 8px; }
+.receipt-identifiers summary { font-size: 12px; }
+.receipt-identifiers dl div { display: block; padding: 4px 0; }
+.receipt-identifiers dd { margin: 2px 0 0; font: 11px/1.6 var(--q-mono); overflow-wrap: anywhere; }
+.receipt-ticket[data-state="captured"] .receipt-reveal { animation: receipt-unfold 260ms var(--q-ease) both; transform-origin: top; }
+@keyframes receipt-unfold { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0); } }
+@media (max-width: 480px) {
+  .rule-limits > div { padding: 14px 12px; }
+  .rule-limits .rule-allowance dd { font-size: 44px; }
+  .rule-limits .rule-order-cap dd { font-size: 30px; }
+  .rule-limits dt { font-size: 12px; }
+  .setup-review-footer .sheet-actions { grid-template-columns: auto 1fr; }
+  .setup-review-footer .sheet-actions .q-button { padding-inline: 10px; font-size: 13px; }
+  .chat-decision { padding: 16px; }
+  .chat-decision header { flex-wrap: wrap; gap: 8px; }
+  .chat-decision header b { flex: 1; }
+  .chat-decision .chat-amount { font-size: 26px; }
+  .chat-compose { padding: 10px; }
+  .repeat-outcome { padding: 16px; }
+  .repeat-budget .q-money { font-size: 32px; }
+  .detail .receipt-ticket .seal { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .receipt-ticket[data-state="captured"] .receipt-reveal { animation: none; clip-path: none; }
+}

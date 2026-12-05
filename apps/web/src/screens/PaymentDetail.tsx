@@ -2,9 +2,11 @@ import { demoPost,useDemoInfo } from '../components/DemoMode';
 import { demoText as d } from '../strings';
 import { useState } from "react";
 import { api, type PaymentView, type SealCheck } from "../api";
-import { BigMoney, Button, Chip, Confirm, Dialog, ErrorText, Facts, Icon, Shape, useAction } from "../components/ui";
+import { Button, Chip, Confirm, Dialog, ErrorText, Facts, Icon, useAction } from "../components/ui";
 import { dateTime, gel } from "../format";
 import { disputeText, reasonLabel, shopName, stateText, t } from "../strings";
+import { PaymentBanner, CartBreakdown } from "../components/PaymentSummary";
+import { receiptCheckFor } from "../payment-presentation";
 import { approvedByCustomer, paymentStatus } from "../view";
 
 const DISPUTABLE = new Set(["held", "captured", "refunded"]);
@@ -25,7 +27,8 @@ export function PaymentDetail({
   const shop = shopName(p.shop_id ?? cart?.shop_id ?? "");
   const receipts = [...p.receipts].sort((a, b) => a.payload.seq - b.payload.seq);
   const last = receipts.at(-1)?.payload;
-  const [seal, setSeal] = useState<SealCheck | undefined>(undefined);
+  const [verified, setVerified] = useState<{ receiptId: string; result: SealCheck }>();
+  const seal = receiptCheckFor(last?.id, verified);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportText, setReportText] = useState("");
   const [checked, setChecked] = useState(false);
@@ -34,7 +37,7 @@ export function PaymentDetail({
 
   const verify = (receiptId: string) =>
     sealAction.run(async () => {
-      setSeal(await api.verifyReceipt(receiptId));
+      setVerified({ receiptId, result: await api.verifyReceipt(receiptId) });
     });
 
   const cancelHold = () =>
@@ -53,28 +56,13 @@ export function PaymentDetail({
   return (
     <Dialog label={`${shop} · ${gel(p.amount_tetri)}`} className="detail" onClose={onClose}>
       {() => (
-        <section className="q-payment">
-          <div className="q-payment-banner" data-state={status.key}>
-            <Shape shape="ripple" />
-            <div className="q-payment-byline">
-              <span className="q-payment-icon">
-                <Icon name={status.icon} />
-              </span>
-              <span>{status.label}</span>
-            </div>
-            <h3>{shop}</h3>
-            <p className="q-payment-amount">
-              <BigMoney tetri={p.amount_tetri} />
-            </p>
-            <p className="rail">
-              <Icon name="card" size="sm" />
-              {t.history.rail(p.rail)}
-            </p>
-          </div>
+        <section className="q-payment" data-payment-state={p.state}>
+          <PaymentBanner payment={p} />
 
           <div className="q-payment-body">
+            {cart ? <CartBreakdown cart={cart} /> : <p className="q-hint">{t.history.noCart}</p>}
             {/* An uncertain payment says how much is still reserved (design system, Payment states). */}
-            {p.state === "unknown" ? <p>{t.history.unknownReserved(gel(p.amount_tetri))}</p> : status.note && <p>{status.note}</p>}
+            {p.state === "unknown" ? <p>{t.history.unknownReserved(gel(p.amount_tetri))}</p> : status.note && <p className="payment-note">{status.note}</p>}
 
             {p.refunded_tetri !== undefined && p.refunded_tetri > 0 && (
               <Facts
@@ -128,11 +116,7 @@ export function PaymentDetail({
                   onConfirm={cancelHold}
                 />
               )}
-              {DISPUTABLE.has(p.state) && !p.dispute && !reportOpen && (
-                <Button tone="quiet" icon="flag" onClick={() => setReportOpen(true)}>
-                  {t.history.report}
-                </Button>
-              )}
+
             </div>
 
             {checked && (p.state === "unknown" || p.state === "submitting") && (
@@ -177,53 +161,16 @@ export function PaymentDetail({
               </div>
             )}
 
-            <details className="q-disclosure" open>
-              <summary>{t.history.timeline}</summary>
-              <ol className="q-payment-events">
-                <li>
-                  <time>{dateTime(p.created_at)}</time>
-                  {t.history.requested}
-                </li>
-                {receipts.map((r) => (
-                  <li key={r.payload.id}>
-                    <time>{dateTime(r.payload.at)}</time>
-                    {stateText[r.payload.state].label}
-                    <span className="receipt-no">{t.history.receiptNo(r.payload.seq)}</span>
-                  </li>
-                ))}
-              </ol>
-            </details>
-
-            {!cart && <p className="q-hint">{t.history.noCart}</p>}
-            {cart && (
-            <details className="q-disclosure">
-              <summary>
-                {t.history.cart} · {t.history.items(cart.items.length)}
-              </summary>
-              <dl>
-                {cart.items.map((item, i) => (
-                  <div key={`${i}:${item.product_id}`}>
-                    <dt>
-                      {item.name} {item.qty > 1 && <span className="qty">{t.approvals.qty(item.qty)}</span>}
-                    </dt>
-                    <dd>{gel(item.qty * item.unit_price_tetri)}</dd>
-                  </div>
-                ))}
-                <div>
-                  <dt>{t.approvals.delivery}</dt>
-                  <dd>{cart.fees_tetri === 0 ? t.approvals.free : gel(cart.fees_tetri)}</dd>
-                </div>
-              </dl>
-            </details>
-            )}
-
             {last && (
-              <div className="seal">
+              <section className="receipt-ticket" key={last.id} data-state={last.state}>
+              <div className="receipt-divider" aria-hidden="true" />
+              <div className="seal receipt-reveal" data-state={last.state}>
                 <span className="line-icon">
                   <Icon name="shield" />
                 </span>
                 <span className="seal-text">
-                  <b>{t.history.seal.heading}</b>
+                  <b>{t.history.receiptNo(last.seq)} · {stateText[last.state].label}</b>
+                  <span className="order-reference">{t.chat.orderReference} <span className="mono">{p.id.slice(-8)}</span></span>
                   {seal?.browser_valid!==undefined && <p role="status">{seal.browser_valid && seal.signature_valid && seal.binding_valid ? d.signatureOk : d.signatureBad}</p>}
                   <small>
                     {seal
@@ -247,8 +194,40 @@ export function PaymentDetail({
                 <Button tone="quiet" busy={sealAction.busy} onClick={() => verify(last.id)}>
                   {t.history.seal.verify}
                 </Button>
+                <details className="q-disclosure receipt-identifiers"><summary>{t.history.receiptDetails}</summary><dl>
+                  <div><dt>{t.history.paymentId}</dt><dd>{p.id}</dd></div>
+                  <div><dt>{t.history.receiptId}</dt><dd>{last.id}</dd></div>
+                  {cart && <div><dt>{t.history.cartId}</dt><dd>{cart.id}</dd></div>}
+                </dl></details>
               </div>
+              </section>
             )}
+
+            <div className="payment-secondary">
+              {DISPUTABLE.has(p.state) && !p.dispute && !reportOpen && (
+                <Button tone="quiet" icon="flag" onClick={() => setReportOpen(true)}>
+                  {t.history.report}
+                </Button>
+              )}
+            </div>
+
+            <details className="q-disclosure payment-history">
+              <summary>{t.history.timeline}</summary>
+              <ol className="q-payment-events">
+                <li>
+                  <time>{dateTime(p.created_at)}</time>
+                  {t.history.requested}
+                </li>
+                {receipts.map((r) => (
+                  <li key={r.payload.id}>
+                    <time>{dateTime(r.payload.at)}</time>
+                    {stateText[r.payload.state].label}
+                    <span className="receipt-no">{t.history.receiptNo(r.payload.seq)}</span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+
 
             <ErrorText error={action.error ?? sealAction.error} />
           </div>

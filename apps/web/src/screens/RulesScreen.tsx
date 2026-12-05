@@ -226,7 +226,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
       {shown && <PaymentDetail payment={shown} onChange={onChange} onClose={() => setOpenPayment(undefined)} />}
 
       {setupOpen && (
-        <Dialog title={t.setup.heading} onClose={() => setSetupOpen(false)}>
+        <Dialog title={t.setup.heading} className="rule-dialog" onClose={() => setSetupOpen(false)}>
           {(close, guard) => (
             <RuleSetup
               onGuard={guard}

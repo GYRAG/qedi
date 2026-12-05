@@ -6,6 +6,7 @@ import { Button, ErrorText, Icon, Notice, useAction } from "../components/ui";
 import { grantHash } from "../hash";
 import { t } from "../strings";
 import { createConfirmedRule } from "../rule-confirmation";
+import { RuleLimits } from "../components/PaymentSummary";
 import { summaryParts } from "../view";
 
 type Draft = Extract<DraftResult, { rule: unknown }>;
@@ -89,7 +90,7 @@ export function RuleSetup({
     });
 
   return (
-    <div className="setup">
+    <div className="setup" data-step={step.kind}>
       {step.kind === "write" && (
         <>
           <label className="q-field">
@@ -121,8 +122,10 @@ export function RuleSetup({
 
       {step.kind === "check" && (
         <>
+          <div className="setup-review-scroll">
           <h3 className="setup-sub">{t.setup.checkHeading}</h3>
           <p className="q-hint">{t.setup.checkNote}</p>
+          <RuleLimits rule={step.draft.rule} />
           {/* The bank's own summary, word for word: the customer confirms exactly what the checks enforce (AGENTS.md §5). */}
           <ul className="summary-lines">
             {summaryParts(step.draft.summary).map((part) => (
@@ -136,12 +139,16 @@ export function RuleSetup({
             <Icon name="key" size="sm" />
             {t.setup.agent}: <b className="mono">{step.agent.agent_id}</b>
           </p>
+          </div>
+          <div className="setup-review-footer">
+          <p className="grant-consequence">{t.setup.consequence}</p>
           <PasskeyFallbackNote />
           <div className="sheet-actions">
             <Button tone="quiet" onClick={() => setStep({ kind: "write" })}>
               {t.back}
             </Button>
             <PasskeyButton busy={busy} disabled={!step.draft.summary.trim()} onClick={() => confirm(step)} />
+          </div>
           </div>
         </>
       )}
