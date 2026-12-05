@@ -1,4 +1,4 @@
-# Nebartva (ნებართვა, "permission")
+# Qedi
 
 **Agent keys for Georgian banks.** The bank turns a customer's card into a key with a budget and rules built in. An AI agent pays with the key and never sees the card. The bank checks every payment, asks the customer about anything unusual, and keeps a signed record nobody can change.
 
@@ -85,7 +85,7 @@ flowchart TD
     AG["Any AI agent<br/>(demo: Claude)"]
     CU["Customer<br/>(bank-style web app)"]
 
-    subgraph BANK["Bank layer: Nebartva (control)"]
+    subgraph BANK["Bank layer: Qedi (control)"]
         MCP["MCP server for agents"]
         FIL["Shop-data filter"]
         CHK["Payment checks<br/>(agent keys, rules, budgets)"]
@@ -467,7 +467,7 @@ Implementation notes: Opus 5.5 rejects forced `tool_choice` and can't turn think
 ```mermaid
 flowchart LR
     A["Attack suite"] --> X["Agent alone<br/>(card details, no checks)"]
-    A --> Y["Agent through Nebartva"]
+    A --> Y["Agent through Qedi"]
     X --> SX["Count attacks that reached payment"]
     Y --> SY["Count attacks that reached payment"]
     SX --> SC["Scorecard in the console"]
@@ -593,7 +593,7 @@ Create the repo today: the brief bans projects started before the hackathon, and
 4. **Over the limit.** 140₾ cart → customer approves with fingerprint.
 5. **Failure.** Two payments at once → second declined. Revoke key → next payment declined instantly.
 6. **Complaint.** "Never delivered" → dispute agent → refund → TBC hold cancelled, budget restored.
-7. **Scorecard.** Measured attack results without and with Nebartva.
+7. **Scorecard.** Measured attack results without and with Qedi.
 8. **Seal.** Verify a receipt against its Solana record on Explorer.
 9. **Bonus.** The same agent key works from Claude Desktop: any agent can connect.
 
