@@ -7,7 +7,7 @@ a.q-button { text-decoration: none }
 header { border-bottom: 1px solid var(--q-line) }
 .bar,main { width:min(1192px,100%); padding:0 40px; margin:auto }
 .bar { height:72px; display:flex; align-items:center; gap:24px }
-.brand { font:700 32px/1 Arial,sans-serif; letter-spacing:-2.5px; text-decoration:none }
+.brand { font:700 32px/1 var(--q-display-font); letter-spacing:.01em; text-decoration:none }
 .brand span { color:var(--q-cobalt) }
 .barlabel { color:var(--q-muted); font-size:14px; border-left:1px solid var(--q-line); padding-left:24px }
 .open-app { margin-left:auto; display:inline-flex; align-items:center; gap:14px; min-height:44px; text-decoration:none }
@@ -15,7 +15,8 @@ header { border-bottom: 1px solid var(--q-line) }
 .intro { display:grid; grid-template-columns:1.02fr 1fr; padding:36px 0 30px; align-items:stretch; gap:28px }
 .intro-copy { display:flex; flex-direction:column; justify-content:center; align-items:flex-start }
 h1,h2,h3,h4,p { margin:0 } h1,h2,h3,h4 { font-weight:500 }
-h1 { font-size:clamp(3.4rem,6.2vw,5.7rem); line-height:1.02; letter-spacing:-.075em }
+h1,h2,.type-title,.price { font-family:var(--q-display-font); font-weight:700; letter-spacing:.01em }
+h1 { font-size:clamp(3.4rem,6.2vw,5.7rem); line-height:1 }
 .intro-copy p { font-size:18px; color:var(--q-muted); line-height:1.6; max-width:40ch; margin:19px 0 24px }
 .art { min-height:265px; position:relative; overflow:hidden; isolation:isolate; background:var(--q-cobalt); border-radius:var(--q-radius-feature) }
 .art i { position:absolute }
@@ -28,17 +29,17 @@ h1 { font-size:clamp(3.4rem,6.2vw,5.7rem); line-height:1.02; letter-spacing:-.07
 .index a:hover,.links a:hover,.open-app:hover { color:var(--q-cobalt); text-decoration:underline; text-underline-offset:4px }
 main>section { padding:44px 0; border-bottom:1px solid var(--q-line) }
 .heading { display:grid; grid-template-columns:.8fr 1.2fr; gap:30px; align-items:start; margin-bottom:24px }
-h2 { font-size:clamp(1.8rem,3.4vw,2.8rem); line-height:1.13; letter-spacing:-.055em }
+h2 { font-size:clamp(1.8rem,3.4vw,2.8rem); line-height:1.05 }
 .heading p,.sample>p,.specs p,.measure,.caption { color:var(--q-muted); font-size:14px; line-height:1.65 }
 .typegrid { display:grid; grid-template-columns:.9fr 1.1fr; gap:24px }
 .typehero { background:var(--q-cobalt); color:#fff; border-radius:20px 64px 20px 20px; padding:24px 30px }
 .typehero>span,.typehero small { font-size:14px }
 .typehero div { font-size:clamp(62px,7vw,94px); line-height:1.15; margin:4px 0 }
-.typehero div span { font-size:.41em; margin-left:8px; font-weight:400 }
+.typehero div span { font-size:.41em; margin-left:8px }
 .type-list { display:grid }
 .type-list>div { display:flex; gap:12px; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--q-line) }
 .type-list small { color:var(--q-muted); font-size:12px }
-.type-title { font-size:26px; font-weight:500; letter-spacing:-.035em }
+.type-title { font-size:26px }
 .type-action { font-size:14px; font-weight:500 }
 .type-caption { font-size:13px; color:var(--q-muted) }
 .measure { margin-top:18px; max-width:80ch }

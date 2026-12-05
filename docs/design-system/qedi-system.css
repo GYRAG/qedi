@@ -1,8 +1,17 @@
-/* Qedi design system. Load next to NotoSansGeorgian.ttf. */
+/* Qedi design system. Load next to Mersad.ttf and Galio-Bold.ttf. */
+/* Mersad by Nikoloz Khipashvili (typeface.ge). Variable weight 100–900, Georgian and Latin. */
 @font-face {
   font-family: "Qedi Sans";
-  src: url("./NotoSansGeorgian.ttf") format("truetype");
+  src: url("./Mersad.ttf") format("truetype");
   font-weight: 100 900;
+  size-adjust: 108%; /* Mersad sets Georgian 14% shorter than most sans faces; this keeps 13 px captions readable */
+  font-display: swap;
+}
+/* Galio Bold by Mate Kharchilava (typeface.ge). Capitals only: Georgian sets as Mtavruli, Latin as caps. */
+@font-face {
+  font-family: "Qedi Display";
+  src: url("./Galio-Bold.ttf") format("truetype");
+  font-weight: 700;
   font-display: swap;
 }
 :root {
@@ -25,6 +34,7 @@
   --q-negative-bg: #fce2df;
   --q-neutral-bg: #ebebe5;
   --q-font: "Qedi Sans", "Segoe UI", sans-serif;
+  --q-display-font: "Qedi Display", var(--q-font); /* headings and amounts only, never body copy */
   --q-mono: ui-monospace, Consolas, monospace;
   --q-body-weight: 400;
   --q-control-weight: 500;
@@ -83,7 +93,8 @@
 .q-status[data-tone="attention"] { color: var(--q-attention); background: var(--q-attention-bg) }
 .q-status[data-tone="review"] { color: var(--q-review); background: var(--q-review-bg) }
 .q-status[data-tone="negative"] { color: var(--q-negative); background: var(--q-negative-bg) }
-.q-money { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: var(--q-emphasis-weight); letter-spacing: -.055em }
+.q-money { white-space: nowrap; font-variant-numeric: tabular-nums; font-family: var(--q-display-font); font-weight: 700; letter-spacing: 0 }
+.q-display { font-family: var(--q-display-font); font-weight: 700; letter-spacing: .01em; line-height: 1.05 }
 .q-shape { display: inline-block; width: 3rem; aspect-ratio: 1; flex: none; background: currentColor; pointer-events: none }
 .q-shape[data-shape="pebble"] { border-radius: 69% 31% 47% 53% / 48% 36% 64% 52%; transform: rotate(-16deg) }
 .q-shape[data-shape="arch"] { border-radius: 70% 70% 12% 12% / 78% 78% 12% 12%; transform: rotate(17deg) }
@@ -121,8 +132,8 @@
 .q-payment-icon { width:34px; height:34px; border-radius:50%; display:inline-grid; place-items:center; background:#ffffff8c; flex:none }
 .q-payment-icon svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
 .q-payment-banner h3 { font-size:clamp(21px,2.8vw,32px); font-weight:500; line-height:1.35; letter-spacing:-.035em; margin:0 }
-.q-payment-amount { margin:3px 0; font-size:clamp(42px,5vw,66px); font-weight:600; letter-spacing:-.065em; line-height:1.18 }
-.q-payment-amount small { font-size:.48em; font-weight:400; letter-spacing:0 }
+.q-payment-amount { margin:3px 0; font:700 clamp(42px,5vw,66px)/1.1 var(--q-display-font); letter-spacing:0 }
+.q-payment-amount small { font-size:.48em; letter-spacing:0 }
 .q-payment-body { padding:20px 28px 24px; }
 .q-payment-body p { margin:0 0 14px; font-size:14px; line-height:1.65 }
 .q-budget-split { margin:16px 0; }
