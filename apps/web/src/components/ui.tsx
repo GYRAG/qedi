@@ -1,0 +1,260 @@
+// Building blocks on top of the design system (docs/design-system/qedi-system.css): q-button,
+// q-status, q-shape, q-dialog and q-money, plus the app's own loading helpers.
+
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+import { ICONS, type IconName, type ShapeName } from "../icons";
+import { t } from "../strings";
+import type { StatusView, Tone } from "../view";
+
+/** Loads data, reloads whenever `tick` changes, keeps the last good value while reloading. */
+export function useLoad<T>(load: () => Promise<T>, tick: number) {
+  const [data, setData] = useState<T | undefined>(undefined);
+  const [error, setError] = useState<string | undefined>(undefined);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+
+  useEffect(() => {
+    let live = true;
+    loadRef.current().then(
+      (value) => {
+        if (!live) return;
+        setData(value);
+        setError(undefined);
+      },
+      (err: unknown) => live && setError(err instanceof Error ? err.message : String(err)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [tick]);
+
+  return { data, error };
+}
+
+/** Runs one action at a time and keeps its error. */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>(undefined);
+  const run = useCallback(async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      return await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      return undefined;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  return { busy, error, run };
+}
+
+/** The current time, updated every `ms`, for countdowns. */
+export function useNow(ms = 1_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(timer);
+  }, [ms]);
+  return now;
+}
+
+export function Icon({ name, size }: { name: IconName; size?: "sm" | "lg" }) {
+  return (
+    <svg className={size ? `icon icon-${size}` : "icon"} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+export function Shape({ shape, className, style }: { shape: ShapeName; className?: string; style?: CSSProperties }) {
+  return <i className={className ? `q-shape ${className}` : "q-shape"} data-shape={shape} aria-hidden="true" style={style} />;
+}
+
+/** An icon on an irregular coloured shape: merchants, categories, rule lines. */
+export function Glyph({ icon, shape, color, label }: { icon?: IconName; shape: ShapeName; color: string; label?: string }) {
+  return (
+    <span className="glyph" style={{ "--glyph": color } as CSSProperties}>
+      <Shape shape={shape} />
+      {icon ? <Icon name={icon} /> : <b aria-hidden="true">{label}</b>}
+    </span>
+  );
+}
+
+export function Chip({ tone = "neutral", icon, children }: { tone?: Tone; icon?: IconName; children: ReactNode }) {
+  return (
+    <span className="q-status" data-tone={tone === "neutral" ? undefined : tone}>
+      {icon && <Icon name={icon} size="sm" />}
+      {children}
+    </span>
+  );
+}
+
+/** A payment state: always an icon and a written label, never colour alone. */
+export function Status({ status }: { status: StatusView }) {
+  return (
+    <Chip tone={status.tone} icon={status.icon}>
+      {status.label}
+    </Chip>
+  );
+}
+
+/** Money in the display face. The amount is already formatted by gel(). */
+export function Money({ children, className }: { children: string; className?: string }) {
+  return <span className={className ? `q-money ${className}` : "q-money"}>{children}</span>;
+}
+
+type ButtonTone = "ink" | "action" | "quiet" | "danger";
+
+export function Button({
+  tone = "ink",
+  busy,
+  icon,
+  children,
+  className,
+  ...rest
+}: { tone?: ButtonTone; busy?: boolean; icon?: IconName } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={className ? `q-button ${className}` : "q-button"}
+      data-tone={tone === "ink" ? undefined : tone}
+      disabled={busy || rest.disabled}
+      aria-busy={busy || undefined}
+      {...rest}
+    >
+      {icon && <Icon name={icon} />}
+      {children}
+    </button>
+  );
+}
+
+/**
+ * A modal dialog (q-dialog). It opens when mounted; Escape, the close button or a click on the
+ * backdrop closes it and calls onClose, so the parent can unmount it.
+ */
+export function Dialog({
+  title,
+  label,
+  onClose,
+  className,
+  children,
+}: {
+  title?: string;
+  /** Accessible name when the dialog shows no title of its own. */
+  label?: string;
+  onClose: () => void;
+  className?: string;
+  children: (close: () => void) => ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+  const close = useCallback(() => ref.current?.close(), []);
+
+  return (
+    <dialog
+      ref={ref}
+      className={className ? `q-dialog ${className}` : "q-dialog"}
+      aria-label={title ?? label}
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
+      <button type="button" className="close" aria-label={t.close} onClick={close}>
+        <Icon name="cross" />
+      </button>
+      {title && <h2 className="dialog-title">{title}</h2>}
+      {children(close)}
+    </dialog>
+  );
+}
+
+export function Facts({ rows }: { rows: { label: string; value: ReactNode }[] }) {
+  return (
+    <dl className="facts">
+      {rows.map((row) => (
+        <div key={row.label}>
+          <dt>{row.label}</dt>
+          <dd>{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function Notice({ tone = "neutral", icon, children }: { tone?: Tone; icon?: IconName; children: ReactNode }) {
+  return (
+    <div className="notice q-rise" data-tone={tone} role="status">
+      {icon && <Icon name={icon} />}
+      <div>{children}</div>
+    </div>
+  );
+}
+
+export function ErrorText({ error }: { error?: string }) {
+  return error ? (
+    <p className="q-error error" role="alert">
+      {t.error(error)}
+    </p>
+  ) : null;
+}
+
+export function Loading() {
+  return <p className="loading">{t.loading}</p>;
+}
+
+export function Empty({ shape, color, children }: { shape: ShapeName; color: string; children: ReactNode }) {
+  return (
+    <div className="empty">
+      <Shape shape={shape} className="q-pop" style={{ color }} />
+      <p>{children}</p>
+    </div>
+  );
+}
+
+/** An inline "are you sure?" step: shows the warning and two buttons in place of the trigger. */
+export function Confirm({
+  trigger,
+  warning,
+  confirmLabel,
+  onConfirm,
+  busy,
+}: {
+  trigger: string;
+  warning: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  busy?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <Button tone="quiet" onClick={() => setOpen(true)}>
+        {trigger}
+      </Button>
+    );
+  }
+  return (
+    <div className="confirm q-rise">
+      <p>{warning}</p>
+      <div className="row-actions">
+        <Button
+          tone="danger"
+          busy={busy}
+          onClick={() => {
+            onConfirm();
+            setOpen(false);
+          }}
+        >
+          {confirmLabel}
+        </Button>
+        <Button tone="quiet" onClick={() => setOpen(false)}>
+          {t.cancel}
+        </Button>
+      </div>
+    </div>
+  );
+}
