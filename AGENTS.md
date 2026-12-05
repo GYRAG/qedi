@@ -116,7 +116,7 @@ No new charge without a valid, current authorization, a uniquely bound cart and 
 | Bank layer | 4000 | `/api/*` for the web app, `/mcp` for agents, `/tbc/callback`, `/shop-events` |
 | Shop A, B, C | 4101, 4102, 4103 | `/mcp` for the bank layer, `/admin/*` for demo buttons |
 | Demo agent | 4200 | `/identity`, `/key`, `/chat` |
-| Mock TBC | 4300 | Same paths as TBC: `/v1/tpay/*`. `POST /admin/next` sets the next outcome: `ok`, `decline`, `drop` (charge happens, response lost), `duplicate_callback` |
+| Mock TBC | 4300 | Same paths as TBC: `/v1/tpay/*`. `POST /admin/next` sets the next outcome: `ok`, `decline`, `drop` (charge happens, response lost), `duplicate_callback`. Holds on `tbc_account` funding go to the account simulator on the same port, under `/account-sim/*` (not a TBC API) |
 
 Ports and service URLs are constants in `packages/shared`, not env vars. The web app reaches the bank and the agent through Vite's dev proxy (`/api` → `:4000`, `/agent` → `:4200`), so no service needs CORS and passkeys see a single origin, `http://localhost:5173`.
 
@@ -149,6 +149,7 @@ interface Rule {
   customer_id: string;                 // "cus_demo"
   funding:
     | { kind: "tbc_saved_card"; rec_id: string; masked: string }
+    | { kind: "tbc_account"; account_id: string; masked: string }   // direct account payment: a linked account, no card
     | { kind: "solana_allowance"; owner: string; mint: string };   // optional rail
   total_budget_tetri?: Tetri;
   period?: { kind: "week" | "month"; budget_tetri: Tetri };

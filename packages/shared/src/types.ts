@@ -14,6 +14,7 @@ export interface Rule {
   customer_id: string;                 // "cus_demo"
   funding:
     | { kind: "tbc_saved_card"; rec_id: string; masked: string }
+    | { kind: "tbc_account"; account_id: string; masked: string }   // direct account payment: a linked account, no card
     | { kind: "solana_allowance"; owner: string; mint: string };   // optional rail
   total_budget_tetri?: Tetri;
   period?: { kind: "week" | "month"; budget_tetri: Tetri };
