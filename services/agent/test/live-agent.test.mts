@@ -255,16 +255,19 @@ test('configured model id is sent; the refusal fallback beta can be left out', a
 test('live client: official host only, preflight on the configured model, API errors without the key', async t => {
   // MOCK: intercepted HTTP. Real: api.anthropic.com. The key below is a made-up test string.
   const fakeKey = 'sk-ant-TEST-not-a-real-key';
-  const seen: { method: string; url: string; body: any }[] = [];
+  const seen: { method: string; url: string; body: any; headers: Headers }[] = [];
   let next: () => Response = () => new Response('{}');
   const json = (status: number, body: unknown) => () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   const intercept = (async (url: any, init: any) => {
-    seen.push({ method: init?.method ?? 'GET', url: String(url), body: init?.body ? JSON.parse(String(init.body)) : null });
+    seen.push({ method: init?.method ?? 'GET', url: String(url), body: init?.body ? JSON.parse(String(init.body)) : null,
+      headers: new Headers(init?.headers) });
     return next();
   }) as typeof fetch;
-  const previous = process.env.ANTHROPIC_BASE_URL;
-  process.env.ANTHROPIC_BASE_URL = 'http://127.0.0.1:9';            // must be ignored
-  t.after(() => { if (previous === undefined) delete process.env.ANTHROPIC_BASE_URL; else process.env.ANTHROPIC_BASE_URL = previous; });
+  // Both must be ignored: another base URL, and another credential lying in the environment.
+  const ambient = { ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', ANTHROPIC_AUTH_TOKEN: 'ambient-token-must-not-be-sent' };
+  const previous = Object.fromEntries(Object.keys(ambient).map(name => [name, process.env[name]]));
+  Object.assign(process.env, ambient);
+  t.after(() => { for (const [name, value] of Object.entries(previous)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; } });
   const live = await createLiveClaude(fakeKey, { model: 'claude-test-model', fetch: intercept, max_retries: 0 });
   assert.equal(live.requested, 'claude-test-model');
 
@@ -292,4 +295,5 @@ test('live client: official host only, preflight on the configured model, API er
   assert.equal(live.describeError(offline).code, 'ANTHROPIC_NETWORK');
   assert.equal(live.describeError(new Error('other')).code, 'MODEL_CALL_FAILED');
   assert.ok(seen.every(s => s.url.startsWith('https://api.anthropic.com/')));
+  assert.ok(seen.every(s => s.headers.get('x-api-key') === fakeKey && s.headers.get('authorization') === null));
 });
