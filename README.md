@@ -8,7 +8,7 @@ Qedi gives the customer control over that decision. The agent can search and cha
 
 **Project stage:** Hackathon design. The diagrams describe the intended system. Provider sandbox access and live integration results still need confirmation.
 
-[Detailed design](./PLAN.md) · [Team plan in Georgian](./TEAM_PLAN.md)
+[Detailed design](./PLAN.md) · [UI design guide and offline kit](./docs/design-system/README.md) · [Team plan in Georgian](./TEAM_PLAN.md)
 
 ## From shopping request to payment
 

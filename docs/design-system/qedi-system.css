@@ -1,0 +1,128 @@
+/* Qedi design system. Load next to NotoSansGeorgian.ttf. */
+@font-face {
+  font-family: "Qedi Sans";
+  src: url("./NotoSansGeorgian.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --q-paper: #f8f8f3;
+  --q-surface: #ffffff;
+  --q-ink: #191a24;
+  --q-muted: #5b5c65;
+  --q-line: #d9dad3;
+  --q-cobalt: #3737d7;
+  --q-lime: #dcfa76;
+  --q-peach: #ffbdad;
+  --q-lilac: #c4b6ff;
+  --q-positive: #24563b;
+  --q-positive-bg: #deefde;
+  --q-attention: #754020;
+  --q-attention-bg: #ffe8d5;
+  --q-review: #4f3984;
+  --q-review-bg: #ece6ff;
+  --q-negative: #902d32;
+  --q-negative-bg: #fce2df;
+  --q-neutral-bg: #ebebe5;
+  --q-font: "Qedi Sans", "Segoe UI", sans-serif;
+  --q-mono: ui-monospace, Consolas, monospace;
+  --q-body-weight: 400;
+  --q-control-weight: 500;
+  --q-emphasis-weight: 600;
+  --q-caption: .8125rem;
+  --q-body: 1rem;
+  --q-title: clamp(1.5rem, 2.7vw, 2.125rem);
+  --q-display: clamp(2.6rem, 6vw, 5rem);
+  --q-space-1: 4px;
+  --q-space-2: 8px;
+  --q-space-3: 12px;
+  --q-space-4: 16px;
+  --q-space-6: 24px;
+  --q-space-8: 32px;
+  --q-space-12: 48px;
+  --q-space-16: 64px;
+  --q-radius-input: 12px;
+  --q-radius-panel: 24px;
+  --q-radius-feature: 24px 76px 24px 24px;
+  --q-radius-pill: 999px;
+  --q-hit: 44px;
+  --q-fast: 140ms;
+  --q-ease: cubic-bezier(.2,.7,.3,1);
+}
+.q-surface {
+  color: var(--q-ink); background: var(--q-paper); font: var(--q-body-weight) var(--q-body)/1.55 var(--q-font);
+  font-variant-numeric: tabular-nums;
+}
+.q-button {
+  min-height: var(--q-hit); display: inline-flex; align-items: center; justify-content: center; gap: var(--q-space-2);
+  padding: 9px 20px; border: 1px solid transparent; border-radius: var(--q-radius-pill);
+  font: var(--q-control-weight) .875rem/1.5 var(--q-font); cursor: pointer;
+  color: white; background: var(--q-ink); transition: background var(--q-fast) var(--q-ease), transform var(--q-fast) var(--q-ease);
+}
+.q-button[data-tone="action"] { background: var(--q-cobalt) }
+.q-button[data-tone="quiet"] { background: transparent; color: var(--q-ink); border-color: #8a8a91 }
+.q-button[data-tone="danger"] { color: var(--q-negative); background: var(--q-negative-bg) }
+.q-button:hover:enabled { filter: brightness(.92) }
+.q-button:active:enabled { transform: translateY(1px) }
+.q-button:disabled { background: var(--q-neutral-bg); color: var(--q-muted); cursor: default }
+:where(.q-surface) :focus-visible { outline: 3px solid var(--q-cobalt); outline-offset: 3px; box-shadow: 0 0 0 3px white }
+.q-field { display: grid; gap: 6px; font-size: .875rem }
+.q-input { width: 100%; min-height: var(--q-hit); border-radius: var(--q-radius-input); border: 1px solid #85868e; padding: 9px 14px; color: var(--q-ink); background: white; font: 400 1rem var(--q-font) }
+.q-input[aria-invalid="true"] { border-color: var(--q-negative) }
+.q-hint { font-size: var(--q-caption); color: var(--q-muted) }
+.q-error { font-size: var(--q-caption); color: var(--q-negative) }
+.q-status { display: inline-flex; align-items: center; gap: 6px; border-radius: var(--q-radius-pill); padding: 4px 10px; font: 500 .8125rem/1.4 var(--q-font); color: var(--q-muted); background: var(--q-neutral-bg) }
+.q-status[data-tone="positive"] { color: var(--q-positive); background: var(--q-positive-bg) }
+.q-status[data-tone="attention"] { color: var(--q-attention); background: var(--q-attention-bg) }
+.q-status[data-tone="review"] { color: var(--q-review); background: var(--q-review-bg) }
+.q-status[data-tone="negative"] { color: var(--q-negative); background: var(--q-negative-bg) }
+.q-money { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: var(--q-emphasis-weight); letter-spacing: -.055em }
+.q-shape { display: inline-block; width: 3rem; aspect-ratio: 1; flex: none; background: currentColor; pointer-events: none }
+.q-shape[data-shape="pebble"] { border-radius: 69% 31% 47% 53% / 48% 36% 64% 52%; transform: rotate(-16deg) }
+.q-shape[data-shape="arch"] { border-radius: 70% 70% 12% 12% / 78% 78% 12% 12%; transform: rotate(17deg) }
+.q-shape[data-shape="ticket"] { border-radius: 14%; mask: radial-gradient(circle at 0 55%,transparent 15%,black 15.6%) left / 51% 100% no-repeat,radial-gradient(circle at 100% 55%,transparent 15%,black 15.6%) right / 51% 100% no-repeat; transform:rotate(-10deg) }
+.q-shape[data-shape="stamp"] { clip-path: polygon(50% 0,60% 12%,74% 5%,78% 20%,94% 20%,90% 36%,100% 45%,87% 55%,96% 68%,81% 73%,82% 89%,66% 85%,58% 100%,48% 88%,36% 97%,30% 82%,16% 85%,15% 68%,1% 65%,10% 51%,0 40%,15% 33%,10% 18%,27% 19%,29% 4%,42% 13%) }
+.q-shape[data-shape="petal"] { mask: radial-gradient(ellipse 26% 42% at 49% 30%,#000 98%,transparent),radial-gradient(ellipse 43% 26% at 68% 48%,#000 98%,transparent),radial-gradient(ellipse 28% 45% at 51% 68%,#000 98%,transparent),radial-gradient(ellipse 45% 28% at 33% 51%,#000 98%,transparent); transform: rotate(32deg) }
+.q-shape[data-shape="ripple"] { border-radius:60% 60% 12% 12%; mask:radial-gradient(ellipse 76% 98% at 50% 100%,transparent 0 23%,#000 24% 39%,transparent 40% 52%,#000 53% 68%,transparent 69% 81%,#000 82% 98%,transparent 99%); transform:rotate(-14deg) }
+.q-dialog { width: min(440px,calc(100% - 32px)); max-height: 85dvh; padding: 26px; border: 0; border-radius: var(--q-radius-panel); color: var(--q-ink); background: var(--q-paper); font-family: var(--q-font) }
+.q-dialog::backdrop { background: #191a2480 }
+@media (prefers-reduced-motion: reduce) { .q-button { transition: none } .q-button:active:enabled { transform:none } }
+/* Payment specimens. Use a visible label with each status icon. */
+.q-payment { overflow:hidden; border-radius:24px 50px 24px 24px; background:var(--q-surface); min-width:0 }
+.q-payment-banner { isolation:isolate; overflow:hidden; position:relative; background:var(--state-fill,var(--q-lilac)); color:var(--q-ink); padding:24px 28px; }
+.q-payment-banner > :not(.q-shape) { position:relative; z-index:1 }
+.q-payment-banner .q-shape { position:absolute; width:165px; right:-35px; bottom:-48px; color:#191a241c; transform:rotate(-24deg) }
+.q-payment-byline { display:flex; align-items:center; gap:10px; font-size:14px; margin-bottom:14px }
+.q-payment-icon { width:34px; height:34px; border-radius:50%; display:inline-grid; place-items:center; background:#ffffff8c; flex:none }
+.q-payment-icon svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+.q-payment-banner h3 { font-size:clamp(21px,2.8vw,32px); font-weight:500; line-height:1.35; letter-spacing:-.035em; margin:0 }
+.q-payment-amount { margin:3px 0; font-size:clamp(42px,5vw,66px); font-weight:600; letter-spacing:-.065em; line-height:1.18 }
+.q-payment-amount small { font-size:.48em; font-weight:400; letter-spacing:0 }
+.q-payment-body { padding:20px 28px 24px; }
+.q-payment-body p { margin:0 0 14px; font-size:14px; line-height:1.65 }
+.q-budget-split { margin:16px 0; }
+.q-budget-track { height:8px; border-radius:8px; display:flex; overflow:hidden; gap:2px; background:white }
+.q-budget-track [data-part="available"],.q-budget-key [data-part="available"]:before { background:var(--q-cobalt) }
+.q-budget-track [data-part="held"],.q-budget-key [data-part="held"]:before { background:#ab94ed }
+.q-budget-track [data-part="spent"],.q-budget-key [data-part="spent"]:before { background:#666778 }
+.q-budget-key { margin:10px 0 0; display:flex; flex-wrap:wrap; gap:7px 17px; color:var(--q-muted); font-size:12px }
+.q-budget-key span:before { content:""; display:inline-block; width:8px; height:8px; border-radius:3px; margin-right:5px }
+.q-disclosure { border-top:1px solid var(--q-line); padding:0 }
+.q-disclosure summary { cursor:pointer; min-height:44px; display:flex; gap:10px; align-items:center; justify-content:space-between; font-size:14px; list-style:none }
+.q-disclosure summary::-webkit-details-marker { display:none }
+.q-disclosure summary:after { content:"+"; font:20px/1 var(--q-font); color:var(--q-muted) }
+.q-disclosure[open] summary:after { content:"−" }
+.q-disclosure dl { font-size:13px; margin:0 0 12px }
+.q-disclosure dl div { display:flex; justify-content:space-between; gap:8px; padding:5px 0 }
+.q-payment-events { list-style:none; padding:0 0 7px 7px; margin:0; font-size:13px }
+.q-payment-events li { position:relative; padding:0 0 12px 15px; border-left:1px solid var(--q-line) }
+.q-payment-events li:last-child { border-color:transparent }
+.q-payment-events li:before { content:""; position:absolute; left:-4px; top:6px; width:7px; height:7px; border-radius:50%; background:#84858c }
+.q-payment-events li:last-child:before { background:var(--q-cobalt) }
+.q-payment-events time { color:var(--q-muted); margin-right:12px }
+.q-evidence { background:var(--q-review-bg); border-radius:14px; padding:14px; font-size:13px; margin:12px 0 }
+.q-evidence h4 { font-size:15px; margin:0 0 6px }.q-evidence p { margin-bottom:8px }
+.q-payment-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 }
+@media(max-width:600px){.q-payment-body,.q-payment-banner{padding:18px}.q-payment-banner .q-shape{width:120px}.q-budget-key{gap:5px 9px}}
+
+.q-demo-label{margin-inline-start:auto;font-size:12px;color:var(--q-muted)} #state-feedback:not(:empty){padding:10px 12px;margin:0 0 12px;background:var(--q-neutral-bg);border-radius:12px;font-size:13px}
