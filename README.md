@@ -6,13 +6,25 @@ A customer gives an assistant permission to buy groceries for up to **100 GEL pe
 
 Qedi gives the customer control over that decision. The agent can search and change its plan. A separate service checks the exact basket before any payment request reaches the provider. The customer can approve one exception or revoke the agent’s permission.
 
-**Project stage:** Hackathon build. The bank core, the TBC adapter and its simulator, the shopping agent, three shops and the customer app run locally. Everything pays on the simulator. TBC sandbox access, passkeys, Solana seals and disputes are still to come: see [Real vs mock](#real-vs-mock).
+**Selected hackathon flow:** saved card → spending rule → shopping agent → hold → simulated delivery/capture or cancellation. Account payments (#21/#22) are parked. The current catalog is **104.00 GEL at A, 93.20 GEL at B including 5.00 delivery**. The 96 GEL/free-delivery story above is an open product proposal, not an implemented delivery-slot tool. See the [integration recipe and evidence](./docs/integration/README.md).
 
 [Detailed design](./PLAN.md) · [UI design guide and offline kit](./docs/design-system/README.md) · [Team plan in Georgian](./TEAM_PLAN.md)
 
 ## Run it
 
 You need Node 22 or later.
+
+For a clean Windows rehearsal with free ports and no API key:
+
+```powershell
+npm ci
+npm run keys
+npm run demo -- --fixture --demo-confirmation
+```
+
+Open the printed `urls.web`. This imports the normal bank, shop and agent entry points; it does not inject a different Rail. `TbcRail` reaches the HTTP simulator. The launcher refuses an existing database, so repeat from a fresh clone. The rule and shopping scripts are explicitly labeled fixtures. For a live Claude journey use `npm run demo -- --demo-confirmation --env-file C:\private\.env` instead; only `ANTHROPIC_API_KEY` is read into server memory (existing environment wins). Missing credentials stop startup clearly. Payments remain simulated.
+
+The usual fixed-port developer startup is also supported:
 
 ```bash
 npm install
@@ -32,7 +44,7 @@ npm run dev
 | Demo agent | :4200 |
 | TBC simulator | :4300 |
 
-**Customer app modes.** The app runs on demo data in the browser by default. To use the bank and the agent, copy `.env.example` to `.env` and set `VITE_QEDI_API=live`.
+**Customer app modes.** The default talks to the bank and agent. `VITE_QEDI_API=mock` explicitly opts into the old in-browser UI preview. It is not end-to-end payment evidence. For fixed-port offline development set `AGENT_MODE=fixture`, `QEDI_DEMO_CONFIRMATION=1` and `TBC_MODE=mock` in local `.env`.
 
 **The model.** The shopping agent and the rule converter call Claude. Put `ANTHROPIC_API_KEY` in `.env`. AGENTS.md also allows `ant auth login`, but both parts currently refuse to start a call without the key in the environment. Without it the agent answers with an error, and everything else still runs.
 
@@ -104,9 +116,11 @@ flowchart TD
     Result -->|Uncertain| Wait["Check the original request before retrying"]
 ```
 
-**Solana’s role.** Gari publishes a fingerprint of the signed receipt, or a batch of receipts, on Devnet. During a dispute, the agent can ask whether a presented receipt matches that record. Changing an item while keeping its price changes the fingerprint. Physical delivery still requires delivery evidence. Personal details and basket contents stay off-chain.
+**Solana’s planned role.** A future sealer publishes a fingerprint of signed receipts. This integration verifies Ed25519 signatures and payment/cart bindings locally, in Node and browser WebCrypto. It does not run a Rust receipt service, write a seal, or contact Solana. The verify endpoint reports `seal: "pending"`, with empty root/transaction fields. Physical delivery is simulated separately.
 
-## What the demo must prove
+## Product goals beyond the current integration
+
+These are intended scenarios, not claims that every row is implemented. The [integration report](./docs/integration/README.md) lists the exercised saved-card scenarios and exact counts.
 
 | Scenario | Observable result |
 | --- | --- |
@@ -138,14 +152,15 @@ Every mock is marked in the code as `// MOCK: <what's fake>. Real: <what it woul
 
 | Part | In the demo | Real counterpart | Marked in |
 | --- | --- | --- | --- |
-| TBC Checkout | A local simulator on :4300 that holds no credentials and moves no money. On `main` the bank still pays through the in-process `mockRail`. Payments through the simulator come with [#19](https://github.com/GYRAG/qedi/pull/19). | TBC Checkout, sandbox first (`TBC_MODE=sandbox`) | `services/bank/src/rails/tbc-simulator.ts`, `mock-tbc.ts`, `ports.ts` |
-| Saved card | One fake card the simulator knows | The `recId` TBC returns after the customer saves a card on TBC's page | `tbc-simulator.ts`, `services/bank/src/ai/rule-draft.ts` |
+| TBC Checkout | Normal startup uses #19's `TbcRail` and the HTTP simulator. No real money. | TBC Checkout, sandbox first (`TBC_MODE=sandbox`) | `services/bank/src/rails/tbc-simulator.ts`, `mock-tbc.ts` |
+| Saved card | A labeled link button persists one fake card; no card-entry page opens. Linking grants no rule/key. | TBC-hosted card linking and server-stored recId | `services/bank/src/hackathon.ts`, `tbc-simulator.ts` |
 | Shops and catalogs | Three fictional Georgian shops from one codebase | Merchants' own MCP servers | `services/shops/src/` |
 | Delivery | Demo buttons on each shop send delivery events | The courier's status feed | `services/shops/src/shop.ts` |
-| Passkeys | The bank doesn't verify assertions yet, and the customer app falls back to a confirm button while the bank has no WebAuthn routes ([#23](https://github.com/GYRAG/qedi/pull/23), open) | WebAuthn verified against the grant the customer saw ([#11](https://github.com/GYRAG/qedi/issues/11)) | `services/bank/src/bank.ts` |
+| Passkeys | #30 verifies registered WebAuthn credentials. `--demo-confirmation` explicitly selects the labeled button fallback only before any passkey is registered. No real authenticator is claimed by that rehearsal. | Customer-authenticated bank enrollment and WebAuthn grant confirmation | `services/bank/src/passkeys.ts`, `hackathon.ts`, `apps/web/src/api/live.ts` |
 | Customer login | One demo customer, `cus_demo`, with no login screen | The bank's own sign-in, or TBC ID (stretch) | — |
 | Customer app in mock mode | `VITE_QEDI_API=mock` runs the bank and the agent in browser memory: rule drafts, a keyword dispute agent, the receipt check | The bank layer and the agent, with `VITE_QEDI_API=live` | `apps/web/src/api/mock.ts` |
 | Smoke-test setup | Fixture customer, card and key | Real card linking and the customer's consent | `integration/smoke/` |
+| Offline model | Exact rehearsal rule plus scripted weekly basket, using real MCP calls and catalog prices | Existing live Claude adapters | `services/agent/src/fixture-model.ts`, `services/bank/src/ai/fixture-rule.ts` |
 | Solana seals | Not built yet. Only the devnet keypair exists. | Receipts sealed on devnet once a minute | — |
 | Disputes | Not built in the bank yet. The customer app's mock shows the flow. | The dispute agent recommends, and an analyst confirms | — |
 | Money | Simulator and sandbox only | — | — |
@@ -156,7 +171,7 @@ Every mock is marked in the code as `// MOCK: <what's fake>. Real: <what it woul
 | --- | --- | --- |
 | Payments | TBC simulator, later the TBC sandbox. The platform is the merchant of record. | TBC Checkout in production. The platform pays out shops, or split payments are used. |
 | Customer | One customer, no login, one rule, one key and one card | Bank sign-in, several rules, agents and cards per customer, with limits across keys |
-| Confirmations | Confirm button, or a passkey the bank doesn't verify yet | Passkeys verified per grant, on single-use challenges |
+| Confirmations | Explicit demo button, or #30's verified passkeys. First registration still lacks bank login. | Authenticated enrollment; passkeys per grant; separate bank SCA when required |
 | Keys | Dev keypairs in `.keys/` | Keys in an HSM or KMS, with rotation for shops and the bank |
 | Database | SQLite, one writer | Postgres with row-level locks per key |
 | Shops | Three fictional shops. The bank can flag a shop, and the shop-data filter ([#14](https://github.com/GYRAG/qedi/pull/14)) will. | Merchant onboarding, verified shop keys, continuous filtering |

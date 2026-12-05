@@ -3,10 +3,12 @@ import { createBank, type BankDeps } from "./bank";
 import { registerMcp } from "./mcp";
 import { BankError } from "./ports";
 import { tbcCallback } from "./rails/callback";
+import { registerHackathon } from './hackathon';
 
 export function buildApp(deps: BankDeps) {
   const bank = createBank(deps);
   const app = Fastify();
+  registerHackathon(app, bank, deps);
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof BankError) return reply.code(err.status).send({ error: { code: err.code, message: err.message } });

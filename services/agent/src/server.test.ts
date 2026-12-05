@@ -15,6 +15,23 @@ const use = (id: string, name: string, input: Record<string, unknown>): ModelRep
   ({ stop_reason: "tool_use", content: [{ type: "tool_use", id, name, input }] });
 const end: ModelReply = { stop_reason: "end_turn", content: [{ type: "text", text: "ok" }] };
 
+test('same browser request_id replays the task without another model or bank call; changed text conflicts',async()=>{
+  let modelCalls=0; let connects=0;
+  const app=buildAgentApp({agent_id:'agent_demo',publicKeyB64u:'x',privateKey:agentKey},{
+    model:async()=>{modelCalls++;return end;},
+    connect:async()=>{connects++;return {listTools:async()=>[],call:async()=>({ok:true,data:{}}),close:async()=>{}};},
+  });
+  try {
+    await app.inject({method:'POST',url:'/key',payload:{key_id:'key_1',secret:'agk_test'}});
+    const request={method:'POST' as const,url:'/chat',payload:{message:'იყიდე რძე',request_id:'same-task'}};
+    const first=await app.inject(request); const retry=await app.inject(request);
+    assert.equal(first.statusCode,200); assert.equal(retry.body,first.body);
+    assert.deepEqual([modelCalls,connects],[1,1]);
+    const conflict=await app.inject({...request,payload:{...request.payload,message:'სხვა დავალება'}});
+    assert.equal(conflict.statusCode,409); assert.equal(conflict.json().error.code,'TASK_CONFLICT');
+  } finally {await app.close();}
+});
+
 test("/chat/reset keeps an unknown payment open: the agent can't pay again until the bank resolves it", async () => {
   const calls: string[] = [];
   let carts = 0;

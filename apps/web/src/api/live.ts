@@ -1,3 +1,4 @@
+import { verifyBrowserReceipt } from '../receipt';
 // Live client: talks to the bank layer (/api → :4000) and the demo agent (/agent → :4200)
 // through Vite's dev proxy, so the browser sees a single origin.
 
@@ -45,7 +46,9 @@ export const passkeyRegistered = (): boolean => localStorage.getItem(PASSKEY_FLA
 
 async function ensurePasskey(): Promise<void> {
   if (passkeyRegistered()) return;
-  const optionsJSON = await post<PublicKeyCredentialCreationOptionsJSON>("/api/webauthn/register/options");
+  let optionsJSON: PublicKeyCredentialCreationOptionsJSON;
+  try { optionsJSON = await post<PublicKeyCredentialCreationOptionsJSON>("/api/webauthn/register/options"); }
+  catch(e) { if(e instanceof ApiError && e.code==='PASSKEY_EXISTS'){localStorage.setItem(PASSKEY_FLAG,'1');return;} throw e; }
   const response = await startRegistration({ optionsJSON });
   await post("/api/webauthn/register/verify", response);
   localStorage.setItem(PASSKEY_FLAG, "1");
@@ -62,7 +65,9 @@ export const liveApi: QediApi = {
   agentIdentity: () => get("/agent/identity"),
   async confirmWithPasskey(purpose, hash) {
     await ensurePasskey();
-    const optionsJSON = await post<PublicKeyCredentialRequestOptionsJSON>("/api/webauthn/sign/options", { purpose, hash });
+    let optionsJSON: PublicKeyCredentialRequestOptionsJSON;
+    try { optionsJSON = await post<PublicKeyCredentialRequestOptionsJSON>("/api/webauthn/sign/options", { purpose, hash }); }
+    catch(e) { if(!(e instanceof ApiError) || e.code!=='NO_PASSKEY')throw e;localStorage.removeItem(PASSKEY_FLAG);await ensurePasskey();optionsJSON=await post<PublicKeyCredentialRequestOptionsJSON>("/api/webauthn/sign/options",{purpose,hash}); }
     return startAuthentication({ optionsJSON });
   },
   createRule: (body) => post("/api/rules", body),
@@ -70,8 +75,8 @@ export const liveApi: QediApi = {
   listRules: () => get("/api/rules"),
   revokeKey: (keyId) => post(`/api/keys/${encodeURIComponent(keyId)}/revoke`),
 
-  async chat(message, onEvent, signal) {
-    const res = await fetch("/agent/chat", jsonInit("POST", { message }, signal));
+  async chat(message, onEvent, signal, requestId) {
+    const res = await fetch("/agent/chat", jsonInit("POST", { message, request_id: requestId }, signal));
     // Errors before the stream starts (NO_KEY, BUSY, EMPTY_MESSAGE) come back as plain JSON.
     if (!res.ok || !res.body) throw errorOf(res, await res.json().catch(() => null), "POST /agent/chat");
     await readEvents(res.body, (event) => {
@@ -86,7 +91,10 @@ export const liveApi: QediApi = {
   listPayments: () => get("/api/payments"),
   cancelHold: (paymentId) => post(`/api/payments/${encodeURIComponent(paymentId)}/cancel`),
   fileDispute: (body) => post("/api/disputes", body),
-  verifyReceipt: (receiptId) => get(`/api/receipts/${encodeURIComponent(receiptId)}/verify`),
+  async verifyReceipt(receiptId) {
+    const v = await get<import('./types').SealCheck>(`/api/receipts/${encodeURIComponent(receiptId)}/verify`);
+    return {...v,browser_valid:await verifyBrowserReceipt(v,await liveApi.listPayments())};
+  },
 
   watchEvents(onEvent, onConnection) {
     // EventSource reconnects by itself; the bank then replays its recent events, so the console drops repeats by id.

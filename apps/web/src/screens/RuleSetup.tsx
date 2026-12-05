@@ -150,8 +150,7 @@ export function RuleSetup({
           <Notice tone="positive" icon="check">
             {t.setup.issued}
           </Notice>
-          <p className="q-hint">{t.setup.secretOnce}</p>
-          <code className="secret">{step.secret}</code>
+          {step.handoff === "failed" && <><p className="q-hint">{t.setup.secretOnce}</p><code className="secret">{step.secret}</code></>}
           <p className="handoff" data-state={step.handoff} role="status">
             {t.setup.handoff[step.handoff]}
           </p>

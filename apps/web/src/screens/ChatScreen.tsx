@@ -25,15 +25,15 @@ function chatError(err: unknown): string {
   return errorText(err);
 }
 
-async function send(message: string, onDecision: () => void) {
+async function send(message: string, onDecision: () => void, requestId: string = crypto.randomUUID()) {
   const id = nextId++;
   const update = (change: (turn: ChatTurn) => ChatTurn) => setTurns((list) => list.map((turn) => (turn.id === id ? change(turn) : turn)));
-  setTurns((list) => [...list, { id, message, items: [], state: "running" }]);
+  setTurns((list) => [...list, { id, requestId, message, items: [], state: "running" }]);
   try {
     await api.chat(message, (event) => {
       update((turn) => applyEvent(turn, event));
       if (event.type === "decision") onDecision();
-    });
+    }, undefined, requestId);
     update(endTurn);
   } catch (err) {
     // Before the stream started (no key, busy): the turn failed. Midway: it was cut off, and a
@@ -107,6 +107,7 @@ export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => v
         </ol>
       )}
 
+      {!!list.at(-1)?.requestId && !running && <Button tone="quiet" onClick={()=>{const last=list.at(-1)!;void send(last.message,onChange,last.requestId);}}>{t.chat.retrySame}</Button>}
       <div className="chat-compose">
         <label className="q-field">
           <span className="sr-only">{t.chat.label}</span>
@@ -184,7 +185,7 @@ function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
       const d = item.decision;
       const view = decisionView(d);
       const payment = payments.find((p) => p.id === d.payment_id);
-      const now = payment && payment.state !== stateOf(d.status) ? paymentStatus(payment) : undefined;
+      const now = payment && payment.state !== stateOf(d.status) && !(d.status === "declined" && payment.state === "released") ? paymentStatus(payment) : undefined;
       return (
         <section className="chat-decision" data-tone={view.tone}>
           <header>

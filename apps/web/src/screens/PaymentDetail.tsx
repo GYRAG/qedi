@@ -1,3 +1,5 @@
+import { demoPost,useDemoInfo } from '../components/DemoMode';
+import { demoText as d } from '../strings';
 import { useState } from "react";
 import { api, type PaymentView, type SealCheck } from "../api";
 import { BigMoney, Button, Chip, Confirm, Dialog, ErrorText, Facts, Icon, Shape, useAction } from "../components/ui";
@@ -17,6 +19,7 @@ export function PaymentDetail({
   onChange: () => void;
   onClose: () => void;
 }) {
+  const demo=useDemoInfo();
   const status = paymentStatus(p);
   const cart = p.cart;
   const shop = shopName(p.shop_id ?? cart?.shop_id ?? "");
@@ -98,6 +101,7 @@ export function PaymentDetail({
             ) : null}
 
             <div className="q-payment-actions">
+              {demo?.simulator && p.state==='held' && <Button tone="action" busy={action.busy} onClick={()=>void action.run(async()=>{await demoPost('/api/demo/payments/'+p.id+'/deliver');onChange();})}>{d.deliver}</Button>}
               {p.state === "pending_approval" && (
                 <a className="q-button" data-tone="action" href="#approvals" onClick={onClose}>
                   {t.history.reviewRequest}
@@ -220,6 +224,7 @@ export function PaymentDetail({
                 </span>
                 <span className="seal-text">
                   <b>{t.history.seal.heading}</b>
+                  {seal?.browser_valid!==undefined && <p role="status">{seal.browser_valid && seal.signature_valid && seal.binding_valid ? d.signatureOk : d.signatureBad}</p>}
                   <small>
                     {seal
                       ? // A receipt can only match its seal once the seal is written.

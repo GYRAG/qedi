@@ -1,3 +1,4 @@
+import { fixtureRuleModel } from './ai/fixture-rule';
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PORTS, loadKeys } from "@qedi/shared/node";
@@ -14,6 +15,7 @@ mkdirSync(dataDir, { recursive: true });
 const { app } = buildApp({
   db: openDb(dataDir + "qedi.db"),
   rail: createRail(),
+  ruleModel: process.env.AGENT_MODE === 'fixture' ? fixtureRuleModel : undefined,
   // MOCK: the simulator's one saved card. Real: the card saved through TBC's page (card linking, not built yet).
   savedCard: tbcMode() === "mock" ? { rec_id: MOCK_SAVED_CARD.recId, masked: MOCK_SAVED_CARD.cardMask } : undefined,
   shops: mcpShopClient,

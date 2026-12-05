@@ -12,15 +12,21 @@ const output = fileURLToPath(new URL('./output/', import.meta.url));
 assert.ok(!process.env.TBC_MODE || process.env.TBC_MODE === 'mock', 'Only TBC_MODE=mock is allowed');
 process.env.TBC_MODE = 'mock';
 process.env.VITE_QEDI_API = 'live';
+process.env.AGENT_MODE = process.argv.includes('--fixture') ? 'fixture' : 'live';
+process.env.QEDI_DEMO_CONFIRMATION = process.argv.includes('--demo-confirmation') ? '1' : '0';
 // An optional LOCAL file is read into server memory only, never copied or sent to Vite.
 const envIndex = process.argv.indexOf('--env-file');
 if (!process.env.ANTHROPIC_API_KEY && envIndex >= 0) {
   process.env.ANTHROPIC_API_KEY = parseEnv(readFileSync(process.argv[envIndex + 1], 'utf8')).ANTHROPIC_API_KEY;
 }
+assert.ok(process.env.AGENT_MODE === 'fixture' || process.env.ANTHROPIC_API_KEY,
+  'Live mode needs ANTHROPIC_API_KEY in the server environment or --env-file C:\\path\\to\\.env. Use --fixture for a labeled offline rehearsal.');
 assert.ok(!existsSync(repo + 'data/qedi.db'), 'Use a fresh disposable checkout: data/qedi.db already exists');
 for (const id of ['bank', 'shop_a', 'shop_b', 'shop_c', 'agent_demo']) loadKeys(id);
 mkdirSync(output, { recursive: true });
 await isolatePorts();
+// Passkeys bind to localhost; preserve that origin even on isolated ports.
+URLS.web = `http://localhost:${PORTS.web}`;
 const record = (value: unknown) => appendFileSync(output + 'trace.jsonl', JSON.stringify(value) + '\n');
 const originalFetch = globalThis.fetch;
 let sequence = 0;
@@ -55,11 +61,11 @@ await import('../../services/agent/src/index.ts');
 const { createServer: vite } = await import('vite');
 const config = (await import('../../apps/web/vite.config.ts')).default;
 const web = await vite({ ...config, root: repo + 'apps/web', configFile: false,
-  server: { ...config.server, host: '127.0.0.1' },
+  server: { ...config.server, host: 'localhost' },
   define: { 'import.meta.env.VITE_QEDI_API': JSON.stringify('live') } });
 await web.listen();
 const metadata = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim(),
   bank_startup: 'normal services/bank/src/index.ts',
-  mode: 'mock', anthropic_key_available: Boolean(process.env.ANTHROPIC_API_KEY), urls: URLS };
+  mode: 'mock', agent_mode: process.env.AGENT_MODE, demo_confirmation: process.env.QEDI_DEMO_CONFIRMATION === '1', anthropic_key_available: Boolean(process.env.ANTHROPIC_API_KEY), urls: URLS };
 writeFileSync(output + 'runtime.json', JSON.stringify(metadata, null, 2) + '\n');
 console.log(JSON.stringify(metadata, null, 2));

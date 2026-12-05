@@ -7,6 +7,14 @@ const ev = (id: string, at: string, kind: AuditEvent["kind"], subject_id: string
   id, at, kind, subject_id, ...extra,
 });
 
+test('capture/cancel audit records without from/to describe the actual request, never an invented transition',()=>{
+  for(const operation of ['capture','cancel']){
+    const view=eventView(ev('e','t','payment.state','p',{data:{[operation]:'sending',rail:'simulator'}}));
+    assert.ok(!view.title.includes('?')); assert.ok(!view.title.includes('→'));
+    assert.deepEqual(view.facts,['იგზავნება']); assert.equal(view.rail,'სიმულატორი');
+  }
+});
+
 test("events replayed on reconnect show once, in time order", () => {
   let list: AuditEvent[] = [];
   list = addEvent(list, ev("evt_2", "2026-12-05T10:00:02Z", "rule.created", "rule_1"));

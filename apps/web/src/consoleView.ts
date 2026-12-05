@@ -56,6 +56,11 @@ export function eventView(e: AuditEvent): EventView {
     case "payment.state": {
       if (d.error === "ILLEGAL_TRANSITION") return { title: k.illegal(stateName(d.from), stateName(d.to)), facts, reasons, tone: "negative" };
       if (d.place_order === "failed") return { title: k.orderFailed, facts, reasons, tone: "attention" };
+      if (!d.to && (typeof d.capture === "string" || typeof d.cancel === "string")) {
+        const operation = typeof d.capture === "string" ? "capture" : "cancel";
+        const outcome = String(d[operation]);
+        return { title: consoleText.events.operations[operation], facts: [...facts, consoleText.events.operationStates[outcome] ?? outcome], reasons, tone: "review", rail };
+      }
       const to = d.to as PaymentState;
       const tone: Tone = to === "unknown" ? "review" : to === "declined" ? "negative" : to === "pending_approval" ? "attention" : "neutral";
       return { title: `${stateName(d.from)} → ${stateName(d.to)}`, facts, reasons, tone, rail };

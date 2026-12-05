@@ -5,6 +5,8 @@ import { Button, Chip, Confirm, ErrorText, Loading, Notice, Status, Unavailable,
 import { addEvent, consoleReason, consoleStatus, eventView, flaggedShops } from "../consoleView";
 import { dateTime, gel, time } from "../format";
 import { consoleText as c, shopName, t } from "../strings";
+import { useDemoInfo } from "../components/DemoMode";
+import { demoText } from "../strings";
 
 const railLabel = (rail: Rail) => (rail === "TBC" ? "TBC" : c.simulator);
 const shortId = (id: string) => `…${id.slice(-6)}`;
@@ -183,14 +185,16 @@ function Payment({ payment: p }: { payment: PaymentView }) {
 
 /** An analyst settles a payment whose TBC answer was lost. The bank checks TBC's own record before it accepts. */
 function Reconcile({ payment: p, onDone }: { payment: PaymentView; onDone: () => void }) {
+  const demo = useDemoInfo();
   const [outcome, setOutcome] = useState<"held" | "declined">("held");
   const [payId, setPayId] = useState(p.tbc_pay_id ?? "");
   const action = useAction();
   const id = payId.trim();
-  const needsId = outcome === "held" && !id;
+  const needsId = !id;
 
   const submit = () =>
     action.run(async () => {
+      if (!id) throw new Error(demoText.referenceRequired);
       try {
         await api.reconcile(p.id, { outcome, ...(id ? { tbc_pay_id: id } : {}) });
       } catch (err) {
@@ -231,9 +235,16 @@ function Reconcile({ payment: p, onDone }: { payment: PaymentView; onDone: () =>
         <input className="q-input mono" value={payId} onChange={(e) => setPayId(e.target.value)} autoComplete="off" spellCheck={false} />
       </label>
       <p className="q-hint">{c.unknown.payIdHint}</p>
-      {outcome === "declined" && !id && (
+      {demo?.simulator && <Button tone="quiet" onClick={()=>void action.run(async()=>{
+        const r=await fetch(`/api/demo/payments/${encodeURIComponent(p.id)}/evidence`);
+        if(!r.ok) throw new Error(demoText.referenceRequired);
+        const record=await r.json();
+        if(record.payment_id!==p.id || record.amount_tetri!==p.amount_tetri || record.currency!=='GEL') throw new Error(demoText.referenceRequired);
+        setPayId(record.tbc_pay_id);
+      })}>{demoText.findReference}</Button>}
+      {!id && (
         <Notice tone="attention" icon="alert">
-          {c.unknown.declinedWithoutId}
+          {demoText.referenceRequired}
         </Notice>
       )}
       <div>

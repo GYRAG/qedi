@@ -413,3 +413,6 @@ main.wrap { padding-bottom: 72px; }
   .stamp, .mnav a[aria-current="page"] .q-shape { animation: q-fade var(--q-fast) var(--q-ease) both; }
   .chat-working { animation: none; }
 }
+
+.demo-mode { display:grid; gap:8px; padding:16px 0; font-size:13px; }
+.demo-mode details button { margin:8px 8px 0 0; }

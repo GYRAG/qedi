@@ -1,3 +1,4 @@
+import { DemoMode } from './components/DemoMode';
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { api } from "./api";
 import { usePasskeyStatus } from "./components/Passkey";
@@ -99,6 +100,7 @@ export function App() {
       </header>
 
       <main className="wrap">
+        <DemoMode />
         <div className="pagehead">
           <h1>{t.titles[tab]}</h1>
           <span className="today">{date(new Date().toISOString())}</span>
