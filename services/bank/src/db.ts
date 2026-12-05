@@ -35,6 +35,10 @@ CREATE TABLE IF NOT EXISTS approvals (
   grant_json TEXT NOT NULL, signed_cart TEXT NOT NULL, reasons TEXT NOT NULL,
   created_at TEXT NOT NULL, approved_at TEXT
 );
+CREATE TABLE IF NOT EXISTS delivery_events (
+  hash TEXT PRIMARY KEY, payment_id TEXT NOT NULL REFERENCES payments(id), kind TEXT NOT NULL,
+  signed TEXT NOT NULL, received_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS flagged_shops (shop_id TEXT PRIMARY KEY, reason TEXT NOT NULL, at TEXT NOT NULL);
 `;
 
