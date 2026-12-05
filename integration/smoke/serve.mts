@@ -38,7 +38,9 @@ globalThis.fetch = async (input, init) => {
   const id = ++sequence;
   if (model) record({ id, kind: 'model_request', model: body.model,
     tool_results: body.messages?.flatMap((m: any) => Array.isArray(m.content) ? m.content.filter((b: any) => b.type === 'tool_result').map((b: any) => b.tool_use_id) : []) });
-  if (mcp) record({ id, kind: 'mcp_request', url, rpc_id: body.id, tool: body.params.name });
+  if (mcp) record({ id, kind: 'mcp_request', url, rpc_id: body.id, tool: body.params.name,
+    // Allowlist: never log bearer secrets, funding references or arbitrary MCP inputs.
+    arguments: ['create_cart', 'create_checkout', 'search_products', 'place_order'].includes(body.params.name) ? body.params.arguments : undefined });
   const response = await originalFetch(input, init);
   if (model) {
     const data = await response.clone().json() as any;
@@ -56,7 +58,17 @@ const originalHold = TbcRail.prototype.executeHold;
 TbcRail.prototype.executeHold = async function(p) { record({ kind: 'rail_call', implementation: 'TbcRail', payment_id: p.payment_id, amount_tetri: p.amount_tetri }); return originalHold.call(this, p); };
 await import('../../services/bank/src/rails/mock-tbc.ts');
 await import('../../services/bank/src/index.ts');
-await import('../../services/shops/src/index.ts');
+const storefrontIndex = process.argv.indexOf('--tech-shop');
+if (storefrontIndex >= 0) {
+  assert.ok(process.argv[storefrontIndex + 1], '--tech-shop requires a clean pinned storefront checkout');
+  const { startStorefront } = await import('./storefront.mts');
+  await startStorefront(process.argv[storefrontIndex + 1], record);
+  const { Shop } = await import('../../services/shops/src/shop.ts');
+  const { shopConfig } = await import('../../services/shops/src/catalog.ts');
+  const { buildShopApp } = await import('../../services/shops/src/server.ts');
+  for (const id of ['shop_b', 'shop_c'] as const)
+    await buildShopApp(new Shop(() => shopConfig(id), loadKeys(id).privateKey)).listen({ host: '127.0.0.1', port: PORTS[id] });
+} else await import('../../services/shops/src/index.ts');
 await import('../../services/agent/src/index.ts');
 const { createServer: vite } = await import('vite');
 const config = (await import('../../apps/web/vite.config.ts')).default;
@@ -66,6 +78,7 @@ const web = await vite({ ...config, root: repo + 'apps/web', configFile: false,
 await web.listen();
 const metadata = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim(),
   bank_startup: 'normal services/bank/src/index.ts',
-  mode: 'mock', agent_mode: process.env.AGENT_MODE, demo_confirmation: process.env.QEDI_DEMO_CONFIRMATION === '1', anthropic_key_available: Boolean(process.env.ANTHROPIC_API_KEY), urls: URLS };
+  mode: 'mock', agent_mode: process.env.AGENT_MODE, demo_confirmation: process.env.QEDI_DEMO_CONFIRMATION === '1', anthropic_key_available: Boolean(process.env.ANTHROPIC_API_KEY),
+  shop_a: storefrontIndex >= 0 ? { source: 'toka/qedi-tech-shop', commit: (await import('./storefront.mts')).STOREFRONT_SHA, pickup_disabled: true } : { source: 'services/shops/src/catalog.ts' }, urls: URLS };
 writeFileSync(output + 'runtime.json', JSON.stringify(metadata, null, 2) + '\n');
 console.log(JSON.stringify(metadata, null, 2));
