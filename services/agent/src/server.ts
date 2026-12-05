@@ -74,6 +74,11 @@ export function buildApp(deps: { model?: CallModel; connect?: (secret: string) =
     try { return await (await fetch(`${SHOP_ADMIN}/state`)).json(); }
     catch { return reply.code(502).send({ error: { code: "SHOP_DOWN", message: "Shop is not running on :4101" } }); }
   });
+  app.get<{ Params: { who: string }; Querystring: { since?: string } }>("/dev/log/:who", async (req, reply) => {
+    const url = req.params.who === "bank" ? `http://127.0.0.1:${PORTS.bank}/log` : `${SHOP_ADMIN}/log`;
+    try { return await (await fetch(`${url}?since=${Number(req.query.since ?? 0)}`)).json(); }
+    catch { return reply.code(502).send({ entries: [], down: true }); }
+  });
   app.post<{ Params: { path: string }; Body: unknown }>("/dev/shop/*", async (req, reply) => {
     const path = (req.params as Record<string, string>)["*"];
     try {

@@ -64,6 +64,21 @@
   .slots .off { text-decoration: line-through; opacity: .6; }
   footer { padding: 0 40px 30px; color: var(--muted); font-size: 12px; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px 16px; } header { padding: 20px 16px 4px; flex-wrap: wrap; } }
+  .lanes { grid-column: 1 / -1; }
+  .lanes .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .lane h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+  .lane p.role { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
+  .feed { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; padding-right: 4px; }
+  .ev { font-size: 13px; padding: 7px 10px; border-radius: 8px; background: #f7f6f2; }
+  .ev time { display: block; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ev.check { background: var(--ok-bg); color: var(--ok); }
+  .ev.error { background: var(--bad-bg); color: var(--bad); }
+  .ev.decision { background: var(--accent); color: #fff; }
+  .ev.decision time { color: #d8e6e1; }
+  .ev.admin { background: var(--warn-bg); color: var(--warn); }
+  .ev.flash { animation: flash .8s ease-out; }
+  @keyframes flash { from { box-shadow: 0 0 0 3px var(--accent-soft); } to { box-shadow: none; } }
+  @media (max-width: 900px) { .lanes .cols { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -72,6 +87,7 @@
   <span class="tag">აგენტის დემო · DEV</span>
   <div class="health">
     <span><i class="dot" id="h-agent"></i>აგენტი :4200</span>
+    <span><i class="dot" id="h-bank"></i>ბანკი :4000</span>
     <span><i class="dot" id="h-shop"></i>მაღაზია :4101</span>
   </div>
 </header>
@@ -117,6 +133,14 @@
       </div>
     </section>
   </div>
+  <section class="lanes">
+    <h2>სამი სერვისი ცოცხლად</h2>
+    <div class="cols">
+      <div class="lane"><h3>🤖 აგენტი <span class="muted">:4200</span></h3><p class="role">ფიქრობს და ირჩევს. ფულს ვერ ეხება.</p><div class="feed" id="f-agent"></div></div>
+      <div class="lane"><h3>🏦 ბანკი <span class="muted">:4000 · სატესტო</span></h3><p class="role">ამოწმებს ყველა გადახდას. გადაწყვეტილებას კოდი იღებს.</p><div class="feed" id="f-bank"></div></div>
+      <div class="lane"><h3>🛒 მაღაზია <span class="muted">:4101</span></h3><p class="role">კატალოგი, მიწოდება, ხელმოწერილი კალათა.</p><div class="feed" id="f-shop"></div></div>
+    </div>
+  </section>
 </main>
 <footer>DEV ხელსაწყო თოკასთვის. ბანკი აქ სატესტოა (mock), გადახდა არ სრულდება. ნამდვილი ბანკი გარის სერვისია.</footer>
 
@@ -179,7 +203,7 @@ const DECISION = {
   unknown: "შედეგი უცნობია, აგენტი ხელახლა არ იხდის",
 };
 
-async function send() {
+var send = async function () {
   const message = $("msg").value.trim();
   if (!message) return;
   $("send").disabled = true; $("status").textContent = "აგენტი მუშაობს…";
@@ -200,9 +224,9 @@ async function send() {
     }
   } catch (e) { addStep("აგენტთან კავშირი ვერ შედგა", String(e), true); }
   finally { $("send").disabled = false; $("status").textContent = ""; health(); }
-}
+};
 
-function handle(e) {
+var handle = function (e) {
   if (e.type === "step") {
     if (e.data?.limits) { limits = e.data.limits; }
     if (e.data?.cart) { renderCart(e.data.cart); }
@@ -228,6 +252,46 @@ $("shopReset").onclick = async () => { await post("/dev/shop/reset"); $("inject"
 // Hand the demo key to the agent (same as the customer app would).
 post("/key", { key_id: "key_demo", secret: "agk_test" }).then(health);
 setInterval(health, 8000);
+
+// ---- three lanes ----
+const since = { bank: 0, shop: 0 };
+const hhmmss = (iso) => new Date(iso).toLocaleTimeString("ka-GE", { hour12: false });
+function pushEv(lane, kind, text, at) {
+  const f = $("f-" + lane);
+  const d = document.createElement("div");
+  d.className = `ev ${kind} flash`;
+  d.innerHTML = `<time>${hhmmss(at ?? new Date().toISOString())}</time>`;
+  d.appendChild(document.createTextNode(text));
+  f.appendChild(d); f.scrollTop = f.scrollHeight;
+}
+async function pollLogs() {
+  for (const who of ["bank", "shop"]) {
+    try {
+      const r = await fetch(`/dev/log/${who}?since=${since[who]}`);
+      const j = await r.json();
+      $("h-" + who).className = "dot " + (j.down ? "down" : "up");
+      for (const e of j.entries ?? []) { since[who] = Math.max(since[who], e.seq); pushEv(who, e.kind, e.text, e.at); }
+    } catch { $("h-" + who).className = "dot down"; }
+  }
+}
+let fast = null;
+const _send = send;
+send = async function () {
+  for (const id of ["f-agent", "f-bank", "f-shop"]) $(id).innerHTML = "";
+  pushEv("agent", "", "მომხმარებლის დავალება მიიღო");
+  fast = setInterval(pollLogs, 600);
+  try { await _send(); } finally { clearInterval(fast); setTimeout(pollLogs, 300); }
+};
+$("send").onclick = () => send();
+const _handle = handle;
+handle = function (e) {
+  _handle(e);
+  if (e.type === "step") pushEv("agent", e.text.startsWith("შეცდომა") ? "error" : "", e.text);
+  else if (e.type === "decision") pushEv("agent", "decision", "ბანკის პასუხი: " + e.text);
+  else if (e.type === "done") pushEv("agent", "check", "პასუხი მომხმარებელს გაეგზავნა");
+  else if (e.type === "error") pushEv("agent", "error", e.text);
+};
+pollLogs(); setInterval(pollLogs, 4000);
 </script>
 </body>
 </html>
