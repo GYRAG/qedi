@@ -33,8 +33,10 @@ const post = <T>(path: string, body: unknown = {}) => call<T>("POST", path, body
 // registered one. Clearing site data means registering again.
 const PASSKEY_FLAG = "qedi.passkey.registered";
 
+export const passkeyRegistered = (): boolean => localStorage.getItem(PASSKEY_FLAG) === "1";
+
 async function ensurePasskey(): Promise<void> {
-  if (localStorage.getItem(PASSKEY_FLAG) === "1") return;
+  if (passkeyRegistered()) return;
   const optionsJSON = await post<PublicKeyCredentialCreationOptionsJSON>("/api/webauthn/register/options");
   const response = await startRegistration({ optionsJSON });
   await post("/api/webauthn/register/verify", response);

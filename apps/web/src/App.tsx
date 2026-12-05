@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { api } from "./api";
+import { usePasskeyStatus } from "./components/Passkey";
 import { Icon, Shape, useLoad } from "./components/ui";
 import { date } from "./format";
 import type { IconName, ShapeName } from "./icons";
@@ -46,6 +47,7 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  const passkey = usePasskeyStatus();
   const { data: approvals } = useLoad(() => api.listApprovals(), tick);
   const waiting = approvals?.length ?? 0;
 
@@ -79,10 +81,10 @@ export function App() {
             {TABS.map((name) => link(name, false))}
           </nav>
           <span className="who">
-            {/* In mock mode there is no passkey yet, so the header says "demo" and makes no passkey claim. */}
-            {api.mode === "mock" ? (
-              <span className="q-status">{t.demo}</span>
-            ) : (
+            {/* The passkey claim shows only once this browser has a passkey; the demo and the fallback say what they are. */}
+            {passkey === "demo" && <span className="q-status">{t.demo}</span>}
+            {passkey === "missing" && <span className="q-status">{t.passkey.fallbackChip}</span>}
+            {passkey === "ready" && (
               <span className="safe">
                 <Icon name="shield" size="sm" />
                 {t.passkey.protected}

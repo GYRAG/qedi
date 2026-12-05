@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Decision } from "@qedi/shared";
-import { api, type ApprovalView } from "../api";
+import { api, ApiError, passkeys, type ApprovalView } from "../api";
+import { PasskeyButton, PasskeyFallbackNote } from "../components/Passkey";
 import { BigMoney, Button, Chip, Empty, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, useAction, useLoad, useNow } from "../components/ui";
 import { gel, time } from "../format";
 import { grantHash } from "../hash";
@@ -12,7 +13,7 @@ const SHOWN_ITEMS = 3;
 interface Result {
   text: string;
   tone: Tone;
-  icon: "check" | "cross" | "stop" | "search";
+  icon: "check" | "cross" | "stop" | "search" | "clock";
 }
 
 function resultOf(decision: Decision, limitTetri: number | undefined): Result {
@@ -45,9 +46,17 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
     await action.run(async () => {
       // The passkey covers the grant this screen shows, hashed here, not a hash the server sends.
       if (approve && a.grant.amount_tetri !== a.cart.payload.total_tetri) throw new Error(t.approvals.mismatch);
-      const assertion = approve ? await api.confirmWithPasskey("approval", await grantHash(a.grant)) : undefined;
-      const decision = await api.answerApproval(a.id, { approve, assertion });
-      setResults((list) => [resultOf(decision, limit), ...list]);
+      const confirmed = approve ? await passkeys.confirm("approval", await grantHash(a.grant)) : {};
+      if (!confirmed) return; // no passkey routes yet: the button turns into a plain confirm
+      let result: Result;
+      try {
+        result = resultOf(await api.answerApproval(a.id, { approve, ...confirmed }), limit);
+      } catch (err) {
+        // Answered in another tab, or the cart lapsed meanwhile: the bank refuses a second answer.
+        if (!(err instanceof ApiError && err.code === "ALREADY_ANSWERED")) throw err;
+        result = { text: t.approvals.alreadyAnswered, tone: "neutral", icon: "clock" };
+      }
+      setResults((list) => [result, ...list]);
       onChange();
     });
     setPressed(undefined);
@@ -216,13 +225,12 @@ function Approval({
       </section>
 
       <div className="actionbar">
+        <PasskeyFallbackNote />
         <div className="actionbar-buttons">
           <Button tone="quiet" busy={pressed === "decline"} disabled={!!pressed} onClick={() => onAnswer(false)}>
             {t.approvals.decline}
           </Button>
-          <Button tone="action" icon="lock" busy={pressed === "approve"} disabled={expired || !!pressed} onClick={() => onAnswer(true)}>
-            {api.mode === "mock" ? t.passkey.confirmMock : t.passkey.confirm}
-          </Button>
+          <PasskeyButton busy={pressed === "approve"} disabled={expired || !!pressed} onClick={() => onAnswer(true)} />
         </div>
         <p className="fine">{t.approvals.declineNote}</p>
       </div>
