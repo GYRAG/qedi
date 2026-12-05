@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { hashOf } from "@qedi/shared/node";
 import { createBank } from "../bank";
 import { makeDeps, T0 } from "../test-helpers";
-import { draftRule, type CallModel, type ModelReply } from "./rule-draft";
+import { DEMO_FUNDING, draftRule, type CallModel, type ModelReply } from "./rule-draft";
 
 const reply = (r: ModelReply): CallModel => async () => r;
 const propose = (input: unknown) => reply({ stop_reason: "tool_use", content: [{ type: "tool_use", id: "t", name: "propose_rule", input }] });
@@ -55,4 +55,26 @@ test("only the two known tools are accepted, one at a time", async () => {
   assert.ok("needs_clarification" in await draftRule("x", two));
   const asks = reply({ stop_reason: "tool_use", content: [{ type: "tool_use", id: "t", name: "ask_clarification", input: { question: "რამდენი ლარი?" } }] });
   assert.deepEqual(await draftRule("x", asks), { needs_clarification: "რამდენი ლარი?" });
+});
+
+/** Keywords strict tool schemas don't support (structured outputs). */
+const UNSUPPORTED = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "maxItems"];
+const unsupportedKeys = (v: unknown, path = ""): string[] =>
+  v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [...(UNSUPPORTED.includes(k) ? [`${path}.${k}`] : []), ...unsupportedKeys(x, `${path}.${k}`)]) : [];
+
+test("strict tool schemas carry no numeric or length constraints; code still rejects bad numbers", async () => {
+  let tools: { strict: boolean; input_schema: unknown }[] = [];
+  await draftRule("x", async args => { tools = args.tools; return { stop_reason: "end_turn", content: [] }; });
+  assert.equal(tools.length, 2);
+  for (const t of tools) { assert.equal(t.strict, true); assert.deepEqual(unsupportedKeys(t.input_schema), []); }
+  assert.ok("needs_clarification" in await draftRule("x", propose({ categories: ["food"], total_budget_tetri: 5000, expires_in_days: 999, over_limit: "ask" })));
+});
+
+test("funding comes from the caller, and the rule hash covers it", async () => {
+  const funding = { kind: "tbc_saved_card" as const, rec_id: "rec_stored", masked: "•••• 1234" };
+  const r = await draftRule("სურსათზე სულ 50 ლარი", propose({ categories: ["food"], total_budget_tetri: 5000, over_limit: "ask" }), T0, funding);
+  assert.ok("rule" in r);
+  assert.deepEqual(r.rule.funding, funding);
+  assert.equal(r.rule_hash, hashOf(r.rule));
+  assert.notEqual(r.rule_hash, hashOf({ ...r.rule, funding: DEMO_FUNDING }));
 });
