@@ -89,7 +89,7 @@ B mounts routes and C implements their handlers where the two meet (for example 
 | Day 2 midday | README with the real-vs-mock and demo-vs-production tables, console polish |
 | Day 2 afternoon | **Freeze.** Bug fixes only, then video and rehearsals |
 
-**Cut order if behind:** USDC rail, agent pocket, any-agent signing adapter, rate limits beyond the basics, multi-key limits, shop key rotation, console extras, task cap, passkeys (fall back to a confirm button).
+**Cut order if behind:** TBC ID sign-in, USDC rail, agent pocket, any-agent signing adapter, rate limits beyond the basics, multi-key limits, shop key rotation, console extras, task cap, passkeys (fall back to a confirm button).
 
 ---
 
@@ -123,7 +123,7 @@ Ports and service URLs are constants in `packages/shared`, not env vars. The web
 ### Conventions
 
 - **Money:** integers in tetri, named `*_tetri` (1₾ = 100 tetri). Never floats. Convert to TBC's format only inside the TBC adapter. USDC in base units (6 decimals), named `*_usdc_units`.
-- **Ids:** `newId(prefix)` → `<prefix>_<uuid>`. Prefixes: `rule`, `key`, `agent`, `cart`, `pay`, `appr`, `rcpt`, `disp`, `evt`. Fixed ids: shops `shop_a`, `shop_b`, `shop_c`; demo agent `agent_demo`; the one demo customer `cus_demo` (no login screens), whose delivery address is `addr_demo_home`.
+- **Ids:** `newId(prefix)` → `<prefix>_<uuid>`. Prefixes: `rule`, `key`, `agent`, `cart`, `pay`, `appr`, `rcpt`, `disp`, `evt`. Fixed ids: shops `shop_a`, `shop_b`, `shop_c`; demo agent `agent_demo`; the one demo customer `cus_demo` (no login screens; the optional TBC ID test sign-in in PLAN.md §6 maps to it), whose delivery address is `addr_demo_home`.
 - **TBC ids:** every execute sends our `pay_…` id as `merchantPaymentId`. We store TBC's `payId` once we have it.
 - **Time:** ISO 8601 UTC strings. Budget periods are calendar weeks (from Monday) or months in Tbilisi time.
 - **Hashing:** everything hashed or signed goes through `canonical(value)` (keys sorted recursively, no whitespace, `undefined` dropped). Hash = `sha256Hex(canonical(value))`.
@@ -395,6 +395,8 @@ In `/api/rules/draft` the AI only drafts `rule`. Code validates it and writes `s
 Use nothing beyond `node:test`. Report only results that actually ran.
 
 **Mocks.** Mark every mock in code: `// MOCK: <what's fake>. Real: <what it would be>.` Switch mocks with env vars (`TBC_MODE=mock` or `sandbox`), never by editing code. List each mock in your PR description so D can add it to the README's real-vs-mock table. The console labels every TBC call as "TBC" or "simulator".
+
+**TBC docs.** Read them as Markdown: the index is https://developers.tbcbank.ge/llms.txt, and adding `.md` to any docs URL returns that page. Don't guess endpoints, fields or statuses. TBC's own agent skills ([TBCBank/ai](https://github.com/TBCBank/ai)) cover business transfers, installments and exchange rates, not Checkout.
 
 **Security rules**
 - Card numbers never touch our code. Only TBC's page sees them; we store `rec_id` and the masked number.

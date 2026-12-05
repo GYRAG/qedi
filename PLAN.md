@@ -258,6 +258,8 @@ sequenceDiagram
     App->>Ag: Hands over the agent key
 ```
 
+**Signing in (stretch).** The demo has one customer, `cus_demo`, and no login screen. If time allows, a "Sign in with your bank" button uses **TBC ID**, TBC's OAuth 2.0 / OpenID Connect consent flow. It's self-serve: enable the "TBC ID - Test" product on a developer-portal app and call `test-api.tbcbank.ge`. The bank layer swaps the code for a token on the server, reads the customer's name and phone from `GET /v2/customers`, and maps the login to `cus_demo`. It's the one live TBC test call we can make without a merchant account. The docs list no test users for the consent page, so check that first; the mock login stays as the fallback. In production the bank runs Qedi and already knows its customer, so TBC ID only stands in for that in the demo.
+
 ---
 
 ## 7. Flow: a purchase
@@ -404,7 +406,9 @@ In the demo, our platform is the merchant of record (see "Demo vs production" in
 | Remove the card | `POST /v1/tpay/payments/{recId}/delete`. Stops every key on that card, so it's a separate action from revoking a key |
 | Pay the shop | Split is a separate checkout route that needs bank enrollment and isn't listed for saved-card charges, so payouts are in our own ledger (mock) |
 
-**Sandbox reality — confirm with the TBC mentor first.** TBC's public Checkout docs list no sandbox, test cards or test credentials, only a Postman collection with "a preconfigured environment". A teammate's note says testing needs a registered merchant, is capped around 100₾ and makes real charges of about 1₾; the docs we read don't say that, so ask the mentor. The brief bans real money, so we make no real charges without organizer approval. Saved-card execution and split payment need the bank to switch them on. Until the mentor confirms test access, the demo runs against a TBC-shaped simulator that speaks the same endpoints, lifecycle and callback — clearly labelled, test amounts only. Our results will say exactly which calls ran against the bank and which against the simulator.
+**Sandbox reality — confirm with the TBC mentor first.** Checkout has no separate sandbox host, test cards or test credentials. The docs offer only a Postman collection, which needs a developer-portal login. TBC's [FAQ](https://developers.tbcbank.ge/docs/e-commerce-faq) says a new merchant site gets a **100₾ testing limit** and suggests test payments of about 1₾, after which the merchant asks to go live. Merchant credentials come from TBC's merchant dashboard, where a registered company's director signs in, and saved-card execution and split payment need the bank to switch them on. The FAQ doesn't mention test cards, so test payments are probably real charges. The brief bans real money, so we make no real charges without organizer approval. Until the mentor gives us a test merchant, the demo runs against a TBC-shaped simulator that speaks the same endpoints, lifecycle and callback — clearly labelled, test amounts only. Our results will say exactly which calls ran against the bank and which against the simulator.
+
+Other TBC APIs do have a public test host, `test-api.tbcbank.ge`: TBC ID, business transfers (BIS), installments and exchange rates. Only TBC ID fits Qedi (§6, stretch).
 
 **Payment states.** Every change is checked against this diagram; anything else is an error and an audit event.
 
@@ -578,6 +582,7 @@ Measure real numbers live. Don't make them up. Report how many cases ran, unauth
 | Claude agents, MCP servers, filter, payment checks, budgets | Shops and catalogs (fictional) |
 | Passkeys and Ed25519 signatures | Delivery events (labelled simulated in the UI) |
 | TBC sandbox: the calls the mentor enables (saved card, hold, capture, refund) | TBC-shaped simulator for the rest, labelled; shop payouts if split is off |
+| TBC ID test sign-in, if we get to it | Customer login (`cus_demo`) otherwise |
 | Solana devnet seals (and USDC allowance) | USDC-to-lari conversion |
 | Attack suite and scorecard | Agent pocket (sub-account) |
 | | All money (sandbox and devnet only) |
@@ -598,6 +603,7 @@ Measure real numbers live. Don't make them up. Report how many cases ran, unauth
 | SQLite single writer | Race-safe budgets with no extra locking code | Postgres with row locks at real volume |
 | Seal once a minute | One Solana transaction regardless of volume | Up to a minute before a receipt is sealed |
 | Fail safe on outage | Never pays without checks | No payments while down |
+| TBC ID test sign-in (stretch) | A real TBC test call and a bank-verified customer, no merchant account needed | One more redirect; the test consent-page login is undocumented, so the mock login stays |
 
 **Scaling**
 
@@ -688,7 +694,7 @@ If time is short, show steps 1–4 reliably rather than everything.
 | Who's liable? | The record shows what was agreed and what happened. Our scheme rules recommend who pays, an analyst confirms, and unclear cases go to a person. Consumer law and contracts come first |
 | Can a tricked agent buy junk within the rules? | Yes. Damage is capped by the budget and refundable; a task cap, the filter and the allowed-shops list cut it further |
 | What if the agent itself is hacked? | It can spend up to the remaining budget until the key is revoked; expiry and instant revoke cap that |
-| What if TBC's reply is lost? | The payment goes to "unknown": the budget stays reserved, nothing is resent, and it's reconciled. Every charge is a hold, so a stray one can be cancelled |
+| What if TBC's reply is lost? | The payment goes to "unknown": the budget stays reserved, nothing is resent, and it's reconciled. Every charge is a hold, so a stray one can be cancelled. TBC's own business-transfer API rejects a repeated transfer ID and finds a transfer by your own ID; Checkout's docs show neither, which is why we hold instead of retrying |
 | Doesn't the record just prove what was signed, not what the person wanted? | Correct. We decide whether the purchase matched what was signed, not intent. Clear cases are automatic, unclear ones go to a human |
 | Isn't a same-price swap invisible to a budget check? | Yes, so we bind the exact cart, not just the total. Editing a stored cart afterwards, even swapping Uno for a same-price Nano, breaks the shop's signature, the receipt and the seal; an approval covers one exact cart |
 | What does Solana actually add? | A tamper-evident timestamp of the signatures — no money moves on-chain. It makes disputes neutral; it is not the payment rail |
@@ -706,9 +712,10 @@ If time is short, show steps 1–4 reliably rather than everything.
 
 ## 23. Check today
 
-- [ ] TBC mentor: is there a test environment, test cards or credentials? Does testing charge real money, and is there a cap?
+- [ ] TBC mentor: Checkout has no sandbox, only a 100₾ testing limit for a registered merchant (FAQ). Can you lend us a pre-live test merchant? Are its test payments real charges?
 - [ ] TBC mentor: can saved cards, saved-card execution and pre-auth be enabled for a test merchant today?
-- [ ] TBC mentor: does a callback fire for execute? Does payment details return our `merchantPaymentId`? Can we find a payment by our own ID?
+- [ ] TBC mentor: does a callback fire for execute? Does payment details return our `merchantPaymentId`? Can we find a payment by our own ID? Does execute reject a repeated `merchantPaymentId`?
+- [ ] TBC ID: create a developer-portal app, enable "TBC ID - Test", and find out how to sign in on the test consent page (the docs list no test users)
 - [ ] TBC mentor: can a held payment be cancelled in full? Does split work with saved-card execution?
 - [ ] Organizers: is Solana required or a partner prize? Does a labelled TBC-shaped simulator count as sandbox payments?
 - [ ] Passkeys on the demo laptop
@@ -726,6 +733,9 @@ If time is short, show steps 1–4 reliably rather than everything.
 - [TBC: split payment](https://developers.tbcbank.ge/docs/checkout-create-checkout-payment-with-split)
 - [TBC: get payment details](https://developers.tbcbank.ge/docs/checkout-get-checkout-payment-details)
 - [TBC: testing with Postman](https://developers.tbcbank.ge/docs/checkout-testing-with-postman)
+- [TBC: E-Commerce FAQ (100₾ testing limit, recurring activation)](https://developers.tbcbank.ge/docs/e-commerce-faq)
+- [TBC ID: authorization](https://developers.tbcbank.ge/docs/tbc-id-authorizations) · [obtaining credentials](https://developers.tbcbank.ge/docs/tbc-id-obtaining-credentials)
+- [TBC docs index for AI agents](https://developers.tbcbank.ge/llms.txt) · [TBC's agent skills](https://github.com/TBCBank/ai)
 - [AP2 project and specification](https://github.com/google-agentic-commerce/AP2)
 - [WebAuthn Level 3](https://www.w3.org/TR/webauthn-3/)
 - External review and our response: [reviews/NEBARTVA_AGENT_RESPONSE.md](reviews/NEBARTVA_AGENT_RESPONSE.md)
