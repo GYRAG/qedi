@@ -51,3 +51,11 @@ test("end to end over HTTP and MCP: rule, key, cart, payment", async () => {
     await app.close();
   }
 });
+
+test("/tbc/callback answers 200 to anything, as TBC asks", async () => {
+  const { app } = buildApp(makeDeps().deps);
+  for (const payload of [{ PaymentId: "nobody" }, { junk: true }]) {
+    const res = await app.inject({ method: "POST", url: "/tbc/callback", payload });
+    assert.deepEqual([res.statusCode, res.json()], [200, { ok: true }]);
+  }
+});

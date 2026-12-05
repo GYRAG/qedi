@@ -187,3 +187,65 @@ test("rules: budget required, one active key, secret stored only as a hash", () 
   assert.match(bank.listRules()[0].summary, /თვეში 300\.00₾/);
   assert.equal(JSON.stringify(bank.listRules()).includes("rec_test_0000123456"), false); // full rec_id never shown
 });
+
+test("an analyst's reconcile has to agree with TBC's own record", async () => {
+  const s = setup({ rule: { period: { kind: "month", budget_tetri: 20_000 } } });
+  s.rail.next = "throw";
+  const lost = (await s.pay(s.request(s.makeCart([item("food", 7_000)])))).payment_id;
+  const record = (over: object = {}) => ({
+    tbc_pay_id: "tbc_x", payment_id: undefined, status: "held" as const, currency: "GEL", amount_tetri: 7_000,
+    captured_tetri: 0, returned_tetri: 0, pre_auth: true, card_masked: undefined, ...over,
+  });
+  const refused = (body: object, code: string) => assert.rejects(s.bank.reconcileChecked(lost, body), { code });
+
+  await refused({ outcome: "held" }, "INVALID_REQUEST");                          // a hold needs TBC's id
+  await refused({ outcome: "held", tbc_pay_id: "tbc_x" }, "RECORD_MISMATCH");     // TBC has no such payment
+  s.rail.records.set("tbc_x", record({ amount_tetri: 6_000 }));
+  await refused({ outcome: "held", tbc_pay_id: "tbc_x" }, "RECORD_MISMATCH");     // another amount
+  s.rail.records.set("tbc_x", record({ status: "failed" }));
+  await refused({ outcome: "held", tbc_pay_id: "tbc_x" }, "RECORD_MISMATCH");     // TBC says it failed
+  s.rail.records.set("tbc_x", record({ payment_id: "pay_someone_else" }));
+  await refused({ outcome: "held", tbc_pay_id: "tbc_x" }, "RECORD_MISMATCH");     // TBC names another payment
+  const details = s.rail.details;
+  s.rail.details = async () => { throw new Error("TBC unreachable"); };
+  await refused({ outcome: "held", tbc_pay_id: "tbc_x" }, "RAIL_UNAVAILABLE");
+  s.rail.details = details;
+  assert.equal(s.bank.paymentStatus(s.key_id, lost).state, "unknown");          // nothing changed so far
+  assert.equal(s.bank.limits(s.key_id).remaining.period_tetri, 13_000);         // and the budget stays reserved
+
+  s.rail.records.set("tbc_x", record());                                          // no echo of our id: the analyst links it
+  assert.deepEqual(await s.bank.reconcileChecked(lost, { outcome: "held", tbc_pay_id: "tbc_x" }), { state: "held" });
+  assert.deepEqual(s.shops.orders, [lost]);                                       // the shop gets the order after the hold
+
+  const another = (await s.pay(s.request(s.makeCart([item("food", 7_000)])))).payment_id;
+  await assert.rejects(s.bank.reconcileChecked(another, { outcome: "held", tbc_pay_id: "tbc_x" }), { code: "TBC_PAYMENT_TAKEN" });
+  assert.deepEqual(await s.bank.reconcileChecked(another, { outcome: "declined" }), { state: "declined" });
+  assert.equal(s.bank.limits(s.key_id).remaining.period_tetri, 13_000);
+});
+
+test("rules always pay with the saved card; a draft shows it masked and keeps its hash", async () => {
+  const savedCard = { rec_id: "rec_saved_0000009999", masked: "•••• 9999" };
+  const ruleModel = async () => ({
+    stop_reason: "tool_use",
+    content: [{ type: "tool_use", id: "t", name: "propose_rule", input: { categories: ["food"], period: { kind: "month", budget_tetri: 30_000 }, over_limit: "ask" } }],
+  });
+  const k = makeDeps({ savedCard, ruleModel });
+  const bank = createBank(k.deps);
+
+  const draft = await bank.draft({ text: "სურსათზე თვეში 300 ლარი" });
+  assert.ok("rule" in draft);
+  assert.deepEqual(draft.rule.funding, { kind: "tbc_saved_card", rec_id: "…9999", masked: "•••• 9999" });
+  assert.equal(JSON.stringify(draft).includes(savedCard.rec_id), false);
+
+  // The browser sends the masked rule back; the bank puts the card back and stores the hash the customer saw.
+  const { rule_id } = bank.createRule({ rule: draft.rule, agent_id: "agent_demo", agent_public_key: k.agentPublicKey });
+  const stored = k.deps.db.prepare("SELECT json, rule_hash FROM rules WHERE id = ?").get(rule_id) as { json: string; rule_hash: string };
+  assert.equal(stored.rule_hash, draft.rule_hash);
+  assert.deepEqual(JSON.parse(stored.json).funding, { kind: "tbc_saved_card", ...savedCard });
+
+  // A card named in the request is never used.
+  const o = makeDeps({ savedCard });
+  const id = createBank(o.deps).createRule({ rule: baseRule, agent_id: "agent_demo", agent_public_key: o.agentPublicKey }).rule_id;
+  const json = (o.deps.db.prepare("SELECT json FROM rules WHERE id = ?").get(id) as { json: string }).json;
+  assert.deepEqual(JSON.parse(json).funding, { kind: "tbc_saved_card", ...savedCard });
+});
