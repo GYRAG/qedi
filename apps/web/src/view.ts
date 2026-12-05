@@ -1,7 +1,7 @@
 // Pure functions that turn bank data into what the screens show. No money decisions here:
 // the bank decides, this only describes the decision in Georgian.
 
-import type { Cart, Category, PaymentState, ReasonCode, Rule } from "@qedi/shared";
+import type { Cart, Category, Decision, PaymentState, ReasonCode, Rule } from "@qedi/shared";
 import type { RuleView } from "./api/types";
 import { date, gel } from "./format";
 import type { IconName, ShapeName } from "./icons";
@@ -162,3 +162,22 @@ export const approvedByCustomer = (p: { approval_id?: string; receipts: { payloa
 
 /** Distinct products in a cart ("7 ნივთი"), not the sum of quantities. */
 export const itemCount = (cart: Cart) => cart.items.length;
+
+/**
+ * How the agent chat shows the bank's Decision. "unknown" is its own state, never a decline: the
+ * reservation stays and nothing is resent until the bank settles it.
+ */
+export function decisionView(d: Decision): { label: string; note?: string; tone: Tone; icon: IconName } {
+  switch (d.status) {
+    case "approved":
+      return { label: t.chat.decision.approved, note: t.chat.decision.approvedNote, tone: "positive", icon: "check" };
+    case "pending_approval":
+      return { label: t.chat.decision.pending, note: t.chat.decision.pendingNote, tone: "attention", icon: "clock" };
+    case "unknown":
+      return { label: t.chat.decision.unknown, note: t.chat.decision.unknownNote, tone: "review", icon: "search" };
+    case "declined":
+      if (d.reasons.includes("CUSTOMER_DECLINED")) return { ...declinedText.byCustomer, tone: "neutral", icon: "cross" };
+      if (d.reasons.includes("PAYMENT_DECLINED")) return { ...declinedText.byBank, tone: "negative", icon: "stop" };
+      return { label: t.chat.decision.declined, tone: "negative", icon: "stop" };
+  }
+}
