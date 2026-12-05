@@ -80,8 +80,10 @@ try {
   before=await stats();const lower=await chat('lower-budget','კვირის კალათა მიყიდე, მიწოდებიანად 90 ლარამდე.');
   assert.equal(lower.filter((e:any)=>e.type==='decision').length,0);assert.equal((await stats()).execution,before.execution);
   report.lower_budget={events:lower,provider_holds:0};
+  const freshCart=await client.call('create_cart',{shop_id:'shop_b',items:DEMO_BASKET});assert.ok(freshCart.ok);
+  const freshRequest=signedPaymentRequest(freshCart.data as Signed<Cart>,loadKeys('agent_demo').privateKey);
   await json(`/api/keys/${grant.key_id}/revoke`,{});
-  const c=await client.call('request_payment',signedPaymentRequest(a.data as Signed<Cart>,loadKeys('agent_demo').privateKey) as any);
+  const c=await client.call('request_payment',freshRequest as any);
   assert.ok(!c.ok || (c.data as any).reasons.includes('KEY_REVOKED'));assert.equal((await stats()).execution,before.execution);
   report.revoked={blocked:true,new_provider_holds:0};
   writeFileSync(new URL('customer-result.json',output),JSON.stringify(report,null,2));
