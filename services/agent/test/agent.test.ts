@@ -124,3 +124,31 @@ test("Gemini thought signatures survive the round trip", () => {
   const call = (back[1] as { tool_calls: { extra_content?: unknown }[] }).tool_calls[0];
   assert.deepEqual(call.extra_content, extra);
 });
+
+import { draftRule, summarize, buildRule } from "../src/rules/rule-converter.js";
+
+test("rule converter: model proposes, code validates and writes the Georgian summary", async () => {
+  const model: CallModel = async () => ({ stop_reason: "tool_use", content: [use("r", "propose_rule", {
+    categories: ["food", "pharmacy"], period: { kind: "month", budget_tetri: 30000 }, per_order_max_tetri: 10000, over_limit: "ask" })] });
+  const r = await draftRule("სურსათსა და აფთიაქზე თვეში 300 ლარი, ერთ შეკვეთაზე 100", model, new Date("2026-12-05T12:00:00Z"));
+  assert.ok("rule" in r);
+  if ("rule" in r) {
+    assert.equal(r.rule.per_order_max_tetri, 10000);
+    assert.equal(r.rule.expires_at.slice(0, 10), "2027-01-04");
+    assert.match(r.summary, /სურსათი, აფთიაქი · თვეში 300.00 ₾-მდე · ერთ შეკვეთაზე 100.00 ₾-მდე/);
+  }
+});
+
+test("rule converter: no amount → clarification; bad fields → clarification, never a guessed rule", async () => {
+  const noAmount: CallModel = async () => ({ stop_reason: "tool_use", content: [use("r", "propose_rule", { categories: ["food"], over_limit: "ask" })] });
+  assert.ok("needs_clarification" in await draftRule("სურსათი იყიდე", noAmount));
+  const bad: CallModel = async () => ({ stop_reason: "tool_use", content: [use("r", "propose_rule", { categories: ["weapons"], per_order_max_tetri: -5, over_limit: "ask" })] });
+  assert.ok("needs_clarification" in await draftRule("x", bad));
+  const asks: CallModel = async () => ({ stop_reason: "tool_use", content: [use("r", "ask_clarification", { question: "რამდენი ლარი?" })] });
+  assert.deepEqual(await draftRule("x", asks), { needs_clarification: "რამდენი ლარი?" });
+});
+
+test("summary is built from the rule, not from model text", () => {
+  const rule = buildRule({ categories: ["food"], per_order_max_tetri: 5000, over_limit: "decline" }, new Date("2026-12-05T00:00:00Z"));
+  assert.equal(summarize(rule), "სურსათი · ერთ შეკვეთაზე 50.00 ₾-მდე, მიწოდების ჩათვლით · მაღაზია: სუპერმარკეტი „ბაზარი“ · მოქმედებს 2027-01-04-მდე · ლიმიტის გადაჭარბებისას უარი თქვას");
+});

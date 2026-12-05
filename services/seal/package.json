@@ -1,0 +1,19 @@
+{
+  "name": "@qedi/seal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "address": "tsx src/cli.ts address",
+    "verify": "tsx src/cli.ts verify",
+    "check": "tsc --noEmit && tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.98.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}
