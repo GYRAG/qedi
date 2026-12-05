@@ -2,13 +2,13 @@ import { randomBytes, type KeyObject } from "node:crypto";
 import { z } from "zod";
 import {
   CATEGORIES, CUSTOMER_ID, DELIVERY_REF, SHOP_IDS, canTransition, hashOf, isHardReason, newId, publicKeyFromB64u, sha256Hex, sign, verify,
-  type ApprovalGrant, type AuditEvent, type Cart, type Category, type Decision, type PaymentRequest, type PaymentState, type ReasonCode,
+  type ApprovalGrant, type AuditEvent, type Cart, type Category, type Decision, type DeliveryEvent, type PaymentRequest, type PaymentState, type ReasonCode,
   type Receipt, type Rule, type Signed,
 } from "@qedi/shared/node";
 import { claudeRuleModel, draftRule, type CallModel } from "./ai/rule-draft";
 import type { Db } from "./db";
 import { BankError, type HoldResult, type Rail, type ShopClient } from "./ports";
-import { judgeHold } from "./rails/rail";
+import { judgeHold, type ChangeResult } from "./rails/rail";
 import { summarize } from "./summary";
 
 export interface BankDeps {
@@ -93,6 +93,14 @@ const CreateRuleInput = z.strictObject({
 const ReconcileInput = z.strictObject({ outcome: z.enum(["held", "declined"]), tbc_pay_id: z.string().min(1).optional() });
 const DraftInput = z.strictObject({ text: z.string().trim().min(1).max(2000) });
 const AnswerInput = z.strictObject({ approve: z.boolean(), assertion: z.unknown().optional() });
+// Shape only, and loose, so the shop's signature still verifies over everything it sent.
+const SignedDelivery = z.looseObject({
+  domain: z.string(), signer: z.string(), sig: z.string(),
+  payload: z.looseObject({
+    payment_id: z.string(), shop_id: z.string(), kind: z.enum(["delivered", "failed", "wrong_item"]),
+    at: z.string(), note: z.string().max(500).optional(),
+  }),
+});
 
 const isInt = (n: unknown, min: number, max = Number.MAX_SAFE_INTEGER): n is number =>
   Number.isSafeInteger(n) && (n as number) >= min && (n as number) <= max;
@@ -400,6 +408,76 @@ export function createBank(deps: BankDeps) {
       .catch(() => audit("payment.state", p.id, undefined, { place_order: "failed" }));
   }
 
+  const changing = new Set<string>(); // ponytail: one bank process; a DB marker if there are ever more
+
+  // Capture (on delivery) or release (the customer cancels) a hold at TBC, outside any transaction.
+  // The state changes only on TBC's confirmation. A lost or refused answer leaves the hold as it is;
+  // TBC's own record then decides, and asking again is safe because the rail reads that record first.
+  async function changeHold(paymentId: string, kind: "capture" | "cancel"): Promise<PaymentRow> {
+    const p = getPayment(paymentId);
+    if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
+    const to: PaymentState = kind === "capture" ? "captured" : "released";
+    if (p.state !== "held" || !p.tbc_pay_id) return inTx(() => { throw new IllegalTransition(p.id, p.state, to); });
+    if (changing.has(p.id)) throw new BankError(409, "IN_PROGRESS", "This payment is already being changed at TBC");
+    changing.add(p.id);
+    try {
+      const tbc_pay_id = p.tbc_pay_id;
+      audit("payment.state", p.id, undefined, { [kind]: "sending", rail: rail.label }); // saved before the call
+      let result: ChangeResult | undefined;
+      try {
+        result = await withTimeout(rail[kind]({ payment_id: p.id, tbc_pay_id, amount_tetri: p.amount_tetri }), railTimeoutMs);
+      } catch {
+        result = undefined;
+      }
+      let done = result?.outcome === "done";
+      if (!done) {
+        // An earlier answer may have been lost after TBC did it: its record decides.
+        const r = await rail.details(tbc_pay_id).catch(() => undefined);
+        done = !!r && (r.payment_id ?? p.id) === p.id && r.currency === "GEL" && (kind === "capture"
+          ? r.status === "succeeded" && r.captured_tetri === p.amount_tetri
+          : r.status === "returned" && r.returned_tetri === p.amount_tetri);
+      }
+      if (!done) {
+        const reason = result?.outcome === "declined" ? result.reason : undefined;
+        audit("payment.state", p.id, undefined, { [kind]: result ? "declined" : "unknown", ...(reason ? { reason } : {}), rail: rail.label });
+        throw result
+          ? new BankError(409, "RAIL_DECLINED", `TBC refused the ${kind}`)
+          : new BankError(502, "RAIL_UNCERTAIN", `TBC didn't confirm the ${kind}. The hold stays as it is; try again`);
+      }
+      return inTx(() => {
+        const current = getPayment(p.id)!;
+        return current.state === "held" ? transition(current, to) : current;
+      });
+    } finally {
+      changing.delete(p.id);
+    }
+  }
+
+  // POST /shop-events: a shop's signed delivery event. "delivered" captures the hold. A failed
+  // delivery or a wrong item is only recorded, as evidence for a dispute: no money moves on it.
+  async function shopEvent(body: unknown) {
+    const parsed = SignedDelivery.safeParse(body);
+    if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", "Expected a Signed<DeliveryEvent>");
+    const signed = parsed.data as unknown as Signed<DeliveryEvent>;
+    const ev = signed.payload;
+    if (!(SHOP_IDS as readonly string[]).includes(ev.shop_id) || signed.signer !== ev.shop_id
+      || !verify(signed, "qedi/delivery/v1", shopPublicKey(ev.shop_id))) {
+      throw new BankError(401, "BAD_SIGNATURE", "This event isn't signed by that shop");
+    }
+    const p = getPayment(ev.payment_id);
+    if (!p || p.shop_id !== ev.shop_id) throw new BankError(404, "NOT_FOUND", "That shop has no payment with this id");
+    db.prepare("INSERT OR IGNORE INTO delivery_events (hash, payment_id, kind, signed, received_at) VALUES (?, ?, ?, ?, ?)")
+      .run(hashOf(ev), p.id, ev.kind, JSON.stringify(signed), iso());
+    if (ev.kind === "delivered" && p.state === "held") {
+      try {
+        return { ok: true, state: (await changeHold(p.id, "capture")).state };
+      } catch (err) {
+        if (!(err instanceof BankError)) throw err; // recorded in the audit log; the shop can send the event again
+      }
+    }
+    return { ok: true, state: getPayment(p.id)!.state };
+  }
+
   async function requestPayment(keyId: string, signed: Signed<PaymentRequest>): Promise<Decision> {
     let reserved: { payment: PaymentRow; replay: boolean };
     try {
@@ -457,7 +535,7 @@ export function createBank(deps: BankDeps) {
       if (blocking.length) return transition(p, "declined", { reasons: blocking });
       db.prepare("UPDATE approvals SET approved_at = ? WHERE id = ?").run(iso(), a.id);
       db.prepare("UPDATE payments SET period_start = ? WHERE id = ?").run(periodStart(at, rule.period?.kind), p.id); // counts in the period it's approved in
-      return transition(getPayment(p.id)!, "reserved");
+      return transition(getPayment(p.id)!, "reserved", { reasons: [] }); // approved: no reasons left; approval_id says why
     });
     return decision(answered.state === "reserved" ? await submit(answered.id) : answered);
   }
@@ -620,6 +698,10 @@ export function createBank(deps: BankDeps) {
   }
 
   function listPayments() {
+    const deliveries = new Map<string, Signed<DeliveryEvent>[]>();
+    for (const d of db.prepare("SELECT payment_id, signed FROM delivery_events ORDER BY received_at, rowid").all() as { payment_id: string; signed: string }[]) {
+      deliveries.set(d.payment_id, [...(deliveries.get(d.payment_id) ?? []), JSON.parse(d.signed) as Signed<DeliveryEvent>]);
+    }
     const receipts = new Map<string, Signed<Receipt>[]>();
     for (const r of db.prepare("SELECT payment_id, signed FROM receipts ORDER BY seq").all() as { payment_id: string; signed: string }[]) {
       receipts.set(r.payment_id, [...(receipts.get(r.payment_id) ?? []), JSON.parse(r.signed) as Signed<Receipt>]);
@@ -629,7 +711,7 @@ export function createBank(deps: BankDeps) {
       amount_tetri: p.amount_tetri, refunded_tetri: p.refunded_tetri, shop_id: p.shop_id,
       cart: p.cart_json ? JSON.parse(p.cart_json) as Cart : null, tbc_pay_id: p.tbc_pay_id, rail: rail.label,
       ...(approvalOf(p.id) ? { approval_id: approvalOf(p.id)!.id } : {}),
-      created_at: p.created_at, updated_at: p.updated_at, receipts: receipts.get(p.id) ?? [],
+      created_at: p.created_at, updated_at: p.updated_at, receipts: receipts.get(p.id) ?? [], deliveries: deliveries.get(p.id) ?? [],
     }));
   }
 
@@ -684,6 +766,7 @@ export function createBank(deps: BankDeps) {
   return {
     draft, createRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, searchProducts, createCart,
     requestPayment, reserve, submit, paymentStatus, reconcile, reconcileChecked, listPayments,
+    cancelHold: (paymentId: string) => changeHold(paymentId, "cancel"), shopEvent,
     flagShop, unflagShop, onEvent, recentEvents,
   };
 }

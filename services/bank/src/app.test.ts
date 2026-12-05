@@ -67,3 +67,11 @@ test("approval routes are mounted", async () => {
   const answer = await app.inject({ method: "POST", url: "/api/approvals/appr_none", payload: { approve: true } });
   assert.deepEqual([answer.statusCode, answer.json().error.code], [404, "NOT_FOUND"]);
 });
+
+test("cancel and shop-event routes are mounted", async () => {
+  const { app } = buildApp(makeDeps().deps);
+  const cancel = await app.inject({ method: "POST", url: "/api/payments/pay_none/cancel" });
+  assert.deepEqual([cancel.statusCode, cancel.json().error.code], [404, "NOT_FOUND"]);
+  const event = await app.inject({ method: "POST", url: "/shop-events", payload: { junk: true } });
+  assert.deepEqual([event.statusCode, event.json().error.code], [400, "INVALID_REQUEST"]);
+});

@@ -25,8 +25,11 @@ export function buildApp(deps: BankDeps) {
   app.post<Id>("/api/approvals/:id", async req => bank.answerApproval(req.params.id, req.body));
   app.post<Id>("/api/keys/:id/revoke", async req => bank.revokeKey(req.params.id));
   app.get("/api/payments", async () => bank.listPayments());
+  app.post<Id>("/api/payments/:id/cancel", async req => ({ state: (await bank.cancelHold(req.params.id)).state }));
   app.post<Id>("/api/payments/:id/reconcile", async req => bank.reconcileChecked(req.params.id, req.body));
   app.post<Id>("/api/shops/:id/unflag", async req => bank.unflagShop(req.params.id));
+
+  app.post("/shop-events", async req => bank.shopEvent(req.body));
 
   // TBC's notification that a payment changed: only a hint, checked against TBC's record. Always 200.
   app.post("/tbc/callback", async req => tbcCallback({ rail: deps.rail, bank }, req.body));
