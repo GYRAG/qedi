@@ -16,8 +16,9 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.2",
     "@modelcontextprotocol/sdk": "^1.26.0",
+    "@qedi/shared": "file:../../packages/shared",
     "fastify": "^5.6.0",
-    "@qedi/shared": "*"
+    "qedi": "file:../.."
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
