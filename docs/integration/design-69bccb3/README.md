@@ -20,7 +20,7 @@ The app was installed, checked, built and rehearsed from a clean isolated checko
 
 ## Paired screenshots
 
-Before = Claude's local design candidate on baseline `5a16edb` plus the nine snapshotted files. After = the exact application commit above. Each payment pair uses the same viewport, state and dialog scroll position (top); IDs/times differ because each run starts fresh. Screenshots were inspected, not merely generated.
+Before = Claude's local design candidate on baseline `5a16edb` plus the nine snapshotted files. After = the exact application commit above. Each payment pair uses the same viewport, state and dialog scroll position (top); IDs/times differ because each run starts fresh. Screenshots were inspected, not merely generated. The in-app browser saved desktop rasters cropped at the right edge (before: 1199×720; after: 1142×720) despite the verified 1280×720 CSS viewport. The full payment card is visible in both; this is not a pixel-exact full-viewport image comparison. Phone pairs are native 390×844. No screenshots were resized or edited.
 
 | Screen | Before | After |
 |---|---|---|
