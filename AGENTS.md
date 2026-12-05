@@ -368,6 +368,18 @@ In `/api/rules/draft` the AI only drafts `rule`. Code validates it and writes `s
 - Web: React + Vite
 - Run TypeScript with `tsx`. Tests with `node:test` (`tsx --test`). The root `dev` script uses `concurrently`
 
+**Dependencies by workspace.** Every workspace also depends on `@qedi/shared`. Versions live in each `package.json`. Install a package only in the workspace that uses it (`npm i <pkg> -w services/bank`), update this table in the same PR, and post it in the team chat.
+
+| Workspace | Installed | Still to add |
+|---|---|---|
+| root | dev: `typescript`, `tsx`, `concurrently`, `@types/node` | |
+| `packages/shared` | none, Node built-ins only | |
+| `services/bank` | `fastify`, `better-sqlite3`, `@modelcontextprotocol/sdk`, `zod`; dev: `@types/better-sqlite3` | `@anthropic-ai/sdk` (`src/ai/`), `@simplewebauthn/server`, `@solana/web3.js` and `@solana/spl-token` (`src/rails/`) |
+| `services/shops` | `fastify` | `@modelcontextprotocol/sdk`, `zod` |
+| `services/agent` | `fastify` | `@modelcontextprotocol/sdk`, `@anthropic-ai/sdk`, `zod` |
+| `apps/web` | `react`, `react-dom`; dev: `vite`, `@vitejs/plugin-react`, `@types/react`, `@types/react-dom` | `@simplewebauthn/browser` |
+| `redteam`, `evals` | none yet | |
+
 **Scripts** (at the root, created in the scaffold PR)
 
 | Command | What it does |
