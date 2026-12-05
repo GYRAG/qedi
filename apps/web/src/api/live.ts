@@ -9,7 +9,7 @@ import type {
 import { isChatEvent } from "../chat";
 import { readEvents } from "./sse";
 import type { AuditEvent } from "@qedi/shared";
-import { ApiError, NOT_AVAILABLE, type QediApi } from "./types";
+import { ApiError, NOT_AVAILABLE, unlessMissing, withDisputes, type DisputeView, type PaymentView, type QediApi } from "./types";
 
 function errorOf(res: Response, data: unknown, label: string): ApiError {
   const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
@@ -83,7 +83,13 @@ export const liveApi: QediApi = {
   listApprovals: () => get("/api/approvals"),
   answerApproval: (id, body) => post(`/api/approvals/${encodeURIComponent(id)}`, body),
 
-  listPayments: () => get("/api/payments"),
+  async listPayments() {
+    const [payments, disputes] = await Promise.all([
+      get<PaymentView[]>("/api/payments"),
+      unlessMissing(get<DisputeView[]>("/api/disputes")),
+    ]);
+    return withDisputes(payments, disputes ?? []);
+  },
   cancelHold: (paymentId) => post(`/api/payments/${encodeURIComponent(paymentId)}/cancel`),
   fileDispute: (body) => post("/api/disputes", body),
   verifyReceipt: (receiptId) => get(`/api/receipts/${encodeURIComponent(receiptId)}/verify`),
@@ -104,4 +110,7 @@ export const liveApi: QediApi = {
   },
   reconcile: (paymentId, body) => post(`/api/payments/${encodeURIComponent(paymentId)}/reconcile`, body),
   unflagShop: (shopId) => post(`/api/shops/${encodeURIComponent(shopId)}/unflag`),
+  listShops: () => get("/api/shops"),
+  listDisputes: () => get("/api/disputes"),
+  confirmDispute: (id, confirm) => post(`/api/disputes/${encodeURIComponent(id)}/confirm`, { confirm }),
 };
