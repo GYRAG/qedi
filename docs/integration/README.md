@@ -1,6 +1,6 @@
 # Saved-card hackathon integration
 
-PR #31 combines Gari's selected card flow. Account payments remain parked. Original contributor PRs and merge history are preserved; this integration does not close them.
+PR #31 is Gari's requested **test integration branch, not a merge-to-main vehicle**. It combines the selected card flow; account payments remain parked. Original contributor PRs and history are preserved. Each owner lands their own reviewed changes; the bank order is #19 → #20 → #24 → #30 → #32. Integration-only changes are identified by owner in the PR.
 
 ## Windows startup
 
@@ -56,7 +56,7 @@ This uses the same Vite proxy, setup, draft, chat, payment and receipt routes. I
 
 The demo controls set the simulator's next outcome. `drop` loses the response but sends a callback; the bank fetches provider details and recovers. `drop_no_callback` stays unknown with its reservation. The console can obtain an exact reference from a **simulator-only** lookup and then ask the bank to reconcile against provider details. This is operator intervention, not a TBC lookup capability or autonomous agent recovery.
 
-The console now refuses reconciliation without a reference. The direct bank route's analyst-only decline-without-evidence exception is unchanged pending [Gari's decision](https://github.com/GYRAG/qedi/pull/19#issuecomment-7444649102). Analyst routes and first credential enrollment are still demo-trusted, not production authentication. Do not present the UI safeguard as a server policy fix.
+Both the console and bank now refuse reconciliation without a reference, following [Gari's decision in #32](https://github.com/GYRAG/qedi/pull/32). A direct HTTP decline without an ID returns 400 `INVALID_REQUEST`, stays `unknown` and retains the reservation. The smoke tests this before checked reconciliation. Analyst routes and first credential enrollment are still demo-trusted, not production authentication.
 
 The [93.20 versus 96 GEL question](https://github.com/GYRAG/qedi/pull/22#issuecomment-7444693638) is still open. No delivery-slot tool or price change was added. No account-payment contract or account rail is integrated. From #22 only its task-replay guard and sanitized transport error pattern were reused; customer-session/CSRF code was not transplanted after Gari's correction. No shared payment contract was changed.
 
@@ -68,7 +68,8 @@ The [93.20 versus 96 GEL question](https://github.com/GYRAG/qedi/pull/22#issueco
 | Qedi over-limit approval #20 | `9d38ffb8ebb30ae91fd84297ac081f269349f1cc` |
 | Capture/cancel #24 | `ef063bc01601c650d75b98e57e30ec969ec24c08` |
 | Passkey checks #30 (includes #19/#20/#24 stack) | `a3ceab05137e89471667f886108d872cebe308a5` |
-| Callback-loss #29 (Draft, stacked on #19; no submitted review at integration checkpoint) | `7f548bec8d01f4e8ab0c7d2a397f4fc0cfdc4eda` |
+| Callback-loss #29 (Draft, stacked on #19; Gari said “Good to merge after #19” in an issue comment; no submitted GitHub review) | `7f548bec8d01f4e8ab0c7d2a397f4fc0cfdc4eda` |
+| Bank follow-ups #32 | `4fd9e81fe22546c01a13cac5dbb6dba558242afd` |
 | Agent fixes #15 | `95dbe47dbf1b43871aaccfcdf4977508bd191a5f` |
 | Tamar passkey fallback #23 | `9771e93ca46aa01ce166a523e91cc07c3949b1b4` |
 | Tamar chat #25 | `802b67069a4ddf279b6fd92d8f4168087618c6f9` |

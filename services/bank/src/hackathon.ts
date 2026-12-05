@@ -9,6 +9,7 @@ import { BankError } from './ports';
 export function registerHackathon(app: FastifyInstance, bank: Bank, deps: BankDeps) {
   const simulator = process.env.TBC_MODE !== 'sandbox' && !!deps.savedCard;
   const demoConfirmation = simulator && process.env.QEDI_DEMO_CONFIRMATION === '1';
+  const hasPasskey = () => !!deps.db.prepare('SELECT 1 FROM passkeys LIMIT 1').get();
   deps.db.exec('CREATE TABLE IF NOT EXISTS demo_card (id INTEGER PRIMARY KEY, linked INTEGER NOT NULL)');
   const linked = () => !!deps.db.prepare('SELECT linked FROM demo_card WHERE id=1').get();
   const onlySimulator = () => { if (!simulator) throw new BankError(409, 'NOT_AVAILABLE', 'Simulator-only control'); };
@@ -16,7 +17,7 @@ export function registerHackathon(app: FastifyInstance, bank: Bank, deps: BankDe
     if (simulator && req.method === 'POST' && ['/api/rules', '/api/rules/draft'].includes(req.url) && !linked())
       return reply.code(409).send({ error: { code: 'CARD_REQUIRED', message: 'First link the labeled simulator card' } });
     // Explicit local fallback only. Never bypass a passkey that is already registered.
-    if (demoConfirmation && req.url.startsWith('/api/webauthn/') && !deps.db.prepare('SELECT 1 FROM passkeys LIMIT 1').get())
+    if (demoConfirmation && req.url.startsWith('/api/webauthn/') && !hasPasskey())
       return reply.code(501).send({ error: { code: 'NOT_AVAILABLE', message: 'Explicit local demo confirmation; no passkey verification' } });
   });
   app.get('/api/cards', async () => simulator && linked() ? [{ rec_id: 'demo-card', masked: deps.savedCard!.masked }] : []);
@@ -29,7 +30,7 @@ export function registerHackathon(app: FastifyInstance, bank: Bank, deps: BankDe
     const stopped_keys = bank.listRules().filter(r => r.key.status === 'active').map(r => { bank.revokeKey(r.key.id); return r.key.id; });
     deps.db.prepare('DELETE FROM demo_card').run(); return { ok: true, stopped_keys };
   });
-  app.get('/api/demo', async () => ({ simulator, model: process.env.AGENT_MODE === 'fixture' ? 'fixture' : 'claude-opus-5-5', confirmation: demoConfirmation ? 'demo-button' : 'passkey' }));
+  app.get('/api/demo', async () => ({ simulator, model: process.env.AGENT_MODE === 'fixture' ? 'fixture' : 'claude-opus-5-5', confirmation: demoConfirmation && !hasPasskey() ? 'demo-button' : 'passkey' }));
   app.get('/api/receipts/:id/verify', async req => {
     const id = (req.params as { id: string }).id;
     const row = deps.db.prepare('SELECT signed,payment_id FROM receipts WHERE id=?').get(id) as { signed: string; payment_id: string } | undefined;

@@ -71,6 +71,10 @@ try {
     const heldBudget=await remaining();await chat(outcome);assert.equal((await stats()).execution,before.execution+1);assert.equal(await remaining(),heldBudget);
     if(outcome==='drop_no_callback'){
       assert.equal((await stats()).callbacks,before.callbacks);
+      const unsupported=await fetch(base+`/api/payments/${paymentId}/reconcile`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({outcome:'declined'})});
+      assert.equal(unsupported.status,400);assert.equal((await unsupported.json() as any).error.code,'INVALID_REQUEST');
+      assert.equal((await payments()).find((p:any)=>p.id===paymentId).state,'unknown');assert.equal(await remaining(),heldBudget);
+      report.missing_reference={http_status:400,state:'unknown',reservation_preserved:true};
       const evidence=await json(`/api/demo/payments/${paymentId}/evidence`);
       assert.equal(evidence.payment_id,paymentId);assert.equal(evidence.amount_tetri,9320);
       await json(`/api/payments/${paymentId}/reconcile`,{outcome:'held',tbc_pay_id:evidence.tbc_pay_id});

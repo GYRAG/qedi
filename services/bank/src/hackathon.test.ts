@@ -4,6 +4,22 @@ import { buildApp } from './app';
 import { baseRule, makeDeps, item } from './test-helpers';
 import { FIXTURE_RULE, fixtureRuleModel } from './ai/fixture-rule';
 
+test('explicit demo mode never bypasses a registered passkey',async()=>{
+  const previous=process.env.QEDI_DEMO_CONFIRMATION;process.env.QEDI_DEMO_CONFIRMATION='1';
+  const k=makeDeps({savedCard:{rec_id:'rec_local',masked:'•••• 4417'}});const {app}=buildApp(k.deps);
+  try {
+    const post=(url:string,payload:object={})=>app.inject({method:'POST',url,payload});
+    assert.equal((await post('/api/webauthn/register/options')).statusCode,501);
+    // Fixture enrollment record: the authorization check must require its assertion, not bypass it.
+    k.deps.db.prepare('INSERT INTO passkeys VALUES (?,?,?,?,?,?)').run('credential','cus_demo',Buffer.from('test-public-key'),0,'[]','2026-12-06T00:00:00Z');
+    assert.equal((await post('/api/webauthn/register/options')).json().error.code,'PASSKEY_EXISTS');
+    await post('/api/cards/save');
+    const result=await post('/api/rules',{rule:baseRule,agent_id:'agent_demo',agent_public_key:k.agentPublicKey});
+    assert.equal(result.statusCode,401);assert.equal(result.json().error.code,'PASSKEY_REQUIRED');
+    assert.equal((await app.inject('/api/demo')).json().confirmation,'passkey');
+  } finally {await app.close();k.deps.db.close();if(previous===undefined)delete process.env.QEDI_DEMO_CONFIRMATION;else process.env.QEDI_DEMO_CONFIRMATION=previous;}
+});
+
 test('simulator card setup grants no authority; normal draft and confirmation create the key separately', async () => {
   const k=makeDeps({savedCard:{rec_id:'rec_local',masked:'•••• 4417'},ruleModel:fixtureRuleModel});
   const {app,bank}=buildApp(k.deps);
