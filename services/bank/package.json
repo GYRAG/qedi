@@ -10,6 +10,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@qedi/seal": "*",
     "@qedi/shared": "*",
     "@simplewebauthn/server": "^14.1.0",
     "better-sqlite3": "^12.11.1",

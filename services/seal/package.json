@@ -1,0 +1,17 @@
+{
+  "name": "@qedi/seal",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./devnet": "./src/devnet.ts"
+  },
+  "scripts": {
+    "address": "tsx --env-file-if-exists=../../.env src/address.ts",
+    "check": "tsc --noEmit -p . && tsx --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@qedi/shared": "*",
+    "@solana/web3.js": "^1.99.0"
+  }
+}
