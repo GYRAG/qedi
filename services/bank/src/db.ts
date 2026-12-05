@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS delivery_events (
   signed TEXT NOT NULL, received_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS flagged_shops (shop_id TEXT PRIMARY KEY, reason TEXT NOT NULL, at TEXT NOT NULL);
+-- One task cap per key; a new one replaces it. Payments after after_rowid count against it.
+CREATE TABLE IF NOT EXISTS tasks (key_id TEXT PRIMARY KEY REFERENCES keys(id), json TEXT NOT NULL, after_rowid INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS passkeys (
   id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, public_key BLOB NOT NULL, counter INTEGER NOT NULL,
   transports TEXT NOT NULL, created_at TEXT NOT NULL

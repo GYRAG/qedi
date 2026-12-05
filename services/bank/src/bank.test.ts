@@ -407,3 +407,41 @@ test("cancel releases a hold and restores the budget once; a refused or unconfir
   assert.equal(left(s), 30_000);
   assert.equal(s.rail.changes.filter(x => x === `cancel:${c}`).length, 1);
 });
+
+test("a task cap narrows the rule: across payments, to its categories, until it ends", async () => {
+  const s = setup();
+  const pay = async (category: "food" | "pharmacy", tetri: number) => s.pay(s.request(s.makeCart([item(category, tetri)])));
+  assert.equal((await pay("food", 5_000)).status, "approved");                    // before the task: doesn't count
+  const ends = new Date(T0.getTime() + DAY).toISOString();
+  assert.deepEqual(s.bank.setTask({ max_tetri: 6_000, categories: ["food"], expires_at: ends }), { ok: true });
+  assert.deepEqual(s.bank.limits(s.key_id).task, { max_tetri: 6_000, remaining_tetri: 6_000, categories: ["food"], expires_at: ends });
+  assert.deepEqual(s.bank.recentEvents().filter(e => e.kind === "task.set").map(e => [e.subject_id, e.data]),
+    [[s.key_id, { max_tetri: 6_000, categories: ["food"], expires_at: ends }]]);
+
+  assert.equal((await pay("food", 4_000)).status, "approved");
+  assert.deepEqual((await pay("food", 2_500)).reasons, ["OVER_TASK_BUDGET"]);     // 40 + 25 > 60, though the rule has 210 left
+  assert.deepEqual((await pay("pharmacy", 500)).reasons, ["CATEGORY_NOT_ALLOWED"]); // the rule allows pharmacy, the task doesn't
+  assert.equal(s.bank.limits(s.key_id).task!.remaining_tetri, 2_000);              // declines count nothing
+
+  s.bank.setTask({ max_tetri: 1_000, expires_at: ends });                         // a new task counts from zero
+  assert.deepEqual(s.bank.limits(s.key_id).task, { max_tetri: 1_000, remaining_tetri: 1_000, expires_at: ends });
+  assert.equal((await pay("pharmacy", 500)).status, "approved");
+
+  s.setNow(new Date(T0.getTime() + DAY + MIN));                                   // the task ends: the rule alone applies
+  assert.equal(s.bank.limits(s.key_id).task, undefined);
+  assert.equal((await pay("food", 2_500)).status, "approved");
+});
+
+test("over the task cap with ask, the customer approves; without an active key or with a past end, no task", async () => {
+  const s = setup({ rule: ASK });
+  s.bank.setTask({ max_tetri: 6_000, expires_at: new Date(T0.getTime() + DAY).toISOString() });
+  const asked = await s.pay(s.request(s.makeCart([item("food", 7_000)])));
+  assert.deepEqual([asked.status, asked.reasons], ["pending_approval", ["OVER_TASK_BUDGET"]]);
+  assert.equal((await s.bank.answerApproval(asked.approval_id!, { approve: true })).status, "approved");
+  assert.equal(s.bank.limits(s.key_id).task!.remaining_tetri, 0);
+
+  assert.throws(() => s.bank.setTask({ max_tetri: 6_000, expires_at: T0.toISOString() }), { code: "INVALID_REQUEST" });
+  assert.throws(() => s.bank.setTask({ max_tetri: 0, expires_at: new Date(T0.getTime() + DAY).toISOString() }), { code: "INVALID_REQUEST" });
+  s.bank.revokeKey(s.key_id);
+  assert.throws(() => s.bank.setTask({ max_tetri: 6_000, expires_at: new Date(T0.getTime() + DAY).toISOString() }), { code: "NO_ACTIVE_KEY" });
+});

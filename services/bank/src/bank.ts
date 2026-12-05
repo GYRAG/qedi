@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   CATEGORIES, CUSTOMER_ID, DELIVERY_REF, SHOP_IDS, canTransition, hashOf, isHardReason, newId, publicKeyFromB64u, sha256Hex, sign, verify,
   type ApprovalGrant, type AuditEvent, type Cart, type Category, type Decision, type DeliveryEvent, type PaymentRequest, type PaymentState, type ReasonCode,
-  type Receipt, type Rule, type Signed,
+  type Receipt, type Rule, type Signed, type TaskCap,
 } from "@qedi/shared/node";
 import { claudeRuleModel, draftRule, type CallModel } from "./ai/rule-draft";
 import type { Db } from "./db";
@@ -94,6 +94,11 @@ const CreateRuleInput = z.strictObject({
 const ReconcileInput = z.strictObject({ outcome: z.enum(["held", "declined"]), tbc_pay_id: z.string().min(1).optional() });
 const DraftInput = z.strictObject({ text: z.string().trim().min(1).max(2000) });
 const AnswerInput = z.strictObject({ approve: z.boolean(), assertion: z.unknown().optional() });
+const TaskInput = z.strictObject({
+  max_tetri: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  categories: z.array(z.enum(CATEGORIES)).min(1).optional(),
+  expires_at: z.iso.datetime(),
+});
 // Shape only, and loose, so the shop's signature still verifies over everything it sent.
 const SignedDelivery = z.looseObject({
   domain: z.string(), signer: z.string(), sig: z.string(),
@@ -257,6 +262,17 @@ export function createBank(deps: BankDeps) {
     };
   }
 
+  // The customer's cap for the current task while it lasts, and what's been spent since it was set.
+  function taskOf(keyId: string, at: Date) {
+    const row = db.prepare("SELECT json, after_rowid FROM tasks WHERE key_id = ?").get(keyId) as { json: string; after_rowid: number } | undefined;
+    if (!row) return undefined;
+    const task = JSON.parse(row.json) as TaskCap;
+    if (!(Date.parse(task.expires_at) > at.getTime())) return undefined;
+    const { used } = db.prepare(`SELECT COALESCE(SUM(amount_tetri - refunded_tetri), 0) AS used FROM payments
+      WHERE key_id = ? AND rowid > ? AND state IN (${COUNTED_SQL})`).get(keyId, row.after_rowid) as { used: number };
+    return { task, used };
+  }
+
   function keyReasons(key: KeyRow, rule: Rule, t: number): ReasonCode[] {
     const reasons: ReasonCode[] = [];
     if (key.status !== "active") reasons.push("KEY_REVOKED");
@@ -279,11 +295,11 @@ export function createBank(deps: BankDeps) {
       reasons.push("BAD_CART_SIGNATURE");
       return reasons; // nothing in the cart can be trusted
     }
-    return [...reasons, ...cartReasons(rule, cart, at)];
+    return [...reasons, ...cartReasons(key.id, rule, cart, at)];
   }
 
-  // The shop-signed cart against the rule and the budgets as of `at`. `self` is a payment being re-checked.
-  function cartReasons(rule: Rule, cart: Cart, at: Date, self = ""): ReasonCode[] {
+  // The shop-signed cart against the rule, the task cap and the budgets as of `at`. `self` is a payment being re-checked.
+  function cartReasons(keyId: string, rule: Rule, cart: Cart, at: Date, self = ""): ReasonCode[] {
     const reasons: ReasonCode[] = [];
     if (!(Date.parse(cart.expires_at) > at.getTime())) reasons.push("CART_EXPIRED");
     if (db.prepare("SELECT 1 FROM payments WHERE cart_id = ? AND state != 'declined' AND id != ?").get(cart.id, self)) reasons.push("CART_ALREADY_USED");
@@ -305,6 +321,10 @@ export function createBank(deps: BankDeps) {
       return cap !== undefined && (used.categories[c] ?? 0) + n > cap;
     })) reasons.push("OVER_CATEGORY_BUDGET");
     if (rule.total_budget_tetri !== undefined && used.total + cart.total_tetri > rule.total_budget_tetri) reasons.push("OVER_TOTAL_BUDGET");
+    const t = taskOf(keyId, at);
+    if (t?.task.categories && !reasons.includes("CATEGORY_NOT_ALLOWED")
+      && cart.items.some(i => !t.task.categories!.includes(i.category))) reasons.push("CATEGORY_NOT_ALLOWED");
+    if (t && t.used + cart.total_tetri > t.task.max_tetri) reasons.push("OVER_TASK_BUDGET");
     return reasons;
   }
 
@@ -538,7 +558,7 @@ export function createBank(deps: BankDeps) {
       const { rule } = ruleOf(key);
       const at = now();
       const shown = JSON.parse(a.reasons) as ReasonCode[];
-      const found = [...keyReasons(key, rule, at.getTime()), ...cartReasons(rule, JSON.parse(p.cart_json!) as Cart, at, p.id)];
+      const found = [...keyReasons(key, rule, at.getTime()), ...cartReasons(key.id, rule, JSON.parse(p.cart_json!) as Cart, at, p.id)];
       const blocking = found.filter(r => isHardReason(r) || !shown.includes(r));
       if (blocking.length) return transition(p, "declined", { reasons: blocking });
       db.prepare("UPDATE approvals SET approved_at = ? WHERE id = ?").run(iso(), a.id);
@@ -752,7 +772,30 @@ export function createBank(deps: BankDeps) {
     if (!key) throw new BankError(401, "KEY_UNKNOWN", "Unknown agent key");
     const { rule } = ruleOf(key);
     const summary = (db.prepare("SELECT summary FROM rules WHERE id = ?").get(rule.id) as { summary: string }).summary;
-    return { summary, remaining: remaining(rule), shops: rule.shops.filter(s => !isFlagged(s)), expires_at: rule.expires_at };
+    const t = taskOf(key.id, now());
+    const task = t && {
+      max_tetri: t.task.max_tetri, remaining_tetri: Math.max(0, t.task.max_tetri - t.used),
+      ...(t.task.categories ? { categories: t.task.categories } : {}), expires_at: t.task.expires_at,
+    };
+    return { summary, remaining: remaining(rule), shops: rule.shops.filter(s => !isFlagged(s)), expires_at: rule.expires_at, ...(task ? { task } : {}) };
+  }
+
+  // POST /api/tasks: the customer's cap for one task, on their active key. It only narrows the rule, so no passkey.
+  // A new task replaces the last one and counts from zero.
+  function setTask(body: unknown) {
+    const parsed = TaskInput.safeParse(body);
+    if (!parsed.success) throw new BankError(400, "INVALID_REQUEST", z.prettifyError(parsed.error));
+    const { max_tetri, categories, expires_at } = parsed.data;
+    if (!(Date.parse(expires_at) > now().getTime())) throw new BankError(400, "INVALID_REQUEST", "expires_at must be in the future");
+    inTx(() => {
+      const key = db.prepare("SELECT * FROM keys WHERE customer_id = ? AND status = 'active'").get(CUSTOMER_ID) as KeyRow | undefined;
+      if (!key) throw new BankError(409, "NO_ACTIVE_KEY", "There's no active agent key to set a task for");
+      const task: TaskCap = { key_id: key.id, max_tetri, ...(categories ? { categories } : {}), expires_at };
+      const { n } = db.prepare("SELECT COALESCE(MAX(rowid), 0) AS n FROM payments").get() as { n: number };
+      db.prepare("INSERT OR REPLACE INTO tasks (key_id, json, after_rowid) VALUES (?, ?, ?)").run(key.id, JSON.stringify(task), n);
+      audit("task.set", key.id, undefined, { max_tetri, ...(categories ? { categories } : {}), expires_at });
+    });
+    return { ok: true };
   }
 
   async function searchProducts(keyId: string, q: { query: string; category?: Category; max_price_tetri?: number }) {
@@ -803,7 +846,7 @@ export function createBank(deps: BankDeps) {
   recover();
 
   return {
-    draft, createRule, confirmRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, searchProducts, createCart,
+    draft, createRule, confirmRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, setTask, searchProducts, createCart,
     requestPayment, reserve, submit, paymentStatus, reconcile, reconcileChecked, listPayments,
     cancelHold: (paymentId: string) => changeHold(paymentId, "cancel"), shopEvent, webauthn,
     flagShop, unflagShop, listShops, onEvent, recentEvents,
