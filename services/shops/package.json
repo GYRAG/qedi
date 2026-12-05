@@ -1,0 +1,13 @@
+{
+  "name": "@qedi/shops",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
+    "check": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@qedi/shared": "*",
+    "fastify": "^5.12.8"
+  }
+}
