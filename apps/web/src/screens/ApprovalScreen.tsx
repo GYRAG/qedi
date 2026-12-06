@@ -218,7 +218,7 @@ function Approval({
             <div className="total">
               <dt>{t.approvals.total}</dt>
               <dd>
-                <Money>{gel(cart.total_tetri)}</Money>
+                <Money>{gelExact(cart.total_tetri)}</Money>
               </dd>
             </div>
           </dl>

@@ -728,6 +728,11 @@ main.wrap { padding-bottom: 72px; }
 .confirm-over dd { padding: 4px 11px; border-radius: var(--q-radius-pill); background: var(--q-peach); color: var(--q-on-fill); font-size: 14px; font-weight: var(--q-emphasis-weight); }
 .confirm-step .notice { font-size: 14px; }
 .confirm-step .actionbar-buttons { margin-top: 2px; }
+/* The basket's total, right before the buttons: set like the offers' totals (the display face, the largest figure
+   in the list) with its label in the ink colour, so what gets charged reads at a glance. The ₾ stays with the number. */
+.approval .lines .total { align-items: center; margin-top: 8px; padding-top: 14px; }
+.approval .lines .total dt { color: var(--q-ink); font-size: 16px; font-weight: var(--q-emphasis-weight); }
+.approval .lines .total .q-money { font: 700 24px/1.1 var(--q-display-font); letter-spacing: .01em; white-space: nowrap; }
 
 /* The receipt: shop, final amount and status carry the weight; the item lines stay quiet below them. */
 .detail .q-payment-byline > span:last-child { font-size: 18px; font-weight: var(--q-emphasis-weight); }
@@ -738,6 +743,10 @@ main.wrap { padding-bottom: 72px; }
   .q-payment-banner.ask-banner h3.ask-shop { font-size: 22px; }
   .confirm-step { padding: 16px; gap: 10px; }
   .confirm-facts .confirm-amount { font-size: 28px; }
+  /* "Confirm with your passkey" is wider than a phone allows on one line beside "Back": it wraps inside its button
+     instead of pushing the step, and the page, past the screen's edge. */
+  .confirm-step .actionbar-buttons { grid-template-columns: auto minmax(0, 1fr); }
+  .confirm-step .actionbar-buttons .q-button { white-space: normal; line-height: 1.25; text-align: center; }
   .detail .q-payment-byline > span:last-child { font-size: 16px; }
   .detail .payment-identity h3 { font-size: 23px; }
   .payment-basket .q-money { font-size: 14px; }
