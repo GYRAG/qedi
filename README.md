@@ -2,7 +2,9 @@
 
 Qedi lets a customer give a shopping agent a spending rule in Georgian. The agent can buy groceries using a revocable key without seeing the customer's card. The bank checks the signed cart, including delivery fees, and reserves the budget before it sends a payment request.
 
-Built for the GAIA National AI Hackathon 2026. [Run the demo](#setup-and-run) · [How AI is used](#how-ai-is-used) · [System design](#system-design-and-source-map) · [Real vs mock](#real-vs-mock)
+It is for a Georgian bank's cardholders who hand routine shopping, such as groceries and pharmacy orders, to an AI agent. Agents can find and compare products but stop at payment, and giving one a card number gives it unlimited authority. In Qedi the bank enforces the limits, not the agent: the agent never sees the card, and the customer can revoke its key at any time. Rules are written in Georgian, amounts are in GEL and tetri, the shop catalogs are Georgian, and payments go through a local bank's card checkout rather than a global provider such as Stripe.
+
+Built for the GAIA National AI Hackathon 2026. [Run the demo](#setup-and-run) · [How AI is used](#how-ai-is-used) · [Standards](#standards) · [System design](#system-design-and-source-map) · [Error scenarios](#error-scenarios) · [Real vs mock](#real-vs-mock)
 
 **Try it in Georgian:** `ორი ლიტრი რძე მიყიდე, მიწოდებიანად 100 ლარამდე.` The agent compares signed offers. In the demo catalog, two one-litre bottles from „ფოთოლი“ cost 8.20 GEL plus 5 GEL delivery. The 13.20 GEL hold becomes a captured payment when the operator simulates delivery.
 
@@ -32,7 +34,9 @@ The [organizer's brief and submission form](https://www.aiassociation.ge/ai-hack
 | Setup and Georgian customer journey | Commands and request above |
 | Technologies, model, protocols and design | [AI roles](#how-ai-is-used), [component map and diagram](#system-design-and-source-map), [trade-offs and scaling](./PLAN.md#18-trade-offs-and-scaling) |
 | Working and simulated components | [Real vs mock](#real-vs-mock), [card simulator and provider limits](./services/bank/src/rails/README.md) |
-| Verification and failure recovery | [Repeatable checks and receipt verification](./integration/smoke/README.md) |
+| Who it's for and the Georgian context | [The introduction](#qedi) |
+| Agentic commerce standard (AP2, UCP) | [Standards](#standards) |
+| Verification and failure recovery | [Error scenarios](#error-scenarios), [audit log and agent firewall](#error-scenarios), [repeatable checks and receipt verification](./integration/smoke/README.md) |
 
 ## How AI is used
 
@@ -46,6 +50,22 @@ Live mode uses **Anthropic Claude Opus 5.5** (`claude-opus-5-5`) through the Ant
 | Explain a dispute | Reads case evidence through read-only tools and cites records in its explanation. | A decision table recommends an outcome. An analyst confirms before a refund runs. |
 
 The fixture run scripts the rule and shopping steps, screens listings with code rules and uses the dispute table's explanation. For an example of a live call, the team recorded a purchase of two litres of milk for 13.20 GEL including delivery, followed by a simulated capture. [Live rehearsal evidence](./docs/integration/live-evidence.json)
+
+## Standards
+
+Qedi imitates **AP2** for spending authority and **UCP** for checkout. It borrows their roles, not their schemas, and claims no conformance.
+
+| Role | In Qedi | Signed by |
+| --- | --- | --- |
+| AP2 intent mandate | The customer's spending rule and the agent it is for | The customer, with a passkey (the labelled demo button in the fixture run) |
+| AP2 cart mandate | The cart (`Signed<Cart>`): items, categories, prices, fees, total, delivery address and expiry | The shop, with Ed25519 |
+| AP2 payment mandate | The payment request for that cart (`Signed<PaymentRequest>`) | The agent, with its registered Ed25519 key |
+| One-cart approval | A cart over the limit, approved for that cart only | The customer, with a passkey |
+| Receipt (our addition) | A new receipt for every change of payment state | The bank, with Ed25519 |
+
+Each shop is a UCP-style merchant: it exposes `search_products`, `get_product`, `create_checkout`, `place_order` and `get_order` over MCP, and only the bank calls them.
+
+**Why these two.** AP2's mandates answer who allowed a payment, and UCP-style tools give the agent one way to buy from any shop. The reference integrations of AP2, UCP and ACP come from global card networks and payment providers, while Georgian shops and banks use local rails. In Qedi the mandates end at the bank, which charges through an adapter for TBC Checkout's saved-card payments (a simulator in this demo).
 
 ## System design and source map
 
@@ -68,7 +88,25 @@ flowchart LR
     Bank -->|Receipt hashes| Seal["Optional devnet seal"]
 ```
 
-A lost provider response leaves the payment `unknown` and its budget reserved. The bank checks provider details before changing the state. Replaying the same signed request and idempotency key returns its recorded decision. [Payment flow and design trade-offs](./PLAN.md) · [Team and ownership](./AGENTS.md#2-who-owns-what)
+[Payment flow and design trade-offs](./PLAN.md) · [Team and ownership](./AGENTS.md#2-who-owns-what)
+
+## Error scenarios
+
+| Scenario | What happens |
+| --- | --- |
+| TBC declines the hold | Nothing is charged, and the reserved budget comes back. |
+| TBC's answer is lost (a timeout, a server error or a crash) | The payment is `unknown`. Its budget stays reserved and nothing is retried. The bank settles it from TBC's record when the callback comes, or an analyst reconciles it in the console. |
+| TBC's callback arrives twice | The bank acts only on TBC's own record of the payment, after checking its amount, currency and payment id. The repeat changes nothing. |
+| The same request is sent again | It gets its first decision back, and nothing is charged twice. The same idempotency key with a different cart is refused. |
+| Two payments race for the last of the budget | One reserves, and the other is declined over budget. |
+| A cart is over the limit | If the rule says to ask, the customer approves that one cart with a passkey. Otherwise the bank declines it. |
+| A listing tries to instruct the agent (prompt injection) | The shop-data filter flags the shop. It drops out of search and payment until an analyst clears the flag. |
+| The key is revoked before the payment is sent | Nothing reaches TBC, and the reservation is released. |
+| A cart is changed after the shop signed it | The bank declines it with `BAD_CART_SIGNATURE`. |
+
+**Audit log.** Every decision writes an audit event with its reason codes, and the bank console shows them live.
+
+**Agent firewall.** The bank's payment checks, plus the shop-data filter on untrusted shop text. `npm run redteam` runs 23 scripted cases against the real bank and prints a scorecard with the filter off and on. Attacks that reached payment: 22 of 22 for an agent holding a bare card (computed), 2 with the filter off, 1 with it on, and no legitimate purchase declined. The one left is listed as a residual risk: a shop that signs a false category, which the bank can't see.
 
 ## Real vs mock
 
