@@ -36,7 +36,7 @@ Submissions close at about 23:45 Tbilisi time on 6 December 2026. Each section b
 - a Claude shopping agent;
 - a TBC-shaped card simulator.
 
-The bank seals receipts on Solana devnet every 30 seconds. All 207 automated tests pass (`npm run check`).
+The bank seals receipts on Solana devnet every 30 seconds. All 220 automated tests pass (`npm run check`).
 
 | Part | In the MVP |
 | --- | --- |
@@ -44,7 +44,7 @@ The bank seals receipts on Solana devnet every 30 seconds. All 207 automated tes
 | Claude: rule converter, shopping agent, shop-data filter (`claude-opus-5-5`) | Real |
 | Passkey confirmations | Real WebAuthn |
 | Receipt seal | Real, on Solana devnet |
-| Disputes | A table in code recommends who pays, and an analyst confirms. The Claude dispute agent that writes the reasoning is merged ([#40](https://github.com/GYRAG/qedi/pull/40)) and is being connected to the bank. |
+| Disputes | A table in code recommends who pays, and an analyst confirms. The Claude dispute agent writes the reasoning, citing the evidence ([#40](https://github.com/GYRAG/qedi/pull/40)). |
 | Card payments | A local simulator shaped like TBC Checkout, labelled "simulator" on every call. TBC's sandbox is used only if the mentor enables it. |
 | Shops | Three fictional Georgian shops, connected over MCP |
 
@@ -188,6 +188,5 @@ Full names still need to be added.
 - [ ] Record the video (Demo video above), in English, on `npm run dev` with sealing on.
 - [ ] Put the seal transaction from that recording in On-chain verification, in place of the rehearsal one.
 - [ ] Add full names in Team, and have each person check their row.
-- [ ] Connect the dispute agent in `services/bank/src/index.ts`, or drop its `verify_seal` from Solana integration.
 - [ ] Push the architecture docs (`docs/system/`) and the updated README, so the repository link shows them.
 - [ ] Gari submits on Superteam Earn before about 23:45 Tbilisi time on 6 December 2026. It needs a Superteam login.
