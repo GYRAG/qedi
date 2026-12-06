@@ -22,8 +22,14 @@ const servers: { close(): Promise<unknown> }[] = [];
 let secret = "", keyId = "";
 let bank: BankTools;
 
-const json = async (path: string, body?: unknown) => (await fetch(`${URLS.bank}${path}`,
-  body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+// The customer's routes need a signed-in session (prototype sign-in): sign in with the demo button once.
+let cookie = "";
+const json = async (path: string, body?: unknown) => {
+  if (!cookie) cookie = (await fetch(`${URLS.bank}/api/session/demo`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }))
+    .headers.get("set-cookie")!.split(";")[0];
+  return (await fetch(`${URLS.bank}${path}`, body === undefined ? { headers: { cookie } }
+    : { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) })).json();
+};
 const tool = async (name: string, args: Record<string, unknown>) => {
   const r = await bank.call(name, args);
   if (!r.ok) throw Object.assign(new Error(r.error.message), { code: r.error.code });

@@ -12,8 +12,11 @@ const output=new URL('./output/',import.meta.url);
 const runtime=JSON.parse(readFileSync(new URL('runtime.json',output),'utf8'));
 assert.equal(runtime.agent_mode,'fixture'); assert.equal(runtime.demo_confirmation,true);
 const base=runtime.urls.web; // same Vite proxy and endpoints as the browser
+// Customer routes need a signed-in session (prototype sign-in): the demo button, once.
+let cookie='';
 async function json(path:string,body?:unknown) {
-  const r=await fetch(base+path,body===undefined?{}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  if(!cookie) cookie=(await fetch(base+'/api/session/demo',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).headers.get('set-cookie')!.split(';')[0];
+  const r=await fetch(base+path,body===undefined?{headers:{cookie}}:{method:'POST',headers:{'content-type':'application/json',cookie},body:JSON.stringify(body)});
   assert.equal(r.status,200,path); return r.json() as Promise<any>;
 }
 const stats=()=>json('/api/demo/stats');

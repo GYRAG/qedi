@@ -54,6 +54,11 @@ CREATE TABLE IF NOT EXISTS passkeys (
   id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, public_key BLOB NOT NULL, counter INTEGER NOT NULL,
   transports TEXT NOT NULL, created_at TEXT NOT NULL
 );
+-- Customer sessions. id is the SHA-256 of the cookie's token; the token itself is never stored.
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, method TEXT NOT NULL, credential_id TEXT,
+  created_at TEXT NOT NULL, authenticated_at TEXT NOT NULL, expires_at TEXT NOT NULL, ended_at TEXT
+);
 -- One row per challenge the bank issued. A used row keeps the assertion and what the customer was shown.
 CREATE TABLE IF NOT EXISTS passkey_challenges (
   challenge TEXT PRIMARY KEY, purpose TEXT NOT NULL, hash TEXT, expires_at TEXT NOT NULL,

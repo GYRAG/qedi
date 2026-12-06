@@ -3,16 +3,18 @@ import assert from 'node:assert/strict';
 import { buildApp } from './app';
 import { baseRule, makeDeps, item } from './test-helpers';
 import { FIXTURE_RULE, fixtureRuleModel } from './ai/fixture-rule';
+import { signedIn } from './test-passkey';
 
 test('explicit demo mode never bypasses a registered passkey',async()=>{
   const previous=process.env.QEDI_DEMO_CONFIRMATION;process.env.QEDI_DEMO_CONFIRMATION='1';
   const k=makeDeps({savedCard:{rec_id:'rec_local',masked:'•••• 4417'}});const {app}=buildApp(k.deps);
   try {
-    const post=(url:string,payload:object={})=>app.inject({method:'POST',url,payload});
+    const b=await signedIn(app);const post=(url:string,payload:object={})=>b.post(url,payload);
     assert.equal((await post('/api/webauthn/register/options')).statusCode,501);
     // Fixture enrollment record: the authorization check must require its assertion, not bypass it.
     k.deps.db.prepare('INSERT INTO passkeys VALUES (?,?,?,?,?,?)').run('credential','cus_demo',Buffer.from('test-public-key'),0,'[]','2026-12-06T00:00:00Z');
-    assert.equal((await post('/api/webauthn/register/options')).json().error.code,'PASSKEY_EXISTS');
+    // With a passkey on file the demo shortcut is off: the normal route answers (a fresh session may add another passkey).
+    assert.equal((await post('/api/webauthn/register/options')).statusCode,200);
     await post('/api/cards/save');
     const result=await post('/api/rules',{rule:baseRule,agent_id:'agent_demo',agent_public_key:k.agentPublicKey});
     assert.equal(result.statusCode,401);assert.equal(result.json().error.code,'PASSKEY_REQUIRED');
@@ -24,7 +26,7 @@ test('simulator card setup grants no authority; normal draft and confirmation cr
   const k=makeDeps({savedCard:{rec_id:'rec_local',masked:'•••• 4417'},ruleModel:fixtureRuleModel});
   const {app,bank}=buildApp(k.deps);
   try {
-    const post=(url:string,payload:object={})=>app.inject({method:'POST',url,payload});
+    const b=await signedIn(app);const post=(url:string,payload:object={})=>b.post(url,payload);
     assert.equal((await post('/api/rules/draft',{text:FIXTURE_RULE})).statusCode,409);
     assert.equal((await post('/api/cards/save')).statusCode,200);
     assert.equal(bank.listRules().length,0); assert.equal(k.rail.calls,0);

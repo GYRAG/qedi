@@ -9,14 +9,17 @@ import { CUSTOMER_ID, URLS, canonical, sha256Hex } from "@qedi/shared/node";
 import type { Db } from "./db";
 import { BankError } from "./ports";
 
-// The demo customer's passkey (AGENTS.md §5). An assertion confirms one RuleGrant or ApprovalGrant: its challenge is
+// The customer's passkeys (AGENTS.md §5). An assertion confirms one RuleGrant or ApprovalGrant: its challenge is
 // bound to the grant's hash, used once, and valid for 5 minutes. Raw assertions are stored, never logged.
+// Prototype (not in §5 yet): a passkey also signs the customer in, and a signed-in session adds passkeys.
 const RP_ID = "localhost";
 const ORIGIN = URLS.web;
 const TTL_MS = 5 * 60_000;
 
 const SignInput = z.strictObject({ purpose: z.enum(["rule", "approval"]), hash: z.string().regex(/^[a-f0-9]{64}$/) });
-type PasskeyRow = { id: string; public_key: Buffer; counter: number; transports: string };
+type PasskeyRow = { id: string; customer_id: string; public_key: Buffer; counter: number; transports: string };
+/** The session a passkey is added from: the caller has checked it signed in within the last 5 minutes. */
+type Owner = { id: string; customer_id: string };
 
 /** A verified assertion that hasn't been used yet. `use()` spends it inside the caller's transaction. */
 export type Confirmation = { challenge: string; credential_id: string; counter: number; assertion: unknown };
@@ -25,7 +28,7 @@ const invalid = () => new BankError(401, "PASSKEY_INVALID", "This passkey confir
 
 export function createPasskeys(db: Db, now: () => Date) {
   const iso = () => now().toISOString();
-  const credentials = () => db.prepare("SELECT * FROM passkeys WHERE customer_id = ?").all(CUSTOMER_ID) as PasskeyRow[];
+  const credentials = (customer_id = CUSTOMER_ID) => db.prepare("SELECT * FROM passkeys WHERE customer_id = ?").all(customer_id) as PasskeyRow[];
   const transports = (c: PasskeyRow) => JSON.parse(c.transports) as AuthenticatorTransport[];
   const open = (challenge: string, purpose: string) => db.prepare(
     "SELECT hash FROM passkey_challenges WHERE challenge = ? AND purpose = ? AND used_at IS NULL AND expires_at > ?",
@@ -41,32 +44,63 @@ export function createPasskeys(db: Db, now: () => Date) {
     if (r.changes !== 1) throw invalid();
   }
 
-  async function registerOptions() {
-    // MOCK: the demo customer has no bank sign-in, so the first passkey registered is trusted and no second one is taken.
-    // Real: the customer signs in to the bank before adding a passkey.
-    if (credentials().length) throw new BankError(409, "PASSKEY_EXISTS", "This customer already has a passkey");
+  /** Options to add a passkey to the signed-in customer's account. The challenge is bound to that session. */
+  async function registerOptions(owner: Owner) {
     const options = await generateRegistrationOptions({
-      rpName: "Qedi", rpID: RP_ID, userName: CUSTOMER_ID, attestationType: "none",
-      authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
+      rpName: "Qedi", rpID: RP_ID, userName: owner.customer_id, userID: new TextEncoder().encode(owner.customer_id),
+      attestationType: "none",
+      // Discoverable, so the passkey can sign in without a user name; the bank finds the account from the credential.
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      excludeCredentials: credentials(owner.customer_id).map(c => ({ id: c.id, transports: transports(c) })),
     });
-    issue(options.challenge, "register", null, expiry());
+    issue(options.challenge, "register", owner.id, expiry());
     return options;
   }
 
-  async function registerVerify(body: unknown) {
+  async function registerVerify(body: unknown, owner: Owner) {
     const response = body as RegistrationResponseJSON;
     const v = await verifyRegistrationResponse({
-      response, expectedChallenge: c => !!open(c, "register"), expectedOrigin: ORIGIN, expectedRPID: RP_ID, requireUserVerification: true,
+      response, expectedChallenge: c => open(c, "register")?.hash === owner.id, expectedOrigin: ORIGIN, expectedRPID: RP_ID,
+      requireUserVerification: true,
     }).catch(() => undefined);
     if (!v?.verified) throw invalid();
     const { credential } = v.registrationInfo;
     db.transaction(() => {
       spend(decodeClientDataJSON(response.response.clientDataJSON).challenge, credential.id, null, "registration");
-      if (credentials().length) throw new BankError(409, "PASSKEY_EXISTS", "This customer already has a passkey");
+      if (db.prepare("SELECT 1 FROM passkeys WHERE id = ?").get(credential.id)) throw new BankError(409, "PASSKEY_EXISTS", "This passkey is already added");
       db.prepare("INSERT INTO passkeys (id, customer_id, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .run(credential.id, CUSTOMER_ID, Buffer.from(credential.publicKey), credential.counter, JSON.stringify(credential.transports ?? []), iso());
+        .run(credential.id, owner.customer_id, Buffer.from(credential.publicKey), credential.counter, JSON.stringify(credential.transports ?? []), iso());
     }).immediate();
-    return { ok: true };
+    return { ok: true, credential_id: credential.id };
+  }
+
+  /** Sign-in options: a fresh random challenge, no user name. The browser offers the passkeys it has for this site. */
+  async function loginOptions() {
+    const options = await generateAuthenticationOptions({ rpID: RP_ID, userVerification: "required" });
+    issue(options.challenge, "login", null, expiry());
+    return options;
+  }
+
+  /**
+   * Verifies a sign-in assertion: a live sign-in challenge, origin, RP ID, user verification, and the signature
+   * against the stored public key. The account is the one the verified credential belongs to. Spend it with `use()`.
+   */
+  async function loginCheck(assertion: unknown): Promise<Confirmation & { customer_id: string }> {
+    const response = assertion as AuthenticationResponseJSON;
+    const cred = typeof response?.id === "string"
+      ? db.prepare("SELECT * FROM passkeys WHERE id = ?").get(response.id) as PasskeyRow | undefined
+      : undefined;
+    if (!cred) throw invalid();
+    const v = await verifyAuthenticationResponse({
+      response, expectedOrigin: ORIGIN, expectedRPID: RP_ID, requireUserVerification: true,
+      expectedChallenge: c => !!open(c, "login"),
+      credential: { id: cred.id, publicKey: new Uint8Array(cred.public_key), counter: cred.counter, transports: transports(cred) },
+    }).catch(() => undefined);
+    if (!v?.verified) throw invalid();
+    return {
+      challenge: decodeClientDataJSON(response.response.clientDataJSON).challenge, credential_id: cred.id,
+      counter: v.authenticationInfo.newCounter, assertion, customer_id: cred.customer_id,
+    };
   }
 
   /** `isPendingApproval` says whether an approval waiting for the customer has a grant with this hash. */
@@ -113,6 +147,7 @@ export function createPasskeys(db: Db, now: () => Date) {
   // MOCK: until the customer registers a passkey, rules and approvals go through without one (the confirm-button
   // fallback, AGENTS.md cut order). Real: the customer registers a passkey on joining, so one is always required.
   const required = () => credentials().length > 0;
+  const count = (customer_id: string) => credentials(customer_id).length;
 
-  return { registerOptions, registerVerify, signOptions, check, use, required };
+  return { registerOptions, registerVerify, loginOptions, loginCheck, signOptions, check, use, required, count };
 }
