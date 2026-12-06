@@ -16,6 +16,8 @@ interface Result {
   text: string;
   tone: Tone;
   icon: "check" | "cross" | "stop" | "search" | "clock";
+  /** The payment the answer led to, when the bank sent it on: its receipt is one tap away. */
+  paymentId?: string;
 }
 
 function resultOf(decision: Decision, limitTetri: number | undefined, a: ApprovalView): Result {
@@ -25,10 +27,11 @@ function resultOf(decision: Decision, limitTetri: number | undefined, a: Approva
       text: t.approvals.approved(shopName(cart.shop_id), gelExact(cart.total_tetri), limitTetri === undefined ? "—" : gel(limitTetri)),
       tone: "positive",
       icon: "check",
+      paymentId: decision.payment_id,
     };
   }
   if (decision.status === "unknown" || decision.status === "pending_approval") {
-    return { text: t.approvals.pendingResult, tone: "review", icon: "search" };
+    return { text: t.approvals.pendingResult, tone: "review", icon: "search", paymentId: decision.payment_id };
   }
   if (decision.reasons.includes("CUSTOMER_DECLINED")) return { text: t.approvals.declinedByYou, tone: "neutral", icon: "cross" };
   return {
@@ -77,6 +80,14 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
       {results.map((r, i) => (
         <Notice key={i} tone={r.tone} icon={r.icon}>
           {r.text}
+          {r.paymentId && (
+            <p>
+              <a className="more" href={`#history/${encodeURIComponent(r.paymentId)}`}>
+                {t.approvals.openPayment}
+                <Icon name="arrow" size="sm" />
+              </a>
+            </p>
+          )}
         </Notice>
       ))}
 
@@ -197,7 +208,7 @@ function Approval({
                 <dt>
                   {item.name} {item.qty > 1 && <span className="qty">{t.approvals.qty(item.qty)}</span>}
                 </dt>
-                <dd>{gel(item.qty * item.unit_price_tetri)}</dd>
+                <dd>{gelExact(item.qty * item.unit_price_tetri)}</dd>
               </div>
             ))}
             {hidden > 0 && (
@@ -208,12 +219,12 @@ function Approval({
                     <Icon name="chev" size="sm" />
                   </button>
                 </dt>
-                <dd>{gel(cart.items.slice(SHOWN_ITEMS).reduce((s, i) => s + i.qty * i.unit_price_tetri, 0))}</dd>
+                <dd>{gelExact(cart.items.slice(SHOWN_ITEMS).reduce((s, i) => s + i.qty * i.unit_price_tetri, 0))}</dd>
               </div>
             )}
             <div>
               <dt>{t.approvals.delivery}</dt>
-              <dd>{cart.fees_tetri === 0 ? t.approvals.free : gel(cart.fees_tetri)}</dd>
+              <dd>{cart.fees_tetri === 0 ? t.approvals.free : gelExact(cart.fees_tetri)}</dd>
             </div>
             <div className="total">
               <dt>{t.approvals.total}</dt>
@@ -228,7 +239,7 @@ function Approval({
             <ul>
               <li>
                 <Icon name="cart" size="sm" />
-                {t.approvals.scopeCart(shopName(cart.shop_id), gel(cart.total_tetri))}
+                {t.approvals.scopeCart(shopName(cart.shop_id), gelExact(cart.total_tetri))}
               </li>
               <li>
                 <Icon name="check" size="sm" />
@@ -297,7 +308,7 @@ function Approval({
               <Button tone="quiet" busy={pressed === "decline"} disabled={!!pressed} onClick={() => onAnswer(false)}>
                 {t.approvals.decline}
               </Button>
-              <Button ref={approveButton} tone="action" icon="check" disabled={expired || !!pressed} onClick={() => setConfirming(true)}>
+              <Button ref={approveButton} tone="action" icon="arrow" disabled={expired || !!pressed} onClick={() => setConfirming(true)}>
                 {t.approvals.approve}
               </Button>
             </div>

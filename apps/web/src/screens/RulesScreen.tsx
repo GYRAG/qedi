@@ -4,7 +4,7 @@ import { FoldedRing } from "../components/FoldedRing";
 import {
   Button, Chip, CountingMoney, Dialog, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, Unavailable, useAction, useLoad,
 } from "../components/ui";
-import { date, gel } from "../format";
+import { date, gel, gelExact } from "../format";
 import { methodOf } from "../passkey";
 import { shopName, t } from "../strings";
 import { budgetView, ruleLines, type BudgetView } from "../view";
@@ -76,12 +76,28 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
       {current ? (
         <BudgetHero view={current} budget={budget} />
       ) : (
+        // No rule yet: the two steps in order, with the next one as the only button.
         <section className="hero hero-empty q-light">
           <div className="budget">
-            <p className="hero-label">{t.rule.none}</p>
-            {canSetUp && (
+            <h2 className="hero-label">{t.rule.noneTitle}</h2>
+            <p className="hero-lead">{t.rule.noneLead}</p>
+            <ol className="setup-steps">
+              <li data-done={card ? "" : undefined}>
+                {card ? <Icon name="check" /> : <b>1</b>}
+                <span>{card ? t.rule.stepCardDone(card.masked) : t.rule.stepCard}</span>
+              </li>
+              <li>
+                <b>2</b>
+                <span>{t.rule.stepRule}</span>
+              </li>
+            </ol>
+            {canSetUp ? (
               <Button tone="ink" icon="arrow" onClick={() => setSetupOpen(true)}>
                 {t.rule.create}
+              </Button>
+            ) : (
+              <Button tone="ink" icon="card" busy={action.busy} onClick={saveCard}>
+                {t.card.save}
               </Button>
             )}
           </div>
@@ -188,6 +204,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
             </section>
           )}
 
+          {(card || current || cards === null) && (
           <section className="panel">
             <header className="panel-head">
               <h2>{t.card.heading}</h2>
@@ -217,6 +234,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
               </>
             )}
           </section>
+          )}
 
           {message && <Notice icon="check">{message}</Notice>}
           <ErrorText error={action.error ?? error} />
@@ -337,6 +355,11 @@ function BudgetHero({ view, budget }: { view: RuleView; budget?: BudgetView }) {
               <i className="ticks" aria-hidden="true" style={{ "--fill": `${fill}%` } as CSSProperties} />
               {t.budget.limit(budget.kind)} <b>{gel(budget.limit_tetri)}</b>
             </p>
+            {view.rule.per_order_max_tetri !== undefined && (
+              <p className="period per-order">
+                {t.budget.perOrder} <b>{gel(view.rule.per_order_max_tetri)}-მდე</b>
+              </p>
+            )}
           </>
         )}
       </div>
@@ -391,8 +414,8 @@ function RequestCard({ approval, limit }: { approval: ApprovalView; limit?: numb
       </p>
       <h2>{shopName(cart.shop_id)}</h2>
       <p>
-        <b>{gel(cart.total_tetri)}</b>
-        {over > 0 && ` · ${t.request.over(gel(over))}`}
+        <b>{gelExact(cart.total_tetri)}</b>
+        {over > 0 && ` · ${t.request.over(gelExact(over))}`}
       </p>
       <a className="review" href="#approvals">
         {t.request.review}

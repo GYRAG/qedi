@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type PaymentView } from "../api";
 import { ErrorText, Glyph, Loading, Status, Empty, useLoad } from "../components/ui";
-import { dateTime, gel } from "../format";
+import { dateTime, gelExact } from "../format";
 import { shopName, t } from "../strings";
 import { glyphFor, isVoid, itemCount, OPEN_STATES, paymentStatus } from "../view";
 import { PaymentDetail } from "./PaymentDetail";
@@ -95,7 +95,8 @@ export function PaymentRow({ payment: p, onOpen }: { payment: PaymentView; onOpe
   const status = paymentStatus(p);
   const cart = p.cart;
   const glyph = glyphFor(cart);
-  const amount = gel(p.amount_tetri);
+  // Exact, so a column of payments lines up: 104.00 above 93.20, not 104 above 93.20.
+  const amount = gelExact(p.amount_tetri);
 
   return (
     <button type="button" className="prow" onClick={onOpen}>

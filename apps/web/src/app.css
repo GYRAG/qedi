@@ -140,7 +140,16 @@ main.wrap { padding-bottom: 72px; }
 .hero-stopped .figure { filter: grayscale(1); opacity: .4; }
 .hero-stopped .figure::before { background: #ffffff14; }
 .hero-empty { background: var(--q-lime); color: var(--q-ink); min-height: 220px; }
-.hero-empty .hero-label { font-size: 18px; margin-bottom: 18px; max-width: 34ch; }
+.hero-empty .hero-label { font: 700 26px/1.2 var(--q-display-font); letter-spacing: .01em; margin-bottom: 6px; }
+.hero-lead { font-size: 15px; line-height: 1.55; max-width: 40ch; }
+/* The two setup steps; the done one is ticked and quiet, the button below is always the next one. */
+.setup-steps { list-style: none; margin: 14px 0 20px; padding: 0; display: grid; gap: 10px; max-width: 44ch; }
+.setup-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; font-size: 15px; line-height: 1.5; }
+.setup-steps li > b, .setup-steps li > .icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--q-ink); color: var(--q-lime); font-size: 13px; }
+.setup-steps li > .icon { padding: 6px; background: transparent; color: var(--q-ink); box-shadow: inset 0 0 0 1.5px currentColor; }
+.setup-steps li[data-done] > span { color: color-mix(in srgb, var(--q-ink) 72%, transparent); }
+.hero .per-order { margin-top: 6px; }
+.hero .per-order::before { content: ""; display: inline-block; width: 65px; }
 .hero-shape { position: absolute; width: 300px; right: -60px; bottom: -90px; color: var(--q-cobalt); z-index: -1; }
 
 /* the budget split on paper, after the design system's .q-budget-split */
@@ -388,6 +397,8 @@ main.wrap { padding-bottom: 72px; }
   .amount { font-size: 77px; margin: 5px 0 12px; }
   .period { display: block; font-size: 11px; }
   .period .ticks { display: block; height: 8px; margin-bottom: 6px; }
+  .hero .per-order { margin-top: 2px; }
+  .hero .per-order::before { content: none; }
   .period b { font-size: 12px; }
   .figure { inset: 7px -17% 0 45%; }
   .hero-shape { width: 200px; right: -70px; bottom: -80px; }
@@ -421,7 +432,9 @@ main.wrap { padding-bottom: 72px; }
   .chat-working { animation: none; }
 }
 
-.demo-mode { display:grid; gap:8px; padding:16px 0; font-size:13px; }
+/* The demo's honesty line: one compact row above every screen; the operator switches stay folded. */
+.demo-mode { display: grid; gap: 2px; padding: 10px 0; font-size: 13px; line-height: 1.5; }
+.demo-mode details p { margin-top: 6px; }
 .demo-mode details button { margin:8px 8px 0 0; }
 
 /* Judging scene: keep the same order and amount still as held becomes paid.
@@ -521,6 +534,16 @@ main.wrap { padding-bottom: 72px; }
 .rule-limits .rule-order-cap dd { font-size: 32px; margin-top: auto; }
 .rule-limits .rule-order-cap small { display: block; font: 400 12px/1.5 var(--q-font); margin-top: 5px; }
 .rule-limits > div > span { font-size: 12px; line-height: 1.5; }
+/* What the bank does past the limits, as plain as the limits themselves: a full-width row under both. */
+/* Peach when the bank will ask, the colour of every "waiting for you" in the app; plain grey when it declines. */
+.rule-limits .rule-over { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 14px 18px; }
+.rule-limits .rule-over[data-over="ask"] { background: var(--q-peach); color: var(--q-ink); }
+.rule-limits .rule-over dt { color: var(--q-muted); }
+.rule-limits .rule-over dd { font: 700 17px/1.3 var(--q-font); }
+.setup-suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.setup-suggestions .q-hint { flex-basis: 100%; }
+.setup-suggestions .chat-suggestion { text-align: start; font-size: 14px; line-height: 1.4; }
+.setup-suggestions .chat-suggestion[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--q-cobalt); }
 /* The conversation uses the bank's cart for a scannable offer, not parsed model prose. */
 .narrow.chat { max-width: 720px; }
 .chat-decision { background: var(--q-surface); border: 1px solid var(--q-line); padding: 20px; }
@@ -773,8 +796,9 @@ main.wrap { padding-bottom: 72px; }
   .signin-ribbon { right: 12px; top: -14px; width: 104px; height: 64px; }
 }
 @media (max-width: 720px) {
-  /* Dialogs end above the floating tab bar and the home indicator, so their last line and action stay in view. */
-  .q-dialog { --dock-room: calc(82px + max(12px, env(safe-area-inset-bottom))); inset-block: 10px var(--dock-room); max-height: calc(100dvh - 10px - var(--dock-room)); }
+  /* Dialogs end above the floating tab bar and the home indicator, so their last line and action stay in view.
+     89px = the bar's 77px plus the same 12px it keeps from the screen's edges, so the two never look stuck together. */
+  .q-dialog { --dock-room: calc(89px + max(12px, env(safe-area-inset-bottom))); inset-block: 10px var(--dock-room); max-height: calc(100dvh - 10px - var(--dock-room)); }
   .q-dialog.detail { height: calc(100dvh - 10px - var(--dock-room)); max-height: calc(100dvh - 10px - var(--dock-room)); }
   main.wrap { padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
   .offers-arc { right: -40px; top: -64px; width: 190px; height: 130px; }

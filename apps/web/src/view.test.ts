@@ -61,7 +61,9 @@ test("rule lines come from the structured rule the bank checks", () => {
   assert.match(text, /100 ₾-მდე, მიწოდების ჩათვლით/);
   assert.match(text, /სურსათი, აფთიაქი/);
   assert.match(text, /სუპერმარკეტი „ბაზარი“, მარკეტი „ფოთოლი“/);
-  assert.match(text, /მკითხოს/);
+  assert.match(text, /თუ შეკვეთა წესს სცდება: ბანკი ჯერ შენ გკითხავს/);
+  // The over-limit answer follows the two limits it governs.
+  assert.ok(text.indexOf("ბანკი ჯერ შენ გკითხავს") < text.indexOf("სურსათი, აფთიაქი"));
   assert.match(text, /•••• 4417/);
 });
 

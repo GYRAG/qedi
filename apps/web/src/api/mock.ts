@@ -430,7 +430,7 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     draftRule(text) {
       // MOCK: always the same rule. Real: A's rule converter (Claude) drafts it, B's code validates it.
       if (text.trim().length < 12) {
-        return reply({ needs_clarification: "რამდენის დახარჯვა შეუძლია ასისტენტს, რაში და რა პერიოდში?" });
+        return reply({ needs_clarification: "რამდენის დახარჯვა შეუძლია აგენტს, რაზე და რა პერიოდში?" });
       }
       const drafted = makeRule(0);
       return reply({ rule: drafted, summary: mockSummary(drafted), rule_hash: "mock_rule_hash" });
