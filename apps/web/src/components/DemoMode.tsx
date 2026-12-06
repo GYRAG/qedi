@@ -22,7 +22,7 @@ export function DemoControls({ info, selected, busy = false, error, onSelect }: 
             </button>)}
         </div>
         <p className="scenario-explanation" role="status">{busy ? d.saving : error || (selected ? d.selected[selected] : d.choose)}</p>
-        <div className="demo-facts"><p>{info.model === "fixture" ? d.fixture : d.live}</p><p>{info.confirmation === "demo-button" ? d.confirmation : d.passkey}</p></div>
+        {info.model === "fixture" && <p>{d.fixture}</p>}
       </div>
     </details>
   </aside>;

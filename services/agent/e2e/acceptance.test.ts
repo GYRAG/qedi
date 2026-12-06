@@ -52,7 +52,7 @@ async function startBank(shopFilter?: "rules") {
     bankPrivateKey: loadKeys("bank").privateKey, shopPublicKey: id => loadKeys(id).publicKey,
   });
   await app.listen({ host: "127.0.0.1", port: PORTS.bank });
-  cookie = "";
+  cookie = ""; // Each fresh database needs its own customer session.
   // After a restart, fetch's pool may still hold a socket to the old server; one throwaway call clears it.
   await fetch(`${URLS.bank}/health`).catch(() => {});
   return app;

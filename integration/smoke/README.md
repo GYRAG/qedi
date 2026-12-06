@@ -75,3 +75,40 @@ Tested PR #12 head: `9c6ff928d2bde0ccee632cda5b88c28d1830fce8`. Squash-merged ma
 - Gari owns normal startup `createRail()` wiring and server-side fixture funding, plus receipt verification/API setup. Tamar owns browser chat/key handoff. #15 contains Toka's separate agent follow-ups; this test PR does not merge or modify them.
 
 The selected adapter is tested and merged, but this snapshot is **not a complete browser-to-HTTP-simulator demo**. Rerun the normal startup diagnostic after Gari's wiring lands. Do not count the fixture tests and the live mockRail request as one end-to-end payment.
+
+## Saved-card bank acceptance and receipt digest
+
+Use a fresh checkout with Node 22 and PowerShell. All payment amounts below are simulator funds.
+
+```powershell
+npm.cmd ci
+npm.cmd run keys
+npm.cmd exec -- tsx --test integration/smoke/mcp.test.mts
+npm.cmd run demo -- --fixture --demo-confirmation
+```
+
+The MCP test seeds an isolated shop-signed 96 GEL cart. A fresh 100 GEL budget
+rejects 104 GEL including delivery with zero provider requests. In a separate
+database the 96 GEL purchase leaves 4 GEL available before the provider call,
+while held and after capture. A simulated wrong-item report leads to a refund
+recommendation. The analyst confirmation restores the budget to 100 GEL once.
+The lost-response run reopens SQLite and replays the same request.
+
+Keep the server running. In a second terminal in the same checkout, run:
+
+```powershell
+npm.cmd exec -- tsx integration/smoke/customer-probe.mts
+npm.cmd exec -- tsx integration/smoke/receipt-anchor.mts
+```
+
+The customer probe seeds the normal shopping fixture through the web endpoints.
+Its cheaper weekly basket costs 93.20 GEL delivered. Open the printed web URL
+and check the captured purchase under History. The final command checks the
+persisted receipt against the bank signing key, cart and payment, then prints
+the SHA-256 digest of the canonical signed receipt. It works offline.
+
+With a funded Devnet sealer, append `--publish` to the receipt-anchor command
+to publish just that digest as a Memo. It prints the transaction signature in
+an Explorer URL and checks the memo at finality. To verify the same transaction
+again, use `--verify-tx <signature>`. The regular bank sealer continues to use
+the existing batch format. Both modes keep cart and customer details off-chain.

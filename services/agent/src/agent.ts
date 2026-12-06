@@ -58,10 +58,10 @@ function describe(name: string, input: Record<string, unknown>): string {
   switch (name) {
     case "get_my_limits": return "ვამოწმებ ჩემს ლიმიტებს";
     case "search_products": return `ვეძებ: „${String(input.query ?? "")}“`;
-    case "create_cart": return `ვქმნი კალათას მაღაზიაში ${String(input.shop_id ?? "")} (${(input.items as unknown[] | undefined)?.length ?? 0} პოზიცია)`;
+    case "create_cart": return "ვითვლი კალათის ფასს მიწოდებიანად";
     case "pay_for_cart": return "ვთხოვ ბანკს გადახდას";
     case "get_payment_status": return "ვამოწმებ გადახდის სტატუსს";
-    default: return name;
+    default: return "ვამოწმებ შეკვეთას";
   }
 }
 
@@ -150,7 +150,7 @@ export async function runAgent(opts: {
         emit({ type: "step", text: `კალათა მზადაა: ${(c.total_tetri / 100).toFixed(2)} ₾ (მიწოდება ${(c.fees_tetri / 100).toFixed(2)} ₾)`, data: { tool: "create_cart", cart: c } });
       }
       if (u.name === "get_my_limits" && r.ok) emit({ type: "step", text: "ლიმიტები მიღებულია", data: { tool: "get_my_limits", limits: r.data } });
-      if (!r.ok) emit({ type: "step", text: `შეცდომა: ${r.error.code}`, data: r.error });
+      if (!r.ok) emit({ type: "step", text: "ეს ნაბიჯი ვერ დასრულდა. ვამოწმებ, როგორ გავაგრძელო.", data: r.error });
       results.push({
         type: "tool_result", tool_use_id: u.id,
         content: JSON.stringify(r.ok ? r.data : { error: r.error }),

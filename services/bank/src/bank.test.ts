@@ -116,6 +116,17 @@ test("an illegal transition throws, changes nothing and leaves an audit event", 
   assert.ok(s.bank.recentEvents().some(e => e.subject_id === payment.id && e.data?.error === "ILLEGAL_TRANSITION"));
 });
 
+test("a cart expiring after reservation releases the budget before dispatch", async () => {
+  const s = setup();
+  const cart = s.makeCart(food());
+  const { payment } = s.bank.reserve(s.key_id, s.request(cart));
+  s.setNow(new Date(cart.payload.expires_at));
+  assert.equal((await s.bank.submit(payment.id)).state, "released");
+  assert.deepEqual(s.bank.paymentStatus(s.key_id, payment.id).reasons, ["CART_EXPIRED"]);
+  assert.equal(s.rail.calls, 0);
+  assert.equal(s.bank.limits(s.key_id).remaining.period_tetri, 30_000);
+});
+
 test("revoking between reservation and sending releases the budget and sends nothing", async () => {
   const s = setup();
   const { payment } = s.bank.reserve(s.key_id, s.request(s.makeCart(food())));
@@ -188,6 +199,44 @@ test("rules: budget required, one active key, secret stored only as a hash", () 
   assert.equal(JSON.stringify(bank.listRules()).includes("rec_test_0000123456"), false); // full rec_id never shown
 });
 
+test("only the caller that moves a reservation to submitting dispatches the hold", async () => {
+  const s = setup();
+  const { payment } = s.bank.reserve(s.key_id, s.request(s.makeCart([item("food", 9600)])));
+  let finish!: () => void;
+  s.rail.gate = new Promise<void>(resolve => { finish = resolve; });
+  const first = s.bank.submit(payment.id);
+  const duplicate = s.bank.submit(payment.id);
+  finish();
+  const [completed] = await Promise.all([first, duplicate]);
+  assert.equal(completed.state, "held");
+  assert.equal(s.rail.calls, 1);
+});
+
+test("same-price replacements and changed fees need a new cart approval", async () => {
+  const s = setup({ rule: ASK });
+  const original = s.request(s.makeCart([item("food", 10400)]));
+  const decision = await s.pay(original);
+  await s.bank.answerApproval(decision.approval_id!, { approve: true });
+  const approvedCartHash = hashOf(original.payload.cart.payload);
+  const [receipt] = s.bank.listPayments().find(p => p.id === decision.payment_id)!.receipts.slice(-1);
+  assert.equal(receipt.payload.cart_hash, approvedCartHash);
+  assert.equal(receipt.payload.approval_id, decision.approval_id);
+  for (const replacement of [
+    s.makeCart([{ ...item("food", 10400), product_id: "replacement" }]),
+    s.makeCart([item("food", 9600)], { fees_tetri: 800, total_tetri: 10400 }),
+  ]) {
+    const next = await s.pay(s.request(replacement));
+    assert.equal(next.status, "pending_approval");
+    assert.notEqual(next.approval_id, decision.approval_id);
+    const [pending] = s.bank.listApprovals();
+    assert.equal(pending.grant.cart_hash, hashOf(replacement.payload));
+    assert.notEqual(pending.grant.cart_hash, approvedCartHash);
+    await s.bank.answerApproval(next.approval_id!, { approve: false });
+  }
+  await s.pay(original);
+  assert.equal(s.rail.calls, 1);
+});
+
 test("an analyst's reconcile has to agree with TBC's own record", async () => {
   const s = setup({ rule: { period: { kind: "month", budget_tetri: 20_000 } } });
   s.rail.next = "throw";
@@ -214,14 +263,20 @@ test("an analyst's reconcile has to agree with TBC's own record", async () => {
   assert.equal(s.bank.paymentStatus(s.key_id, lost).state, "unknown");          // nothing changed so far
   assert.equal(s.bank.limits(s.key_id).remaining.period_tetri, 13_000);         // and the budget stays reserved
 
-  s.rail.records.set("tbc_x", record());                                          // no echo of our id: the analyst links it
+  s.rail.records.set("tbc_x", record());
+  await refused({ outcome: "held", tbc_pay_id: "tbc_x" }, "RECORD_MISMATCH");
+  s.rail.records.set("tbc_x", record({ status: "failed" }));
+  await refused({ outcome: "declined", tbc_pay_id: "tbc_x" }, "RECORD_MISMATCH");
+  assert.equal(s.bank.paymentStatus(s.key_id, lost).state, "unknown");
+  assert.equal(s.bank.limits(s.key_id).remaining.period_tetri, 13_000);
+  s.rail.records.set("tbc_x", record({ payment_id: lost }));
   assert.deepEqual(await s.bank.reconcileChecked(lost, { outcome: "held", tbc_pay_id: "tbc_x" }), { state: "held" });
   assert.deepEqual(s.shops.orders, [lost]);                                       // the shop gets the order after the hold
 
   const another = (await s.pay(s.request(s.makeCart([item("food", 7_000)])))).payment_id;
-  await assert.rejects(s.bank.reconcileChecked(another, { outcome: "held", tbc_pay_id: "tbc_x" }), { code: "TBC_PAYMENT_TAKEN" });
+  await assert.rejects(s.bank.reconcileChecked(another, { outcome: "held", tbc_pay_id: "tbc_x" }), { code: "RECORD_MISMATCH" });
   assert.equal(s.bank.limits(s.key_id).remaining.period_tetri, 6_000);
-  s.rail.records.set("tbc_y", record({ tbc_pay_id: "tbc_y", status: "failed" }));
+  s.rail.records.set("tbc_y", record({ tbc_pay_id: "tbc_y", payment_id: another, status: "failed" }));
   assert.deepEqual(await s.bank.reconcileChecked(another, { outcome: "declined", tbc_pay_id: "tbc_y" }), { state: "declined" });
   assert.equal(s.bank.limits(s.key_id).remaining.period_tetri, 13_000);         // TBC's failure frees the budget
 });

@@ -27,12 +27,12 @@ export const fixtureModel: CallModel = async ({messages}) => {
   }
   if (last.name==='pay_for_cart') {
     if(result.status==='pending_approval')return done('საჭიროა Qedi-ში ამ კალათის ცალკე დადასტურება. გადახდა ჯერ არ გაგზავნილა.');
-    if(result.status==='declined')return done('ბანკმა უარი თქვა: '+result.reasons.join(', ')+'. არაფერი შეძენილა.');
+    if(result.status==='declined')return done('ბანკმა ამ შეკვეთაზე უარი თქვა. თანხა არ ჩამოჭრილა.');
     return tool('get_payment_status',{payment_id:result.payment_id});
   }
   if(last.name==='get_payment_status') {
     const cart=results.find(r=>r?.payload?.id===calls.find(c=>c.name==='pay_for_cart')?.input.cart_id)?.payload;
-    return done(result.state==='held' ? `სატესტო კალათა: ${(cart.total_tetri/100).toFixed(2)} ₾, მიწოდებიანად. თანხა მხოლოდ დაბლოკილია; ჩამოჭრა მიწოდების შემდეგ დადასტურდება.` : 'ბანკი შედეგს ამოწმებს. რეზერვი შენარჩუნებულია; ახალ გადახდას არ ვაგზავნი.');
+    return done(result.state==='held' ? `კალათის ფასი: ${(cart.total_tetri/100).toFixed(2)} ₾, მიწოდებიანად. თანხა მხოლოდ დაბლოკილია; ჩამოჭრა მიწოდების შემდეგ დადასტურდება.` : 'ბანკი შედეგს ამოწმებს. რეზერვი შენარჩუნებულია; ახალ გადახდას არ ვაგზავნი.');
   }
-  return done('სატესტო სცენარი დასრულდა.');
+  return done('ამ მოთხოვნაზე დამატებითი მოქმედება არ შესრულებულა.');
 };

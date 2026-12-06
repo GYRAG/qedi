@@ -3,15 +3,20 @@
 
 import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
 import { gel, gelParts } from "../format";
-import { isNotAvailable } from "../api/types";
+import { ApiError, isNotAvailable } from "../api/types";
 import { ICONS, type IconName, type ShapeName } from "../icons";
-import { t } from "../strings";
+import { reasonLabel, t } from "../strings";
 import type { StatusView, Tone } from "../view";
 
 /** The text to show for an error. A route the bank doesn't serve yet reads as "not available yet". */
 export function errorText(err: unknown): string {
   if (isNotAvailable(err)) return t.notAvailable;
-  return err instanceof Error ? err.message : String(err);
+  if (err instanceof ApiError) {
+    const reason = reasonLabel(err.code);
+    if (reason !== err.code) return reason;
+  }
+  // Locally written Georgian guidance can describe a specific recovery action.
+  return err instanceof Error && /^[ა-ჰ]/u.test(err.message) ? err.message : t.tryAgain;
 }
 
 /** Loads data, reloads whenever `tick` changes, keeps the last good value while reloading. */

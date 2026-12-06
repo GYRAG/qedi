@@ -49,7 +49,7 @@ export function RuleSetup({
   }, [unsafeToClose, onGuard]);
 
   // Handing the key to the agent is its own step, retried on its own: if it fails, the key
-  // already exists and its secret is on screen, so nothing is lost.
+  // already exists and its secret stays in this component until handoff.
   const handOver = (keyId: string, secret: string) =>
     handoff.run(async () => {
       setStep({ kind: "issued", keyId, secret, handoff: "sending" });
@@ -89,7 +89,7 @@ export function RuleSetup({
       } catch (err) {
         throw explainConfirmError(err, passkeys);
       }
-      // Show the secret as soon as the key exists, before the handoff can fail.
+      // Keep the credential in memory for handoff retries.
       setStep({ kind: "issued", keyId: created.key_id, secret: created.secret, handoff: "sending" });
       onCreated();
       void handOver(created.key_id, created.secret);
@@ -151,7 +151,7 @@ export function RuleSetup({
           </ul>
           <p className="agent-line">
             <Icon name="key" size="sm" />
-            {t.setup.agent}: <b className="mono">{step.agent.agent_id}</b>
+            {t.setup.agent}: <b>{step.agent.agent_id === "agent_demo" ? t.shoppingAgent : step.agent.agent_id}</b>
           </p>
           </div>
           <div className="setup-review-footer">
@@ -172,7 +172,6 @@ export function RuleSetup({
           <Notice tone="positive" icon="check">
             {t.setup.issued}
           </Notice>
-          {step.handoff === "failed" && <><p className="q-hint">{t.setup.secretOnce}</p><code className="secret">{step.secret}</code></>}
           <p className="handoff" data-state={step.handoff} role="status">
             {t.setup.handoff[step.handoff]}
           </p>

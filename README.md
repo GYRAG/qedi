@@ -4,25 +4,35 @@ Qedi lets a customer give a shopping agent a spending rule in Georgian. The agen
 
 Built for the GAIA National AI Hackathon 2026. [Run the demo](#setup-and-run) · [How AI is used](#how-ai-is-used) · [System design](#system-design-and-source-map) · [Real vs mock](#real-vs-mock)
 
+**Try it in Georgian:** `ორი ლიტრი რძე მიყიდე, მიწოდებიანად 100 ლარამდე.` The agent compares signed offers. In the demo catalog, two one-litre bottles from „ფოთოლი“ cost 8.20 GEL plus 5 GEL delivery. The 13.20 GEL hold becomes a captured payment when the operator simulates delivery.
+
 ## Setup and run
 
-Use Git, Node.js 22 and npm. From PowerShell, start the self-contained weekly shopping demo in a fresh checkout. This path uses a scripted agent and a local payment simulator. It needs no API key or bank account.
+Use Git, Node 22 and npm. Open PowerShell in a fresh checkout of this revision. For the recording, set the server-side `ANTHROPIC_API_KEY` before starting the launcher:
 
 ```powershell
-git clone https://github.com/GYRAG/qedi.git qedi-demo
-cd qedi-demo
 npm.cmd ci
 npm.cmd run keys
-npm.cmd run demo -- --fixture --demo-confirmation
+npm.cmd run demo -- --demo-confirmation
 ```
 
-On macOS or Linux, use `npm` in place of `npm.cmd`. Key generation creates local development keys in `.keys/`. The launcher chooses free ports. Open the printed `urls.web` for the customer app or append `/console` for the bank console.
+For the live shopping agent, set `ANTHROPIC_API_KEY` in the server environment first. Alternatively, put it in an untracked local `.env` and start with `npm.cmd run demo -- --demo-confirmation --env-file .env`. The launcher selects unused loopback ports and starts the website, bank, shops, agent and payment simulator. Open the printed **urls.web**. On macOS or Linux use `npm` instead of `npm.cmd`. Use another fresh checkout for a new rehearsal.
 
-1. Click **დემო მომხმარებლით შესვლა** to sign in as the demo customer, then **ანგარიშის მიბმა** to link the simulator card. Choose **ახალი წესი** and paste the exact fixture rule `სურსათზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, გადაჭარბებაზე უარი.` Review the 500 GEL total budget and 100 GEL per-order limit. Confirm using the labelled demo button.
-2. In **აგენტი**, send `კვირის კალათა მიყიდე, მიწოდებიანად 100 ლარამდე.` Shop A's basket costs 104.00 GEL delivered. Shop B's costs 93.20 GEL. The scripted agent selects B and the bank places a hold for 93.20 GEL.
-3. Open the payment and click **მიწოდების სიმულაცია და ჩამოჭრა** to simulate delivery. The payment moves from held to captured. Click **შემოწმება** to verify the signed receipt. The rule has 406.80 GEL left.
+1. Select **დემოში შესვლა**, then **ანგარიშის მიბმა** to link the simulated saved card. Linking alone grants no spending permission.
+2. Choose **წესის შექმნა** and use this rule: `სურსათზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, გადაჭარბებაზე უარი.` Read the bank's summary and confirm. The recording launcher enables button approval; passkey support is separately available.
+3. Open **აგენტი** and send the milk request above. Open **შეკვეთის ნახვა**. Check the goods, delivery and held amount before pressing **მიწოდების სიმულაცია და ჩამოჭრა**. Open the receipt and verify it. Returning to chat and repeating the same task reuses the payment.
+4. For an offline rehearsal use `npm.cmd run demo -- --fixture --demo-confirmation` and send `კვირის კალათა მიყიდე, მიწოდებიანად 100 ლარამდე.` This scripts the agent and rule draft. The bank, shop signatures, MCP and HTTP payment simulator still run.
 
-Stop the launcher with Ctrl+C. It refuses an existing `data/qedi.db`, so use a fresh checkout for a second rehearsal. For a live-model run, follow the same setup in a fresh checkout and replace the last command with `npm.cmd run demo -- --demo-confirmation --env-file C:\private\.env`. Supply your own file containing `ANTHROPIC_API_KEY`, or set that variable in the server environment and omit `--env-file`. Live calls use Anthropic credits. Both runs use simulated payments. [Detailed walkthrough and verification commands](./docs/MVP.md)
+### GAIA submission
+
+The [organizer's brief and submission form](https://www.aiassociation.ge/ai-hackathon) request a public GitHub repository and a two-minute video. The hosted demo link is optional. This repository provides the local customer website. Video is the next submission step.
+
+| Repository requirement | Where to check it |
+|---|---|
+| Setup and Georgian customer journey | Commands and request above |
+| Technologies, model, protocols and design | [AI roles](#how-ai-is-used), [component map and diagram](#system-design-and-source-map), [trade-offs and scaling](./PLAN.md#18-trade-offs-and-scaling) |
+| Working and simulated components | [Real vs mock](#real-vs-mock), [card simulator and provider limits](./services/bank/src/rails/README.md) |
+| Verification and failure recovery | [Repeatable checks and receipt verification](./integration/smoke/README.md) |
 
 ## How AI is used
 
