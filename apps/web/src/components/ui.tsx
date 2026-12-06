@@ -1,7 +1,7 @@
 // Building blocks on top of the design system (docs/design-system/qedi-system.css): q-button,
 // q-status, q-shape, q-dialog and q-money, plus the app's own loading helpers.
 
-import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
 import { gel, gelParts } from "../format";
 import { isNotAvailable } from "../api/types";
 import { ICONS, type IconName, type ShapeName } from "../icons";
@@ -167,7 +167,7 @@ export function Button({
   children,
   className,
   ...rest
-}: { tone?: ButtonTone; busy?: boolean; icon?: IconName } & ButtonHTMLAttributes<HTMLButtonElement>) {
+}: { tone?: ButtonTone; busy?: boolean; icon?: IconName; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type="button"

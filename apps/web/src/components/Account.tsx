@@ -4,9 +4,9 @@ import { api, session as sessionStore, type SignedIn } from "../api";
 import { addPasskeyProblem, needsReauth, signInProblem } from "../session";
 import { t } from "../strings";
 import type { Tone } from "../view";
-import { Button, Dialog, Facts, Notice } from "./ui";
+import { Button, Dialog, Facts, Icon, Notice } from "./ui";
 
-/** The account button in the header: who is signed in, the account's passkeys, and sign-out (prototype). */
+/** "My profile" in the header: who is signed in, the sign-in methods with the passkey controls, and sign-out (prototype). */
 export function AccountButton({ session }: { session: SignedIn }) {
   const [open, setOpen] = useState(false);
   return (
@@ -75,51 +75,71 @@ function AccountPanel({ session }: { session: SignedIn }) {
         rows={[
           { label: t.account.customer, value: session.customer_id === CUSTOMER_ID ? t.account.demoCustomer : session.customer_id },
           { label: t.account.signedInWith, value: t.account.method[session.method] },
-          { label: t.account.passkeys, value: t.account.passkeyCount(session.passkeys) },
         ]}
       />
 
-      {reauth ? (
-        <div className="account-step q-rise" role="group" aria-labelledby="reauth-title">
-          <h3 id="reauth-title">{t.account.reauthTitle}</h3>
-          <p className="q-hint">{t.account.reauthNote}</p>
-          <div className="row-actions">
-            {session.passkeys > 0 && (
-              <Button tone="action" icon="lock" busy={busy === "passkey"} disabled={!!busy} onClick={() => confirmItsYou("passkey")}>
-                {t.account.reauthPasskey}
-              </Button>
-            )}
-            <Button tone="quiet" busy={busy === "demo"} disabled={!!busy} onClick={() => confirmItsYou("demo")}>
-              {t.account.reauthDemo}
-            </Button>
-            <Button tone="quiet" disabled={!!busy} onClick={() => setReauth(false)}>
-              {t.cancel}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="account-step">
-          <p className="q-hint">{t.account.addNote}</p>
-          <div className="row-actions">
-            <Button tone="action" icon="lock" busy={busy === "add"} disabled={!!busy} onClick={add}>
-              {t.account.add}
-            </Button>
-          </div>
-        </div>
-      )}
+      <section className="account-methods" aria-labelledby="methods-title">
+        <h3 id="methods-title">{t.account.methodsHeading}</h3>
 
-      {message && (
-        <Notice tone={message.tone} icon={message.tone === "positive" ? "check" : "ask"}>
-          {message.text}
-          {message.retry && (
-            <div className="row-actions">
-              <Button tone="quiet" icon="return" disabled={!!busy} onClick={message.retry}>
-                {t.account.retry}
-              </Button>
-            </div>
-          )}
-        </Notice>
-      )}
+        <div className="account-method">
+          <span className="line-icon">
+            <Icon name="lock" />
+          </span>
+          <b>{t.account.methodPasskey}</b>
+          <small>{t.account.passkeyCount(session.passkeys)}</small>
+          <div className="account-method-body">
+            {reauth ? (
+              <div className="account-step q-rise" role="group" aria-labelledby="reauth-title">
+                <h4 id="reauth-title">{t.account.reauthTitle}</h4>
+                <p className="q-hint">{t.account.reauthNote}</p>
+                <div className="row-actions">
+                  {session.passkeys > 0 && (
+                    <Button tone="action" icon="lock" busy={busy === "passkey"} disabled={!!busy} onClick={() => confirmItsYou("passkey")}>
+                      {t.account.reauthPasskey}
+                    </Button>
+                  )}
+                  <Button tone="quiet" busy={busy === "demo"} disabled={!!busy} onClick={() => confirmItsYou("demo")}>
+                    {t.account.reauthDemo}
+                  </Button>
+                  <Button tone="quiet" disabled={!!busy} onClick={() => setReauth(false)}>
+                    {t.cancel}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="q-hint">{t.account.addNote}</p>
+                <div className="row-actions">
+                  <Button tone="action" icon="plus" busy={busy === "add"} disabled={!!busy} onClick={add}>
+                    {t.account.add}
+                  </Button>
+                </div>
+              </>
+            )}
+
+            {message && (
+              <Notice tone={message.tone} icon={message.tone === "positive" ? "check" : "ask"}>
+                {message.text}
+                {message.retry && (
+                  <div className="row-actions">
+                    <Button tone="quiet" icon="return" disabled={!!busy} onClick={message.retry}>
+                      {t.account.retry}
+                    </Button>
+                  </div>
+                )}
+              </Notice>
+            )}
+          </div>
+        </div>
+
+        <div className="account-method">
+          <span className="line-icon">
+            <Icon name="key" />
+          </span>
+          <b>{t.account.methodDemo}</b>
+          <small>{t.account.methodDemoNote}</small>
+        </div>
+      </section>
 
       <div className="account-foot">
         <Button tone="quiet" busy={busy === "out"} disabled={!!busy} onClick={signOut}>

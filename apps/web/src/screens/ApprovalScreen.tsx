@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Decision } from "@qedi/shared";
 import { api, ApiError, passkeys, type ApprovalView } from "../api";
 import { PasskeyButton, PasskeyFallbackNote } from "../components/Passkey";
 import { BigMoney, Button, Chip, Empty, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, useAction, useLoad, useNow } from "../components/ui";
-import { gel, time } from "../format";
+import { gel, gelExact, time } from "../format";
 import { grantHash } from "../hash";
 import { assertionOf, explainConfirmError } from "../passkey";
 import { reasonLabel, shopName, t } from "../strings";
@@ -17,9 +17,14 @@ interface Result {
   icon: "check" | "cross" | "stop" | "search" | "clock";
 }
 
-function resultOf(decision: Decision, limitTetri: number | undefined): Result {
+function resultOf(decision: Decision, limitTetri: number | undefined, a: ApprovalView): Result {
   if (decision.status === "approved") {
-    return { text: t.approvals.approved(limitTetri === undefined ? "—" : gel(limitTetri)), tone: "positive", icon: "check" };
+    const cart = a.cart.payload;
+    return {
+      text: t.approvals.approved(shopName(cart.shop_id), gelExact(cart.total_tetri), limitTetri === undefined ? "—" : gel(limitTetri)),
+      tone: "positive",
+      icon: "check",
+    };
   }
   if (decision.status === "unknown" || decision.status === "pending_approval") {
     return { text: t.approvals.pendingResult, tone: "review", icon: "search" };
@@ -36,6 +41,7 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
   const { data, error } = useLoad(() => Promise.all([api.listApprovals(), api.listRules()]), tick);
   const [results, setResults] = useState<Result[]>([]);
   const [pressed, setPressed] = useState<"approve" | "decline" | undefined>(undefined);
+  const [answering, setAnswering] = useState<string | undefined>(undefined);
   const action = useAction();
 
   if (!data) return error ? <ErrorText error={error} /> : <Loading />;
@@ -44,6 +50,7 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
 
   const answer = async (a: ApprovalView, approve: boolean) => {
     setPressed(approve ? "approve" : "decline");
+    setAnswering(a.id);
     await action.run(async () => {
       // The passkey covers the grant this screen shows, hashed here, not a hash the server sends.
       if (approve && a.grant.amount_tetri !== a.cart.payload.total_tetri) throw new Error(t.approvals.mismatch);
@@ -52,7 +59,7 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
         // A no needs no passkey: it only declines.
         const confirmed = approve ? await passkeys.confirm("approval", await grantHash(a.grant)) : { method: "button" as const };
         if (!confirmed) return; // no passkey routes: the button turns into a plain confirm
-        result = resultOf(await api.answerApproval(a.id, { approve, ...assertionOf(confirmed) }), limit);
+        result = resultOf(await api.answerApproval(a.id, { approve, ...assertionOf(confirmed) }), limit, a);
       } catch (err) {
         // Answered in another tab, or the cart lapsed meanwhile: the bank refuses a second answer.
         if (!(err instanceof ApiError && err.code === "ALREADY_ANSWERED")) throw explainConfirmError(err, passkeys);
@@ -84,11 +91,12 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
           approval={a}
           limit={limit}
           pressed={action.busy ? pressed : undefined}
+          problem={answering === a.id ? action.error : undefined}
           onAnswer={(approve) => answer(a, approve)}
         />
       ))}
 
-      <ErrorText error={action.error ?? error} />
+      <ErrorText error={error} />
     </div>
   );
 }
@@ -97,16 +105,30 @@ function Approval({
   approval: a,
   limit,
   pressed,
+  problem,
   onAnswer,
 }: {
   approval: ApprovalView;
   limit?: number;
   /** The answer being sent, if any: that button says "მუშავდება…", both stay still and disabled. */
   pressed?: "approve" | "decline";
+  /** Why the last answer didn't go through (a cancelled passkey prompt, say): shown beside the order with a retry. */
+  problem?: string;
   onAnswer: (approve: boolean) => void;
 }) {
   const now = useNow();
   const [allItems, setAllItems] = useState(false);
+  // Approving is two steps: this order's shop, amount and overage first, then the device's passkey prompt.
+  const [confirming, setConfirming] = useState(false);
+  // Keyboard focus follows the step: into the confirm step when it opens, back to the approve button when it closes.
+  const step = useRef<HTMLDivElement>(null);
+  const approveButton = useRef<HTMLButtonElement>(null);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (confirming) step.current?.focus();
+    else if (opened.current) approveButton.current?.focus();
+    opened.current = confirming;
+  }, [confirming]);
   const cart = a.cart.payload;
   const over = limit !== undefined ? cart.total_tetri - limit : 0;
   const minutesLeft = Math.ceil((Date.parse(a.grant.expires_at) - now) / 60_000);
@@ -130,7 +152,7 @@ function Approval({
               {expired ? t.approvals.expired : t.approvals.expiresIn(minutesLeft)}
             </span>
           </div>
-          <h3>{shopName(cart.shop_id)}</h3>
+          <h3 className="ask-shop">{shopName(cart.shop_id)}</h3>
           <div className="amount-row">
             <p className="q-payment-amount">
               <BigMoney tetri={cart.total_tetri} />
@@ -228,13 +250,60 @@ function Approval({
 
       <div className="actionbar">
         <PasskeyFallbackNote />
-        <div className="actionbar-buttons">
-          <Button tone="quiet" busy={pressed === "decline"} disabled={!!pressed} onClick={() => onAnswer(false)}>
-            {t.approvals.decline}
-          </Button>
-          <PasskeyButton busy={pressed === "approve"} disabled={expired || !!pressed} onClick={() => onAnswer(true)} />
-        </div>
-        <p className="fine">{t.approvals.declineNote}</p>
+        {confirming ? (
+          <div ref={step} tabIndex={-1} className="confirm-step q-rise" role="group" aria-labelledby={`confirm-${a.id}`}>
+            <h4 id={`confirm-${a.id}`}>{t.approvals.confirmHeading}</h4>
+            <dl className="confirm-facts">
+              <div>
+                <dt>{t.approvals.confirmShop}</dt>
+                <dd className="confirm-shop">{shopName(cart.shop_id)}</dd>
+              </div>
+              <div>
+                <dt>{t.approvals.confirmAmount}</dt>
+                <dd className="confirm-amount">{gelExact(cart.total_tetri)}</dd>
+              </div>
+              {limit !== undefined && over > 0 && (
+                <div className="confirm-over">
+                  <dt>{t.approvals.confirmOver(gelExact(limit))}</dt>
+                  <dd>+{gelExact(over)}</dd>
+                </div>
+              )}
+            </dl>
+            {problem ? (
+              <Notice tone="attention" icon="ask">
+                {problem}
+                <p>{t.approvals.confirmStill}</p>
+              </Notice>
+            ) : (
+              <p className="q-hint">{t.approvals.confirmNote}</p>
+            )}
+            <div className="actionbar-buttons">
+              <Button tone="quiet" disabled={!!pressed} onClick={() => setConfirming(false)}>
+                {t.approvals.confirmBack}
+              </Button>
+              {problem ? (
+                <Button tone="action" icon="return" busy={pressed === "approve"} disabled={expired || !!pressed} onClick={() => onAnswer(true)}>
+                  {t.approvals.retry}
+                </Button>
+              ) : (
+                <PasskeyButton busy={pressed === "approve"} disabled={expired || !!pressed} onClick={() => onAnswer(true)} />
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="actionbar-buttons">
+              <Button tone="quiet" busy={pressed === "decline"} disabled={!!pressed} onClick={() => onAnswer(false)}>
+                {t.approvals.decline}
+              </Button>
+              <Button ref={approveButton} tone="action" icon="check" disabled={expired || !!pressed} onClick={() => setConfirming(true)}>
+                {t.approvals.approve}
+              </Button>
+            </div>
+            {problem && <ErrorText error={problem} />}
+            <p className="fine">{t.approvals.declineNote}</p>
+          </>
+        )}
       </div>
     </article>
   );

@@ -1,13 +1,18 @@
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useState } from "react";
 import { api, session } from "../api";
+import { FoldedRing } from "../components/FoldedRing";
 import { Button, Notice } from "../components/ui";
 import { signInProblem } from "../session";
 import { t } from "../strings";
 
 type Way = "passkey" | "demo";
 
-/** Sign-in (prototype). The passkey comes first; the demo sign-in stays as the existing way in. */
+/**
+ * Sign-in (prototype). The folded ring on cobalt carries the promise; both ways in sit together beside it:
+ * the demo for a first-time visitor, the passkey for someone coming back. A failed passkey prompt says so
+ * next to the passkey button and offers a retry, and the demo stays one press away.
+ */
 export function SignInScreen({ notice }: { notice?: string }) {
   const [busy, setBusy] = useState<Way | undefined>(undefined);
   const [problem, setProblem] = useState<string | undefined>(undefined);
@@ -26,7 +31,7 @@ export function SignInScreen({ notice }: { notice?: string }) {
   };
 
   return (
-    <div className="app q-surface">
+    <div className="app q-surface signin-page">
       <header className="top">
         <div className="wrap top-row">
           <span className="brand">
@@ -36,39 +41,59 @@ export function SignInScreen({ notice }: { notice?: string }) {
         </div>
       </header>
 
+      {/* The artist's margin pieces, only where the gutters are wide enough for them. */}
+      <img className="signin-margin signin-margin-fold" src="/art/qedi/margin-fold.svg" alt="" aria-hidden="true" />
+      <img className="signin-margin signin-margin-contour" src="/art/qedi/margin-contour.svg" alt="" aria-hidden="true" />
+
       <main className="wrap signin">
-        <section className="signin-card" aria-labelledby="signin-title">
-          <h1 id="signin-title">{t.account.signInTitle}</h1>
+        <section className="signin-hero" aria-labelledby="signin-headline">
+          <h1 id="signin-headline">
+            {t.account.headline.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </h1>
           <p className="signin-lead">{t.account.signInLead}</p>
+          <div className="signin-figure">
+            <FoldedRing turn={0} still />
+          </div>
+        </section>
+
+        <section className="signin-card" aria-labelledby="signin-title">
+          <h2 id="signin-title">{t.account.signInTitle}</h2>
 
           {notice && !problem && (
             <Notice tone="neutral" icon="clock">
               {notice}
             </Notice>
           )}
-          {problem && (
-            <Notice tone="attention" icon="ask">
-              {problem}
-              {problem === t.account.cancelled && <p>{t.account.cancelledHint}</p>}
-              <div className="row-actions">
-                <Button tone="quiet" icon="return" disabled={!!busy || !supported} onClick={() => signIn("passkey")}>
-                  {t.account.retry}
-                </Button>
-              </div>
-            </Notice>
-          )}
 
-          <div className="signin-actions">
-            <Button tone="action" icon="lock" busy={busy === "passkey"} disabled={!!busy || !supported} onClick={() => signIn("passkey")}>
-              {t.account.withPasskey}
-            </Button>
-            <Button tone="quiet" busy={busy === "demo"} disabled={!!busy} onClick={() => signIn("demo")}>
+          <div className="signin-way">
+            <p className="signin-ask">{t.account.firstTime}</p>
+            <Button tone="action" icon="arrow" busy={busy === "demo"} disabled={!!busy} onClick={() => signIn("demo")}>
               {t.account.withDemo}
             </Button>
+            <p className="q-hint">{t.account.demoNote}</p>
           </div>
 
-          <p className="q-hint">{supported ? t.account.passkeyNote : t.account.unsupported}</p>
-          <p className="q-hint">{t.account.demoNote}</p>
+          <div className="signin-way">
+            <p className="signin-ask">{t.account.returning}</p>
+            <Button tone="ink" icon="lock" busy={busy === "passkey"} disabled={!!busy || !supported} onClick={() => signIn("passkey")}>
+              {t.account.withPasskey}
+            </Button>
+            {problem ? (
+              <Notice tone="attention" icon="ask">
+                {problem}
+                {problem === t.account.cancelled && <p>{t.account.cancelledHint}</p>}
+                <div className="row-actions">
+                  <Button tone="quiet" icon="return" disabled={!!busy || !supported} onClick={() => signIn("passkey")}>
+                    {t.account.retry}
+                  </Button>
+                </div>
+              </Notice>
+            ) : (
+              <p className="q-hint">{supported ? t.account.passkeyNote : t.account.unsupported}</p>
+            )}
+          </div>
         </section>
       </main>
     </div>

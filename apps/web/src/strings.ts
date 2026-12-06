@@ -9,7 +9,7 @@ export const t = {
   brand: "Qedi",
   product: "აგენტის გასაღები",
   demo: "დემო",
-  mockBanner: "სადემონსტრაციო რეჟიმი: მონაცემები მხოლოდ ამ ბრაუზერშია. ბანკი, აგენტი და passkey ჯერ არ არის მიერთებული.",
+  mockBanner: "სადემონსტრაციო რეჟიმი: მონაცემები მხოლოდ ამ ბრაუზერშია. ბანკი, აგენტი და წვდომის გასაღები ჯერ არ არის მიერთებული.",
 
   tabs: { rules: "წესები", agent: "აგენტი", approvals: "დადასტურება", history: "ისტორია" },
   titles: { rules: "ჩემი წესები", agent: "აგენტი", approvals: "დადასტურება", history: "ისტორია" },
@@ -27,28 +27,31 @@ export const t = {
   working: "მუშავდება…",
 
   passkey: {
-    confirm: "დაადასტურე passkey-ით",
+    confirm: "დაადასტურე წვდომის გასაღებით",
     confirmMock: "დადასტურება · დემო",
-    protected: "დაცულია passkey-ით",
+    protected: "დაცულია წვდომის გასაღებით",
     // The fallback while the bank has no passkey routes (AGENTS.md, cut order).
     confirmPlain: "დადასტურება",
-    fallback: "ამ დემოში passkey არ მოწმდება. ეს ღილაკი ადასტურებს Qedi-ის წესს და არ არის ბანკის თანხმობა გადახდაზე.",
-    fallbackChip: "passkey-ის გარეშე",
+    fallback: "ამ დემოში წვდომის გასაღები არ მოწმდება. ეს ღილაკი ადასტურებს Qedi-ის წესს და არ არის ბანკის თანხმობა გადახდაზე.",
+    fallbackChip: "წვდომის გასაღების გარეშე",
     // The bank refused the confirmation; pressing the button again asks for a fresh one.
-    required: "ბანკი ამ ნაბიჯზე passkey-ს ითხოვს. დაადასტურე ხელახლა.",
+    required: "ბანკი ამ ნაბიჯზე წვდომის გასაღებს ითხოვს. დაადასტურე ხელახლა.",
     invalid: "დადასტურება ვერ შემოწმდა: ის ერთჯერადია და 5 წუთი მოქმედებს. დაადასტურე ხელახლა.",
-    cancelled: "Passkey-ის ფანჯარა დაიხურა ან დრო ამოიწურა. სცადე ხელახლა.",
+    cancelled: "წვდომის გასაღების ფანჯარა დაიხურა ან დრო ამოიწურა. სცადე ხელახლა.",
   },
 
   // Sign-in and the account's passkeys (prototype: the bank's session routes are not in AGENTS.md §5 yet).
   account: {
+    headline: ["შენ ადგენ ლიმიტს.", "ქედი პოულობს შეთავაზებას."],
+    signInLead: "აგენტი შენი წესით ყიდულობს. ყოველ გადახდას ბანკი ამოწმებს.",
     signInTitle: "შესვლა",
-    signInLead: "შედი, რომ მართო აგენტის წესები, დადასტურებები და გადახდები.",
+    firstTime: "პირველად ხარ აქ?",
+    returning: "უკვე გაქვს წვდომის გასაღები?",
     withPasskey: "წვდომის გასაღებით შესვლა",
     withDemo: "დემო მომხმარებლით შესვლა",
     // MOCK: stands in for the bank's own sign-in.
-    demoNote: "დემო შესვლა ცვლის ბანკის ჩვეულებრივ შესვლას. ის მხოლოდ ამ სატესტო ვერსიაშია.",
-    passkeyNote: "წვდომის გასაღები ამ მოწყობილობაზე ან ტელეფონზე ინახება. შესასვლელად მოწყობილობის განბლოკვა გეყოფა, პაროლი არ გჭირდება.",
+    demoNote: "სატესტო მომხმარებელი, ნამდვილი ფულის გარეშე. ბანკის ჩვეულებრივ შესვლას მხოლოდ ამ დემოში ცვლის.",
+    passkeyNote: "მოწყობილობის განბლოკვით შეხვალ, პაროლის გარეშე. გასაღები ამ მოწყობილობაზე ან ტელეფონზე ინახება.",
     cancelled: "წვდომის გასაღებით შესვლა არ დასრულდა: ფანჯარა დაიხურა, დრო ამოიწურა ან ამ მოწყობილობაზე გასაღები ვერ მოიძებნა.",
     cancelledHint: "სცადე ხელახლა. თუ გასაღები ჯერ არ გაქვს, შედი დემო მომხმარებლით და დაამატე.",
     invalid: "ბანკმა გასაღები ვერ შეამოწმა, ან მოთხოვნას ვადა გაუვიდა. სცადე ხელახლა.",
@@ -57,19 +60,23 @@ export const t = {
     expired: "სესია დასრულდა. შედი ხელახლა.",
     unreachable: "ბანკთან კავშირი ვერ დამყარდა. სცადე ხელახლა.",
 
-    menu: "ანგარიში",
-    heading: "ანგარიში",
+    // "ჩემი პროფილი" is the customer's own profile; "საბანკო ანგარიში" stays for bank connections.
+    menu: "ჩემი პროფილი",
+    heading: "ჩემი პროფილი",
     customer: "მომხმარებელი",
     demoCustomer: "დემო მომხმარებელი",
-    signedInWith: "შესვლის გზა",
-    method: { passkey: "წვდომის გასაღები", demo: "დემო შესვლა" },
-    passkeys: "წვდომის გასაღებები",
-    passkeyCount: (n: number) => (n === 0 ? "ჯერ არ გაქვს" : n === 1 ? "1 გასაღები" : `${n} გასაღები`),
+    signedInWith: "ახლა შესული ხარ",
+    method: { passkey: "წვდომის გასაღებით", demo: "დემო შესვლით" },
+    methodsHeading: "შესვლის მეთოდები",
+    methodDemo: "დემო შესვლა",
+    methodDemoNote: "მხოლოდ ამ სატესტო ვერსიაში",
+    methodPasskey: "წვდომის გასაღები",
+    passkeyCount: (n: number) => (n === 0 ? "ჯერ არ დაგიმატებია" : n === 1 ? "1 გასაღები" : `${n} გასაღები`),
     add: "წვდომის გასაღების დამატება",
-    addNote: "გასაღები ამ ანგარიშს დაემატება. შემდეგ ჯერზე მისით შეხვალ, პაროლის გარეშე.",
+    addNote: "გასაღები შენს პროფილს დაემატება. შემდეგ ჯერზე მისით შეხვალ, პაროლის გარეშე.",
     added: "წვდომის გასაღები დაემატა. შემდეგ ჯერზე მისით შეგიძლია შესვლა.",
     addCancelled: "გასაღების დამატება არ დასრულდა: ფანჯარა დაიხურა ან დრო ამოიწურა.",
-    addExists: "ამ მოწყობილობაზე ამ ანგარიშის გასაღები უკვე არის.",
+    addExists: "ამ მოწყობილობაზე შენი წვდომის გასაღები უკვე არის.",
     reauthTitle: "ჯერ დაადასტურე, რომ ეს შენ ხარ",
     reauthNote: "გასაღების დასამატებლად ბოლო 5 წუთში უნდა იყო შესული.",
     reauthPasskey: "დადასტურება წვდომის გასაღებით",
@@ -134,7 +141,7 @@ export const t = {
     // Names only the method this browser saw confirm this rule; nothing when it doesn't know.
     issued: (date: string, method?: "passkey" | "button" | "demo") =>
       `გაიცა ${date}` +
-      (method === "passkey" ? " · დადასტურდა passkey-ით" : method === "button" ? " · დადასტურდა ღილაკით" : method === "demo" ? " · დემო დადასტურება" : ""),
+      (method === "passkey" ? " · დადასტურდა წვდომის გასაღებით" : method === "button" ? " · დადასტურდა ღილაკით" : method === "demo" ? " · დემო დადასტურება" : ""),
     revokedAt: (date: string) => `გაუქმდა ${date}`,
     revoke: "გასაღების გაუქმება",
     revokeTitle: "გავაუქმოთ აგენტის გასაღები?",
@@ -207,6 +214,29 @@ export const t = {
     now: "ახლა",
     openPayment: "გადახდის ნახვა",
     openApprovals: "დადასტურებაზე გადასვლა",
+    basketItems: (n: number) => `კალათის შიგთავსი · ${n} ნივთი`,
+  },
+
+  // The agent's offers side by side, against the limit the bank checks. Numbers come from the bank's carts and
+  // limits as the agent received them, never from the agent's prose.
+  offers: {
+    heading: "შეთავაზებები",
+    limit: "აქტიური ლიმიტი",
+    binding: {
+      per_order: "ერთ შეკვეთაზე, მიწოდების ჩათვლით",
+      total: "დარჩენილი ბიუჯეტიდან",
+      period: (kind: "week" | "month") => (kind === "month" ? "ამ თვის დარჩენილი ბიუჯეტიდან" : "ამ კვირის დარჩენილი ბიუჯეტიდან"),
+      task: "ამ დავალების ლიმიტიდან",
+    },
+    budgetLeft: (amount: string) => `დარჩენილი ბიუჯეტი: ${amount}`,
+    columns: { shop: "მაღაზია", basket: "კალათა", delivery: "მიწოდება", total: "ჯამი" },
+    fits: (left: string) => `ლიმიტში ჯდება · ${left} რჩება`,
+    exactly: "ლიმიტში ჯდება · ზუსტად ლიმიტზეა",
+    over: (over: string) => `ლიმიტს ${over}-ით აჭარბებს`,
+    ask: "საჭიროა შენი დადასტურება",
+    decline: "ამ წესით ბანკი არ გადაიხდის",
+    chosen: "აგენტის არჩევანი",
+    comparing: "აგენტი ფასებს ადარებს…",
   },
 
   approvals: {
@@ -233,7 +263,17 @@ export const t = {
     scopeLimit: (limit: string) => `შენი წესი არ იცვლება: შემდეგ შეკვეთებზე ლიმიტი ისევ ${limit} იქნება.`,
     decline: "უარი",
     declineNote: "უარის შემთხვევაში ბანკში არაფერი გაიგზავნება.",
-    approved: (limit: string) => `დადასტურდა მხოლოდ ეს კალათა. ლიმიტი ერთ შეკვეთაზე ისევ ${limit}-ია.`,
+    approve: "გადახდის დადასტურება",
+    confirmHeading: "შენ ადასტურებ ერთ გადახდას",
+    confirmShop: "მაღაზია",
+    confirmAmount: "თანხა, მიწოდების ჩათვლით",
+    confirmOver: (limit: string) => `ლიმიტზე მეტი (ლიმიტი ${limit})`,
+    confirmNote: "შემდეგ ნაბიჯზე მოწყობილობა წვდომის გასაღებს მოგთხოვს.",
+    confirmBack: "უკან",
+    confirmStill: "შეკვეთა ისევ შენს პასუხს ელის.",
+    retry: "ხელახლა ცდა",
+    approved: (shop: string, amount: string, limit: string) =>
+      `დადასტურდა: ${shop}, ${amount}. მხოლოდ ეს კალათა. ლიმიტი ერთ შეკვეთაზე ისევ ${limit}-ია.`,
     declinedByYou: "უარი გაიგზავნა. ბანკში გადახდის მოთხოვნა არ წასულა.",
     declinedByBank: (reason: string) => `გადახდა ვერ შესრულდა: ${reason}`,
     pendingResult: "გადახდის შედეგი ჯერ ზუსტდება. ისტორიაში გამოჩნდება.",
@@ -297,9 +337,9 @@ export const categoryName: Record<Category, string> = {
   other: "სხვა",
 };
 
-// TODO(shops): use the shop names from A's catalogs once they exist.
+// MOCK: the demo shops' names, as services/shops/src/catalog.ts names them. Real: the name from the shop's own data.
 export const shopName = (shopId: string): string =>
-  ({ shop_a: "მაღაზია A", shop_b: "მაღაზია B", shop_c: "მაღაზია C" })[shopId] ?? shopId;
+  ({ shop_a: "სუპერმარკეტი „ბაზარი“", shop_b: "მარკეტი „ფოთოლი“", shop_c: "„ექსპრეს მარკეტი“" })[shopId] ?? shopId;
 
 /** A reason in Georgian; a code this app doesn't know yet shows as itself, never as "undefined". */
 export const reasonLabel = (code: string): string => reasonText[code as ReasonCode] ?? code;
@@ -497,7 +537,7 @@ export const demoText = {
  findReference:'სატესტო ბანკის შესაბამისი ჩანაწერის მოძიება',
  simulator:'გადახდა სიმულატორზეა · რეალური ფული არ გამოიყენება',
  fixture:'აგენტი: მონიშნული სატესტო სცენარი',live:'აგენტი: Claude · რეალური მოდელი',
- confirmation:'დადასტურება: სატესტო ღილაკი, არა passkey ან ბანკის თანხმობა',passkey:'დადასტურება: passkey',
+ confirmation:'დადასტურება: სატესტო ღილაკი, არა წვდომის გასაღები ან ბანკის თანხმობა',passkey:'დადასტურება: წვდომის გასაღებით',
  controls:'დემოს მართვა',controlsNote:'ოპერატორის სატესტო გადართვა მხოლოდ შემდეგ გადახდაზე. ეს არ არის მომხმარებლის ხარჯვის ნებართვა.',
  outcomes:{ok:'ჩვეულებრივი პასუხი',drop:'პასუხის დაკარგვა',drop_no_callback:'პასუხისა და callback-ის დაკარგვა'},
  selected:{ok:'შემდეგი გადახდა ჩვეულებრივ შესრულდება.',drop:'პასუხი დაიკარგება; callback შედეგს გადაამოწმებს.',drop_no_callback:'ორივე პასუხი დაიკარგება; რეზერვი დარჩება დაზუსტებამდე.'},

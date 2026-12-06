@@ -74,8 +74,8 @@ function draw(canvas: HTMLCanvasElement, phase: number) {
   }
 }
 
-/** `turn` changes when the balance changes; each change gives the ring one damped turn. */
-export function FoldedRing({ turn }: { turn: unknown }) {
+/** `turn` changes when the balance changes; each change gives the ring one damped turn. `still` never turns it. */
+export function FoldedRing({ turn, still }: { turn: unknown; still?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const phase = useRef(0);
   const first = useRef(true);
@@ -93,7 +93,7 @@ export function FoldedRing({ turn }: { turn: unknown }) {
     if (!canvas) return;
     const from = first.current ? -1.1 : -0.8;
     first.current = false;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (still || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       draw(canvas, 0);
       return;
     }

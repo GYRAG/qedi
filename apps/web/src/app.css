@@ -129,7 +129,7 @@ main.wrap { padding-bottom: 72px; }
 .hero-label { font-size: 15px; }
 .amount { margin: 3px 0 12px; font-size: clamp(64px, 8vw, 108px); line-height: 1; }
 .amount .q-money { font-size: inherit; line-height: 1; }
-.big-money small { margin-inline-start: .1em; font: 500 .43em/1 var(--q-font); }
+.big-money small { margin-inline-start: .18em; font: 500 .43em/1 var(--q-font); }
 .period { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .period b { font-size: 14px; font-weight: 400; }
 .ticks { display: inline-block; width: 65px; height: 11px; background: repeating-linear-gradient(90deg, #dafa7f 0 3px, transparent 3px 6px); mask-image: linear-gradient(90deg, black var(--fill), #0006 var(--fill)); transition: --fill 600ms var(--q-ease); }
@@ -588,23 +588,154 @@ main.wrap { padding-bottom: 72px; }
 .setup-review-scroll { display: flex; flex-direction: column; }
 .setup-review-scroll > * { flex-shrink: 0; }
 
-/* Sign-in and the account dialog (prototype). One calm column on the paper, under the app's own header. */
-.signin { display: grid; justify-items: center; padding-top: clamp(40px, 11vh, 120px); padding-bottom: 64px; }
-.signin-card { width: 100%; max-width: 460px; display: grid; gap: 18px; }
-.signin-card h1 { font: 700 clamp(34px, 4.4vw, 50px)/1.12 var(--q-display-font); letter-spacing: .01em; }
-.signin-lead { color: var(--q-muted); font-size: 17px; line-height: 1.6; margin-top: -6px; }
-.signin-actions { display: grid; gap: 10px; margin: 8px 0 6px; }
-.signin-actions .q-button { width: 100%; justify-content: center; }
-.signin-card .q-hint { line-height: 1.55; }
-.signin-card .notice .row-actions { margin-top: 10px; }
-.account-button { padding-inline: 16px; }
-.account { display: grid; gap: 18px; min-width: min(420px, 100%); }
-.account-step { display: grid; gap: 6px; }
-.account-step h3 { font: 700 18px/1.3 var(--q-display-font); letter-spacing: .01em; }
-.account-step .row-actions { margin-top: 10px; }
+/* Sign-in (prototype). The folded ring on cobalt is the focal point; both ways in sit together beside it:
+   the demo for a first-time visitor, the passkey for someone coming back. */
+.signin-page { position: relative; overflow-x: clip; }
+.signin { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px; align-items: center; padding-top: 40px; padding-bottom: 64px; }
+.signin-hero { position: relative; isolation: isolate; overflow: hidden; min-height: min(600px, calc(100dvh - 156px)); display: flex; flex-direction: column; gap: 20px; padding: 52px 48px; border-radius: 24px 85px 24px 24px; background: var(--q-cobalt); color: #fff; }
+.signin-hero h1 { font: 700 clamp(40px, 4.3vw, 62px)/1.08 var(--q-display-font); letter-spacing: .01em; }
+.signin-hero h1 span { display: block; }
+.signin-hero h1 span + span { color: var(--q-lime); }
+.signin-lead { max-width: 30ch; font-size: 17px; line-height: 1.6; color: #ffffffe0; }
+.signin-figure { position: absolute; inset: 44% -10% -26% 26%; z-index: -1; }
+.signin-figure canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.signin-card { display: grid; gap: 30px; padding: 36px 32px 34px; border-radius: var(--q-radius-panel); background: var(--q-surface); }
+.signin-card h2 { font: 700 30px/1.15 var(--q-display-font); letter-spacing: .01em; }
+.signin-way { display: grid; gap: 10px; }
+.signin-ask { font-size: 15px; font-weight: var(--q-control-weight); }
+.signin-way .q-button { width: 100%; min-height: 54px; justify-content: center; padding-inline: 18px; font-size: 15.5px; white-space: nowrap; }
+.signin-way .q-hint { font-size: 13.5px; line-height: 1.55; }
+.signin-way .notice .row-actions { margin-top: 10px; }
+.signin-margin { display: none; position: absolute; pointer-events: none; user-select: none; }
+@media (min-width: 1360px) {
+  .signin-margin { display: block; }
+  .signin-margin-fold { left: 0; bottom: 56px; width: 120px; height: auto; }
+  .signin-margin-contour { right: 44px; top: 150px; width: 104px; height: auto; }
+}
+@media (max-width: 860px) {
+  .signin { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 14px; padding-bottom: 32px; align-items: start; }
+  .signin-hero { min-height: 0; gap: 10px; padding: 24px 22px 0; border-radius: 19px 49px 19px 19px; }
+  .signin-hero h1 { font-size: clamp(28px, 8vw, 40px); line-height: 1.1; }
+  .signin-lead { font-size: 14.5px; line-height: 1.5; }
+  .signin-figure { position: relative; inset: auto; z-index: 0; height: 128px; margin: 2px -22px 0; }
+  .signin-card { gap: 20px; padding: 20px 18px 22px; border-radius: 20px; }
+  .signin-card h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .signin-way { gap: 8px; }
+  .signin-ask { font-size: 14px; }
+  .signin-way .q-button { min-height: 52px; font-size: 15px; }
+  .signin-way .q-hint { font-size: 13px; }
+}
+
+/* My profile: who is signed in, then the sign-in methods with the passkey controls, then sign-out. */
+.account-button { padding-inline: 16px; white-space: nowrap; }
+.account { display: grid; gap: 22px; min-width: min(440px, 100%); }
+.account .facts { margin: 0; }
+.account-methods { display: grid; gap: 4px; }
+.account-methods h3 { font: 700 19px/1.3 var(--q-display-font); letter-spacing: .01em; margin-bottom: 4px; }
+.account-method { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 2px 12px; align-items: center; padding: 12px 0; }
+.account-method .line-icon { grid-row: span 2; }
+.account-method b { font-weight: var(--q-control-weight); }
+.account-method small { color: var(--q-muted); font-size: 13px; }
+.account-method-body { grid-column: 2; display: grid; gap: 8px; margin-top: 8px; }
+.account-method-body .row-actions { margin-top: 2px; }
+.account-step { display: grid; gap: 6px; padding: 14px 16px; border-radius: 16px; background: var(--q-review-bg); }
+.account-step h4 { font-size: 15px; font-weight: var(--q-emphasis-weight); }
 .account .notice .row-actions { margin-top: 10px; }
-.account-foot { margin-top: 6px; }
-@media (max-width: 720px) {
-  .signin { padding-top: 28px; }
-  .signin-card { gap: 16px; }
+.account-foot { padding-top: 4px; }
+@media (max-width: 480px) {
+  .account .facts { font-size: 13.5px; }
+  .account-method { grid-template-columns: 34px minmax(0, 1fr); }
+  .account-method .line-icon { width: 34px; height: 34px; border-radius: 12px; }
+  .account-method-body { grid-column: 1 / -1; }
+  .account-method-body .q-button { width: 100%; justify-content: center; }
+}
+
+/* The agent's offers: the active limit on cobalt, its amount right above the totals column, then one table
+   with basket, delivery and total aligned, and beside each total why it fits or what it needs. */
+.offers { margin: 4px 0; overflow: hidden; border: 1px solid var(--q-line); border-radius: 22px 60px 22px 22px; background: var(--q-surface); }
+.offers-limit { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label amount" "note amount"; align-items: center; gap: 4px 20px; padding: 18px 24px 18px; background: var(--q-cobalt); color: #fff; }
+.offers-limit-label { grid-area: label; font-size: 13px; font-weight: var(--q-control-weight); color: #ffffffd9; }
+.offers-limit-amount { grid-area: amount; font: 700 46px/1 var(--q-display-font); letter-spacing: .01em; white-space: nowrap; }
+.offers-limit-note { grid-area: note; font-size: 13.5px; line-height: 1.5; color: #ffffffeb; }
+.offers-body { padding: 16px 24px 4px; }
+.offers-body h3 { font: 700 19px/1.3 var(--q-display-font); letter-spacing: .01em; }
+.offers-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.offers-table th, .offers-table td { padding: 0; font-weight: 400; text-align: right; vertical-align: baseline; }
+.offers-table thead th { padding: 6px 0 4px 16px; font-size: 12.5px; color: var(--q-muted); white-space: nowrap; }
+.offers-table thead th:first-child { padding-left: 0; text-align: left; }
+.offer > tr:first-child > * { padding: 14px 0 8px 16px; font-size: 15.5px; white-space: nowrap; }
+.offer > tr:first-child > th { padding-left: 0; text-align: left; white-space: normal; }
+.offer + .offer > tr:first-child > * { border-top: 1px solid var(--q-line); }
+.offer-shop { display: block; font-weight: var(--q-control-weight); line-height: 1.4; }
+.offer-chosen { display: inline-flex; align-items: center; gap: 4px; margin-top: 5px; padding: 3px 10px 3px 7px; border-radius: var(--q-radius-pill); background: var(--q-lime); font-size: 12px; font-weight: var(--q-control-weight); white-space: nowrap; }
+.offers-table .offer-total { font-size: 18px; font-weight: var(--q-emphasis-weight); }
+.offer-verdict td { padding: 0 0 16px; }
+.offer-verdict td > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 18px; }
+.offer-meter { position: relative; flex: 1 1 140px; height: 8px; border-radius: 8px; background: var(--q-neutral-bg); }
+.offer-meter i { position: absolute; top: 0; bottom: 0; left: 0; width: var(--within); border-radius: 8px 0 0 8px; background: var(--q-ink); transform-origin: left center; animation: offer-fill 640ms var(--q-ease) both; }
+.offer-meter i.over { left: var(--within); width: var(--over); border-radius: 0 8px 8px 0; background: var(--q-peach); animation-delay: 420ms; }
+.offer-meter b { position: absolute; top: -5px; bottom: -5px; left: var(--limit); width: 2px; margin-left: -1px; border-radius: 2px; background: var(--q-cobalt); }
+.offer[data-fit="fits"] .offer-meter i { border-radius: 8px; background: var(--q-positive); }
+.offer[data-fit="refused"] .offer-meter i.over { background: var(--q-negative); }
+.offer-verdict-text { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 14px; line-height: 1.45; text-align: right; }
+.offer-verdict-text .icon { margin-top: 2px; }
+.offer-verdict-text b { font-weight: var(--q-emphasis-weight); }
+.offer[data-fit="fits"] .offer-verdict-text { color: var(--q-positive); }
+.offer[data-fit="over"] .offer-verdict-text { color: var(--q-attention); }
+.offer[data-fit="refused"] .offer-verdict-text { color: var(--q-negative); }
+.offer { animation: q-rise var(--q-dur-gentle) var(--q-spring-gentle) both; }
+@keyframes offer-fill { from { transform: scaleX(0); } }
+.chat-decision .chat-shop { color: var(--q-ink); font-size: 16px; font-weight: var(--q-control-weight); }
+.chat-basket { font-size: 14px; }
+.chat-basket .payment-basket { margin-top: 6px; }
+@media (max-width: 480px) {
+  .offers { border-radius: 18px 44px 18px 18px; }
+  .offers-limit { grid-template-areas: "label amount" "note note"; padding: 16px 18px; gap: 6px 14px; }
+  .offers-limit-amount { font-size: 38px; }
+  .offers-limit-note { font-size: 12.5px; }
+  .offers-body { padding: 14px 16px 2px; }
+  .offers-table { table-layout: fixed; }
+  .offers-table thead th { padding-left: 10px; font-size: 11px; }
+  .offers-table thead th:nth-child(1) { width: 35%; }
+  .offers-table thead th:nth-child(2) { width: 19%; }
+  .offers-table thead th:nth-child(3) { width: 22%; }
+  .offers-table thead th:nth-child(4) { width: 24%; }
+  .offer > tr:first-child > * { padding-left: 6px; font-size: 13.5px; }
+  .offer-shop { font-size: 12.5px; }
+  .offers-table .offer-total { font-size: 15px; }
+  .offer-meter { flex-basis: 100%; }
+  .offer-verdict td > div { justify-content: flex-start; }
+  .offer-verdict-text { font-size: 13px; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .offer, .offer-meter i { animation: none; }
+}
+
+/* Approving an exception: the order's shop, amount and overage in one step before the device's passkey prompt.
+   A cancelled prompt keeps this step, with the retry beside the order. */
+.q-payment-banner.ask-banner h3.ask-shop { margin-top: 6px; font: 700 26px/1.2 var(--q-display-font); letter-spacing: .01em; }
+.confirm-step { display: grid; gap: 12px; padding: 18px 20px 16px; border-radius: 22px; background: var(--q-surface); box-shadow: 0 12px 34px #191a2424; }
+.confirm-step h4 { font: 700 18px/1.3 var(--q-display-font); letter-spacing: .01em; }
+.confirm-facts { margin: 0; display: grid; }
+.confirm-facts div { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 6px 0; }
+.confirm-facts dt { color: var(--q-muted); font-size: 14px; line-height: 1.45; }
+.confirm-facts dd { margin: 0; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.confirm-facts .confirm-shop { white-space: normal; font-size: 16px; font-weight: var(--q-emphasis-weight); }
+.confirm-facts .confirm-amount { font: 700 32px/1 var(--q-display-font); letter-spacing: .01em; }
+.confirm-over dd { padding: 4px 11px; border-radius: var(--q-radius-pill); background: var(--q-peach); font-size: 14px; font-weight: var(--q-emphasis-weight); }
+.confirm-step .notice { font-size: 14px; }
+.confirm-step .actionbar-buttons { margin-top: 2px; }
+
+/* The receipt: shop, final amount and status carry the weight; the item lines stay quiet below them. */
+.detail .q-payment-byline > span:last-child { font-size: 18px; font-weight: var(--q-emphasis-weight); }
+.detail .payment-identity h3 { font: 700 28px/1.15 var(--q-display-font); letter-spacing: .01em; }
+.payment-basket .q-money { font: 400 15px/1.5 var(--q-font); font-variant-numeric: tabular-nums; }
+.payment-basket .total .q-money { font: 700 22px/1.2 var(--q-display-font); }
+@media (max-width: 480px) {
+  .q-payment-banner.ask-banner h3.ask-shop { font-size: 22px; }
+  .confirm-step { padding: 16px; gap: 10px; }
+  .confirm-facts .confirm-amount { font-size: 28px; }
+  .detail .q-payment-byline > span:last-child { font-size: 16px; }
+  .detail .payment-identity h3 { font-size: 23px; }
+  .payment-basket .q-money { font-size: 14px; }
 }
