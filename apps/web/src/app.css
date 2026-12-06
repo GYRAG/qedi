@@ -457,6 +457,8 @@ main.wrap { padding-bottom: 72px; }
 .receipt-reveal[data-state="captured"] { animation: receipt-reveal 220ms var(--q-ease) both; }
 @keyframes receipt-reveal { from { opacity: 0; } to { opacity: 1; } }
 .payment-secondary { margin-bottom: 8px; }
+.payment-delivery { margin: 0; font-size: .9375rem; }
+.dispute-evidence { margin: 4px 0 8px; padding-left: 18px; font-size: .75rem; overflow-wrap: anywhere; }
 .rule-limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .rule-limits > div { padding: 14px; border-radius: var(--q-radius-input); background: var(--q-neutral-bg); }
 .rule-limits dt { font-size: 13px; line-height: 1.55; color: var(--q-muted); }
