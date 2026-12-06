@@ -31,11 +31,12 @@ test("the payment banner changes the actual state but preserves order identity a
 
 test("the visible basket displays signed item quantity, delivery and total without a disclosure", () => {
   const html = renderToStaticMarkup(createElement(CartBreakdown, { cart: p.cart! }));
-  for (const text of ["Xiaomi Type-C Earphones White", "× 1", "39 ₾", "მიწოდება", "10 ₾", "ჯამი", "49 ₾"]) assert.ok(html.includes(text), text);
+  // Exact amounts, so the column reads alike: 39.00 beside 10.00, never 39 beside 6.50.
+  for (const text of ["Xiaomi Type-C Earphones White", "× 1", "39.00 ₾", "მიწოდება", "10.00 ₾", "ჯამი", "49.00 ₾"]) assert.ok(html.includes(text), text);
   assert.doesNotMatch(html, /<details/);
   const free = renderToStaticMarkup(createElement(CartBreakdown, { cart: { ...p.cart!, fees_tetri: 0, total_tetri: 3900 } }));
   assert.match(free, /უფასო/);
-  assert.doesNotMatch(free, /49 ₾/);
+  assert.doesNotMatch(free, /49\.00 ₾/);
 });
 
 test("a late held-receipt check cannot certify a new capture receipt", () => {
@@ -47,11 +48,13 @@ test("a late held-receipt check cannot certify a new capture receipt", () => {
   assert.equal(receiptCheckFor("rcpt_captured", { receiptId: "rcpt_captured", result }), result);
 });
 
-test("rule review distinguishes total allowance from the per-order cap and keeps absent caps absent", () => {
-  const rule = { total_budget_tetri: 50000, per_order_max_tetri: 10000, categories: ["electronics"] } as Rule;
+test("rule review distinguishes total allowance from the per-order cap, says what happens past them, and keeps absent caps absent", () => {
+  const rule = { total_budget_tetri: 50000, per_order_max_tetri: 10000, categories: ["electronics"], over_limit: "decline" } as Rule;
   const html = renderToStaticMarkup(createElement(RuleLimits, { rule }));
   assert.match(html, /500 ₾/); assert.match(html, /100 ₾/);
-  assert.equal((html.match(/<dt>/g) ?? []).length, 2);
+  assert.equal((html.match(/<dt>/g) ?? []).length, 3);
+  assert.match(html, /ბანკი უარს ეტყვის/);
+  assert.match(renderToStaticMarkup(createElement(RuleLimits, { rule: { ...rule, over_limit: "ask" } })), /ბანკი ჯერ შენ გკითხავს/);
   const single = renderToStaticMarkup(createElement(RuleLimits, { rule: { ...rule, per_order_max_tetri: undefined } }));
   assert.doesNotMatch(single, /100 ₾/);
 });

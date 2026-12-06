@@ -6,8 +6,11 @@ const output = new URL('./output/', import.meta.url);
 const runtime = JSON.parse(readFileSync(new URL('runtime.json', output), 'utf8'));
 const { urls } = runtime;
 const message = 'ორი ლიტრი რძე მიყიდე, მიწოდებიანად 100 ლარამდე.';
+// Customer routes need a signed-in session (prototype sign-in): the demo button, once.
+let cookie = '';
 async function call(url: string, body?: unknown) {
-  const r = await fetch(url, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!cookie && url.startsWith(urls.bank)) cookie = (await fetch(urls.bank + '/api/session/demo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).headers.get('set-cookie')!.split(';')[0];
+  const r = await fetch(url, body === undefined ? { headers: { cookie } } : { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
   return { status: r.status, data: await r.json() as any };
 }
 assert.ok(runtime.anthropic_key_available, 'No Anthropic key: endpoint live test cannot run');

@@ -14,6 +14,11 @@ export function gel(tetri: Tetri): string {
   return `${text.slice(0, -1).replace(/\.00$/, "")}${NBSP}₾`;
 }
 
+/** 10400 → "104.00 ₾": always two decimals, for amounts compared in a column or named in a confirmation. */
+export function gelExact(tetri: Tetri): string {
+  return `${formatGel(tetri).slice(0, -1)}${NBSP}₾`;
+}
+
 /** Splits gel()'s text into the number and the currency sign, for amounts set large. */
 export function gelParts(tetri: Tetri): { number: string; sign: string } {
   const text = gel(tetri);

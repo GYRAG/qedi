@@ -34,6 +34,9 @@ export const ICONS = {
   alert: "M12 3 2 20h20L12 3Z M12 10v4 M12 17h.01",
   receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2V3Z M9 8h6 M9 12h6",
   flag: "M5 21V4 M5 4h12l-2 4 2 4H5",
+  // theme switch
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4",
+  moon: "M19.5 14.6A7.8 7.8 0 1 1 9.4 4.5a6.3 6.3 0 0 0 10.1 10.1Z",
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -15,24 +15,6 @@
   font-display: swap;
 }
 :root {
-  --q-paper: #f8f8f3;
-  --q-surface: #ffffff;
-  --q-ink: #191a24;
-  --q-muted: #5b5c65;
-  --q-line: #d9dad3;
-  --q-cobalt: #3737d7;
-  --q-lime: #dcfa76;
-  --q-peach: #ffbdad;
-  --q-lilac: #c4b6ff;
-  --q-positive: #24563b;
-  --q-positive-bg: #deefde;
-  --q-attention: #754020;
-  --q-attention-bg: #ffe8d5;
-  --q-review: #4f3984;
-  --q-review-bg: #ece6ff;
-  --q-negative: #902d32;
-  --q-negative-bg: #fce2df;
-  --q-neutral-bg: #ebebe5;
   --q-font: "Qedi Sans", "Segoe UI", sans-serif;
   --q-display-font: "Qedi Display", var(--q-font); /* headings and amounts only, never body copy */
   --q-mono: ui-monospace, Consolas, monospace;
@@ -66,6 +48,76 @@
   --q-dur-bouncy: 800ms;
   --q-dur-gentle: 520ms;
 }
+/* Colour, in two themes. Light is the default; <html data-theme="dark"> switches to dark. Every component reads
+   these semantic tokens, so a theme is only a different set of values. .q-light (and the pastel payment banner)
+   keeps the light values inside a dark page: pastel fills always carry dark ink.
+   Added for theming, each equal in light to what components used before:
+   --q-raised (dialogs and sheets, a step above cards), --q-accent (cobalt as text, links, focus and markers;
+   cobalt fills keep --q-cobalt), --q-on-ink (text on an ink fill), --q-on-fill (text and marks on lime, peach
+   and lilac), --q-dock (the floating mobile tab bar), --q-hover, --q-neutral-hover, --q-field-line,
+   --q-quiet-line, --q-scrim (behind dialogs) and --q-halo (the ring around a focus outline). */
+:root, .q-light, .q-payment-banner {
+  color-scheme: light;
+  --q-paper: #f8f8f3;
+  --q-surface: #ffffff;
+  --q-ink: #191a24;
+  --q-muted: #5b5c65;
+  --q-line: #d9dad3;
+  --q-cobalt: #3737d7;
+  --q-lime: #dcfa76;
+  --q-peach: #ffbdad;
+  --q-lilac: #c4b6ff;
+  --q-positive: #24563b;
+  --q-positive-bg: #deefde;
+  --q-attention: #754020;
+  --q-attention-bg: #ffe8d5;
+  --q-review: #4f3984;
+  --q-review-bg: #ece6ff;
+  --q-negative: #902d32;
+  --q-negative-bg: #fce2df;
+  --q-neutral-bg: #ebebe5;
+  --q-raised: #f8f8f3;
+  --q-accent: #3737d7;
+  --q-on-ink: #ffffff;
+  --q-on-fill: #191a24;
+  --q-dock: #191a24;
+  --q-hover: #eeeee8;
+  --q-neutral-hover: #e2e2db;
+  --q-field-line: #85868e;
+  --q-quiet-line: #8a8a91;
+  --q-scrim: #191a2480;
+  --q-halo: #ffffff;
+}
+/* Dark: a deep blue page, cards and dialogs each a step lighter so the three layers stay apart. Status
+   colours keep their meaning as light text on dark tints; every pair stays above 4.5:1. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --q-paper: #0c1030;
+  --q-surface: #161b44;
+  --q-raised: #20265a;
+  --q-ink: #eef0fb;
+  --q-muted: #aeb3d6;
+  --q-line: #3b4486;
+  --q-cobalt: #3535cf;
+  --q-accent: #a9acff;
+  --q-positive: #94dcae;
+  --q-positive-bg: #163b2b;
+  --q-attention: #ffc597;
+  --q-attention-bg: #43291a;
+  --q-review: #cdbfff;
+  --q-review-bg: #2d2760;
+  --q-negative: #ffa29d;
+  --q-negative-bg: #4a1e2a;
+  --q-neutral-bg: #252c63;
+  --q-on-ink: #0c1030;
+  --q-dock: #232a60;
+  --q-hover: #1d2352;
+  --q-neutral-hover: #2f3774;
+  --q-field-line: #6a71a6;
+  --q-quiet-line: #6f76ab;
+  --q-scrim: #03051acc;
+  --q-halo: #0c1030;
+}
 .q-surface {
   color: var(--q-ink); background: var(--q-paper); font: var(--q-body-weight) var(--q-body)/1.55 var(--q-font);
   font-variant-numeric: tabular-nums;
@@ -74,17 +126,18 @@
   min-height: var(--q-hit); display: inline-flex; align-items: center; justify-content: center; gap: var(--q-space-2);
   padding: 9px 20px; border: 1px solid transparent; border-radius: var(--q-radius-pill);
   font: var(--q-control-weight) .875rem/1.5 var(--q-font); cursor: pointer;
-  color: white; background: var(--q-ink); transition: background var(--q-fast) var(--q-ease), scale var(--q-dur-snappy) var(--q-spring-snappy);
+  color: var(--q-on-ink); background: var(--q-ink); transition: background var(--q-fast) var(--q-ease), scale var(--q-dur-snappy) var(--q-spring-snappy);
 }
-.q-button[data-tone="action"] { background: var(--q-cobalt) }
-.q-button[data-tone="quiet"] { background: transparent; color: var(--q-ink); border-color: #8a8a91 }
+.q-button[data-tone="action"] { background: var(--q-cobalt); color: #fff }
+.q-button[data-tone="quiet"] { background: transparent; color: var(--q-ink); border-color: var(--q-quiet-line) }
+.q-button[data-tone="quiet"]:hover:enabled { background: var(--q-hover) }
 .q-button[data-tone="danger"] { color: var(--q-negative); background: var(--q-negative-bg) }
 .q-button:hover:enabled { filter: brightness(.92) }
 .q-button:active:enabled { scale: .96; transition: scale var(--q-fast) var(--q-ease) }
 .q-button:disabled { background: var(--q-neutral-bg); color: var(--q-muted); cursor: default }
-:where(.q-surface) :focus-visible { outline: 3px solid var(--q-cobalt); outline-offset: 3px; box-shadow: 0 0 0 3px white }
+:where(.q-surface) :focus-visible { outline: 3px solid var(--q-accent); outline-offset: 3px; box-shadow: 0 0 0 3px var(--q-halo) }
 .q-field { display: grid; gap: 6px; font-size: .875rem }
-.q-input { width: 100%; min-height: var(--q-hit); border-radius: var(--q-radius-input); border: 1px solid #85868e; padding: 9px 14px; color: var(--q-ink); background: white; font: 400 1rem var(--q-font) }
+.q-input { width: 100%; min-height: var(--q-hit); border-radius: var(--q-radius-input); border: 1px solid var(--q-field-line); padding: 9px 14px; color: var(--q-ink); background: var(--q-surface); font: 400 1rem var(--q-font) }
 .q-input[aria-invalid="true"] { border-color: var(--q-negative) }
 .q-hint { font-size: var(--q-caption); color: var(--q-muted) }
 .q-error { font-size: var(--q-caption); color: var(--q-negative) }
@@ -102,8 +155,8 @@
 .q-shape[data-shape="stamp"] { clip-path: polygon(50% 0,60% 12%,74% 5%,78% 20%,94% 20%,90% 36%,100% 45%,87% 55%,96% 68%,81% 73%,82% 89%,66% 85%,58% 100%,48% 88%,36% 97%,30% 82%,16% 85%,15% 68%,1% 65%,10% 51%,0 40%,15% 33%,10% 18%,27% 19%,29% 4%,42% 13%) }
 .q-shape[data-shape="petal"] { mask: radial-gradient(ellipse 26% 42% at 49% 30%,#000 98%,transparent),radial-gradient(ellipse 43% 26% at 68% 48%,#000 98%,transparent),radial-gradient(ellipse 28% 45% at 51% 68%,#000 98%,transparent),radial-gradient(ellipse 45% 28% at 33% 51%,#000 98%,transparent); transform: rotate(32deg) }
 .q-shape[data-shape="ripple"] { border-radius:60% 60% 12% 12%; mask:radial-gradient(ellipse 76% 98% at 50% 100%,transparent 0 23%,#000 24% 39%,transparent 40% 52%,#000 53% 68%,transparent 69% 81%,#000 82% 98%,transparent 99%); transform:rotate(-14deg) }
-.q-dialog { width: min(440px,calc(100% - 32px)); max-height: 85dvh; padding: 26px; border: 0; border-radius: var(--q-radius-panel); color: var(--q-ink); background: var(--q-paper); font-family: var(--q-font) }
-.q-dialog::backdrop { background: #191a2480 }
+.q-dialog { width: min(440px,calc(100% - 32px)); max-height: 85dvh; padding: 26px; border: 0; border-radius: var(--q-radius-panel); color: var(--q-ink); background: var(--q-raised); font-family: var(--q-font) }
+.q-dialog::backdrop { background: var(--q-scrim) }
 /* Motion: arrive with a spring, leave with a 140 ms fade. */
 @keyframes q-pop { from { scale: .4 } }
 @keyframes q-wobble { from { rotate: -24deg; scale: .85 } }
@@ -137,7 +190,7 @@
 .q-payment-body { padding:20px 28px 24px; }
 .q-payment-body p { margin:0 0 14px; font-size:14px; line-height:1.65 }
 .q-budget-split { margin:16px 0; }
-.q-budget-track { height:8px; border-radius:8px; display:flex; overflow:hidden; gap:2px; background:white }
+.q-budget-track { height:8px; border-radius:8px; display:flex; overflow:hidden; gap:2px; background:var(--q-surface) }
 .q-budget-track [data-part="available"],.q-budget-key [data-part="available"]:before { background:var(--q-cobalt) }
 .q-budget-track [data-part="held"],.q-budget-key [data-part="held"]:before { background:#ab94ed }
 .q-budget-track [data-part="spent"],.q-budget-key [data-part="spent"]:before { background:#666778 }

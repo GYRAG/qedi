@@ -60,8 +60,10 @@ test("rule lines come from the structured rule the bank checks", () => {
   assert.match(text, /300 ₾ თვეში/);
   assert.match(text, /100 ₾-მდე, მიწოდების ჩათვლით/);
   assert.match(text, /სურსათი, აფთიაქი/);
-  assert.match(text, /მაღაზია A, მაღაზია B/);
-  assert.match(text, /მკითხოს/);
+  assert.match(text, /სუპერმარკეტი „ბაზარი“, მარკეტი „ფოთოლი“/);
+  assert.match(text, /თუ შეკვეთა წესს სცდება: ბანკი ჯერ შენ გკითხავს/);
+  // The over-limit answer follows the two limits it governs.
+  assert.ok(text.indexOf("ბანკი ჯერ შენ გკითხავს") < text.indexOf("სურსათი, აფთიაქი"));
   assert.match(text, /•••• 4417/);
 });
 
@@ -111,8 +113,8 @@ test("a reason code this app doesn't know yet shows as itself", () => {
 
 test("rule issuance names only the confirmation recorded for that grant", () => {
   assert.match(t.key.issued("today", "button"), /დადასტურდა ღილაკით/);
-  assert.doesNotMatch(t.key.issued("today", "button"), /passkey-ით/);
-  assert.match(t.key.issued("today", "passkey"), /დადასტურდა passkey-ით/);
-  assert.doesNotMatch(t.key.issued("today"), /დადასტურდა passkey-ით/);
+  assert.doesNotMatch(t.key.issued("today", "button"), /წვდომის გასაღებით/);
+  assert.match(t.key.issued("today", "passkey"), /დადასტურდა წვდომის გასაღებით/);
+  assert.doesNotMatch(t.key.issued("today"), /დადასტურდა წვდომის გასაღებით/);
   assert.equal(t.key.issued("today"), "გაიცა today");
 });

@@ -134,6 +134,6 @@ test("each rule remembers the method that confirmed it, and nothing is claimed w
   assert.equal(methodOf("rule_b", store), "passkey");
   assert.equal(methodOf("rule_c", store), undefined);
   assert.doesNotMatch(t.key.issued("6 დეკ", methodOf("rule_a", store)), /passkey/);
-  assert.match(t.key.issued("6 დეკ", "passkey"), /passkey-ით/);
+  assert.match(t.key.issued("6 დეკ", "passkey"), /წვდომის გასაღებით/);
   assert.equal(t.key.issued("6 დეკ", undefined), "გაიცა 6 დეკ");
 });
