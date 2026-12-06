@@ -7,6 +7,7 @@
 // MOCK: payments run on the TBC simulator (TBC_MODE=mock); no TBC credentials are read or needed.
 // Real: TBC Checkout with the bank's confirmed test merchant.
 import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
+import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,6 +70,11 @@ const budget = new ModelBudget(
 );
 
 const commit = process.env.QEDI_COMMIT ?? process.env.RAILWAY_GIT_COMMIT_SHA ?? "unknown";
+// What is actually running: a hash of the gateway's own source, since a host may restart an older upload
+// under newer settings. Compare with: git show <commit>:deploy/gateway.ts and deploy/server.mts.
+const source = createHash("sha256")
+  .update(readFileSync(new URL("./gateway.ts", import.meta.url))).update(readFileSync(new URL("./server.mts", import.meta.url)))
+  .digest("hex").slice(0, 12);
 const send = (res: ServerResponse, status: number, body: unknown) => {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
@@ -112,14 +118,14 @@ const server = createServer(async (req, res) => {
   try {
     const method = req.method ?? "GET";
     const url = req.url ?? "/";
-    if (method === "GET" && url === "/health") return send(res, 200, { ok: true, commit, agent_mode: process.env.AGENT_MODE, tbc_mode: process.env.TBC_MODE });
+    if (method === "GET" && url === "/health") return send(res, 200, { ok: true, commit, source, agent_mode: process.env.AGENT_MODE, tbc_mode: process.env.TBC_MODE });
     if (!ALLOW_DIRECT && !secretMatches(req.headers["x-qedi-proxy-secret"], PROXY_SECRET))
       return fail(res, 403, "VIA_SITE_ONLY", "Open the Qedi demo site");
     if (logForwarding > 0) {
       logForwarding--;
       const h = req.headers;
-      console.log(JSON.stringify({ forwarding: { method, path: url.split("?")[0], origin: h.origin, xff: h["x-forwarded-for"], xri: h["x-real-ip"],
-        xvff: h["x-vercel-forwarded-for"], xfh: h["x-forwarded-host"], visitor: visitorOf(h, req.socket.remoteAddress) } }));
+      console.log(`forwarding ${method} ${url.split("?")[0]} origin=${h.origin} xff=${h["x-forwarded-for"]} xri=${h["x-real-ip"]} `
+        + `xvff=${h["x-vercel-forwarded-for"]} visitor=${visitorOf(h, req.socket.remoteAddress)}`);
     }
     const match = matchRoute(method, url);
     if (!match) return fail(res, 404, "NOT_FOUND", "Unknown route");
@@ -143,7 +149,7 @@ const server = createServer(async (req, res) => {
 
 const port = Number(process.env.PORT ?? 8080);
 server.listen(port, "0.0.0.0", () => {
-  console.log(JSON.stringify({ gateway: `0.0.0.0:${port}`, commit, tbc_mode: process.env.TBC_MODE, agent_mode: process.env.AGENT_MODE,
+  console.log(JSON.stringify({ gateway: `0.0.0.0:${port}`, commit, source, tbc_mode: process.env.TBC_MODE, agent_mode: process.env.AGENT_MODE,
     demo_confirmation: true, persistent: Boolean(persist), via_vercel_only: !ALLOW_DIRECT, operator_routes: OPERATOR_TOKEN ? "token" : "closed" }));
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); process.exit(0); });
