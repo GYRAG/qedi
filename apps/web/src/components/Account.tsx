@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CUSTOMER_ID } from "@qedi/shared";
 import { api, session as sessionStore, type SignedIn } from "../api";
-import { addPasskeyProblem, needsReauth, passkeysOff, signInProblem } from "../session";
+import { addPasskeyProblem, addRetryHelps, needsReauth, passkeysOff, signInProblem } from "../session";
 import { t } from "../strings";
 import type { Tone } from "../view";
 import { useDemoInfo } from "./DemoMode";
@@ -46,7 +46,7 @@ function AccountPanel({ session }: { session: SignedIn }) {
     } catch (err) {
       if (needsReauth(err)) setReauth(true);
       else if (passkeysOff(err)) setOff(true);
-      else setMessage({ tone: "attention", text: addPasskeyProblem(err), retry: add });
+      else setMessage({ tone: "attention", text: addPasskeyProblem(err), retry: addRetryHelps(err) ? add : undefined });
     } finally {
       setBusy(undefined);
     }
@@ -63,6 +63,8 @@ function AccountPanel({ session }: { session: SignedIn }) {
       setBusy(undefined);
       return;
     }
+    // Signed in again: this step is done, whatever the addition says next.
+    setReauth(false);
     await add();
   }
 

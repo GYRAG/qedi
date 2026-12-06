@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { connect, type AddressInfo } from "node:net";
 import { test } from "node:test";
 import { CUSTOMER_ID } from "@qedi/shared/node";
 import { buildApp } from "./app";
@@ -145,6 +146,31 @@ test("the session check fails closed: a route that isn't listed as open needs a 
   assert.equal((await out.get("/api/payments")).statusCode, 200);   // the console's list stays open
   assert.equal((await out.get("/api/no-such-route")).statusCode, 404);
   assert.equal((await (await signedIn(app)).get("/api/added-later")).statusCode, 200);
+});
+
+test("an encoded path or an absolute-form target can't skip the origin and session checks", async () => {
+  const { app } = buildApp(makeDeps().deps);
+  const out = browser(app);
+  assert.equal((await out.get("/%61pi/rules")).json().error.code, "SIGN_IN_REQUIRED");   // %61 is "a": the router decodes it
+  assert.equal((await out.post("/%61pi/keys/key_x/revoke")).json().error.code, "SIGN_IN_REQUIRED");
+  assert.equal((await browser(app, "http://localhost:6666").post("/%61pi/session/demo")).json().error.code, "ORIGIN_NOT_ALLOWED");
+  assert.equal((await (await signedIn(app)).get("/%61pi/rules")).statusCode, 200);   // a session still opens it
+
+  // Node keeps an absolute-form target (`GET http://host/api/rules`) in req.url as sent. inject rewrites it, so use a socket.
+  await app.listen({ port: 0, host: "127.0.0.1" });
+  try {
+    const { port } = app.server.address() as AddressInfo;
+    const statusLine = await new Promise<string>((resolve, reject) => {
+      const s = connect(port, "127.0.0.1", () => s.write(`GET http://127.0.0.1:${port}/api/rules HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`));
+      let got = "";
+      s.on("data", d => (got += d));
+      s.on("end", () => resolve(got.split("\r\n")[0]));
+      s.on("error", reject);
+    });
+    assert.equal(statusLine, "HTTP/1.1 401 Unauthorized");
+  } finally {
+    await app.close();
+  }
 });
 
 test("the account comes from the verified passkey, not from the browser", async () => {

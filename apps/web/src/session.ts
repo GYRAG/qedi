@@ -66,6 +66,9 @@ export function signInProblem(err: unknown): string {
   return err instanceof Error ? t.error(err.message) : t.account.unreachable;
 }
 
+/** Whether "try again" can help after adding a passkey didn't work: not when this device already holds one. */
+export const addRetryHelps = (err: unknown) => !named(err, "InvalidStateError");
+
 /** What to say when adding a passkey didn't work (REAUTH_REQUIRED is handled before this). */
 export function addPasskeyProblem(err: unknown): string {
   if (passkeysOff(err)) return t.account.offAdd;
