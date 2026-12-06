@@ -69,6 +69,7 @@ export const liveApi: QediApi = {
   handKeyToAgent: (body) => post("/agent/key", body),
   listRules: () => get("/api/rules"),
   revokeKey: (keyId) => post(`/api/keys/${encodeURIComponent(keyId)}/revoke`),
+  setTask: (body) => post("/api/tasks", body),
 
   async chat(message, onEvent, signal, requestId) {
     const res = await fetch("/agent/chat", jsonInit("POST", { message, request_id: requestId }, signal));
