@@ -18,7 +18,7 @@ npm.cmd run demo -- --fixture --demo-confirmation
 
 On macOS or Linux, use `npm` in place of `npm.cmd`. Key generation creates local development keys in `.keys/`. The launcher chooses free ports. Open the printed `urls.web` for the customer app or append `/console` for the bank console.
 
-1. Click **ანგარიშის მიბმა** to link the simulator card. Choose **ახალი წესი** and paste the exact fixture rule `სურსათზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, გადაჭარბებაზე უარი.` Review the 500 GEL total budget and 100 GEL per-order limit. Confirm using the labelled demo button.
+1. Click **დემო მომხმარებლით შესვლა** to sign in as the demo customer, then **ანგარიშის მიბმა** to link the simulator card. Choose **ახალი წესი** and paste the exact fixture rule `სურსათზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, გადაჭარბებაზე უარი.` Review the 500 GEL total budget and 100 GEL per-order limit. Confirm using the labelled demo button.
 2. In **აგენტი**, send `კვირის კალათა მიყიდე, მიწოდებიანად 100 ლარამდე.` Shop A's basket costs 104.00 GEL delivered. Shop B's costs 93.20 GEL. The scripted agent selects B and the bank places a hold for 93.20 GEL.
 3. Open the payment and click **მიწოდების სიმულაცია და ჩამოჭრა** to simulate delivery. The payment moves from held to captured. Click **შემოწმება** to verify the signed receipt. The rule has 406.80 GEL left.
 
@@ -67,7 +67,7 @@ A lost provider response leaves the payment `unknown` and its budget reserved. T
 | Agent and model | Scripted rule and shopping replies exercise the actual bank and shop MCP tools. | Live mode sends requests to Claude. |
 | Payments | The bank runs its authorization, SQLite reservation, idempotency, state transitions and receipt signing. Its TBC adapter calls a local HTTP simulator. | The card and funds are fictitious. TBC sandbox access and hosted card registration still need provider verification. |
 | Shops and delivery | Three merchant servers sign carts for fictional catalogs. A demo button emits a signed delivery event. | A merchant and courier would supply inventory and delivery evidence in production. |
-| Consent and identity | One demo customer links a simulator card. The explicit demo-button flow works before passkey enrolment. | A registered passkey requires a WebAuthn assertion for a new rule or an approval. Production would also need bank sign-in and verified enrolment. |
+| Consent and identity | One demo customer signs in with a labelled demo button and links a simulator card. The explicit demo-button flow works before passkey enrolment; passkey sign-in is off in that mode. | A registered passkey can sign the customer in and requires a WebAuthn assertion for a new rule or an approval. Production would also need bank sign-in and verified enrolment. |
 | Receipts | The bank signs receipts with Ed25519. The verification screen checks the signature and its binding to the payment. | Sealing is disabled in the fixture and demo-button modes. Normal development startup can publish to devnet with a funded sealer key. |
 | Disputes | A fixed decision table recommends who pays. An analyst reviews the recommendation before any refund. | Live mode adds Claude's evidence explanation. The table also supplies the explanation if the model fails. |
 
