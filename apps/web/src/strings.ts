@@ -509,6 +509,9 @@ export const consoleText = {
       "dispute.recommended": "დავაზე რეკომენდაცია მომზადდა",
       "dispute.confirmed": "ანალიტიკოსმა დავა დაადასტურა",
       "seal.written": "ქვითრები Solana-ზე დაილუქა",
+      "session.started": "მომხმარებელი შევიდა",
+      "session.ended": "მომხმარებელი გავიდა",
+      "passkey.added": "წვდომის გასაღები დაემატა",
     } satisfies Record<AuditEvent["kind"], string>,
   },
 };
