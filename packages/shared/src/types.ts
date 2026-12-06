@@ -140,8 +140,9 @@ export interface AuditEvent {
   id: string; at: string;              // evt_…
   kind: "rule.created" | "key.issued" | "key.revoked" | "card.removed" | "task.set"
       | "filter.flagged" | "shop.unflagged" | "payment.decided" | "payment.state"
-      | "approval.requested" | "approval.answered" | "dispute.recommended" | "dispute.confirmed" | "seal.written";
-  subject_id: string;                  // the rule_/key_/pay_/appr_/disp_ id it's about
+      | "approval.requested" | "approval.answered" | "dispute.recommended" | "dispute.confirmed" | "seal.written"
+      | "session.started" | "session.ended" | "passkey.added";   // customer sign-in (prototype, not in AGENTS.md §5 yet)
+  subject_id: string;                  // the rule_/key_/pay_/appr_/disp_ id it's about; the customer id for sessions and passkeys
   reasons?: ReasonCode[];
   data?: Record<string, unknown>;      // allowlisted fields only: never secrets, full rec_id or raw assertions
 }
