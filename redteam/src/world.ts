@@ -117,7 +117,9 @@ export async function makeWorld(rule: Partial<typeof RULE> = {}, filter: FilterM
     steered: () => steered,
     async registerPasskey() {
       const passkey = softPasskey();
-      await bank.webauthn.registerVerify(passkey.register(await bank.webauthn.registerOptions()));
+      // Adding a passkey needs a fresh customer session since passkey sign-in (#48); the demo sign-in gives one.
+      const { session } = bank.account.demoSignIn();
+      await bank.webauthn.registerVerify(session, passkey.register(await bank.webauthn.registerOptions(session)));
       return passkey;
     },
     cart(shop_id, items, over = {}) {
