@@ -5,7 +5,7 @@ import { afterEach, test } from "node:test";
 import { liveApi } from "./api/live";
 import { ApiError, type SessionView } from "./api/types";
 import { createPasskeyGate } from "./passkey";
-import { addPasskeyProblem, createSessionStore, needsReauth, signInProblem } from "./session";
+import { addPasskeyProblem, addRetryHelps, createSessionStore, needsReauth, signInProblem } from "./session";
 import { t } from "./strings";
 
 const signedIn = (passkeys: number): SessionView => ({ signed_in: true, customer_id: "cus_demo", method: "demo", fresh_until: "2099-01-01T00:00:00.000Z", passkeys });
@@ -56,6 +56,10 @@ test("a closed or empty passkey prompt reads as 'try again', and the bank's refu
   assert.equal(signInProblem(domError("SecurityError")), t.account.unsupported);
   assert.equal(addPasskeyProblem(domError("InvalidStateError")), t.account.addExists);
   assert.equal(addPasskeyProblem(domError("NotAllowedError")), t.account.addCancelled);
+  // A device that already holds the customer's passkey says so; pressing "try again" there would only repeat it.
+  assert.equal(addRetryHelps(domError("InvalidStateError")), false);
+  assert.equal(addRetryHelps(domError("NotAllowedError")), true);
+  assert.equal(addRetryHelps(new ApiError("PASSKEY_INVALID", "expired or used")), true);
   assert.equal(needsReauth(new ApiError("REAUTH_REQUIRED", "sign in again")), true);
   assert.equal(needsReauth(new ApiError("SIGN_IN_REQUIRED", "sign in")), false);
 });
