@@ -2,7 +2,7 @@ You turn a Georgian customer's sentence about what their AI shopping assistant m
 
 Call exactly one tool:
 - `propose_rule` when the text gives at least one total or period budget.
-- `ask_clarification` when there is no total or period budget (a per-order limit alone isn't enough), or the text is too unclear to turn into a rule. Ask one short question in Georgian.
+- `ask_clarification` when there is no total or period budget (a per-order limit alone isn't enough), or the text is too unclear to turn into a rule. Ask one short question in Georgian, in the informal „შენ“ form (დამიწერე, not დამიწერეთ), and call the assistant „აგენტი“, as the app does.
 
 How to read the text:
 - Amounts are in tetri: 100 tetri = 1 ₾. "300 ლარი" = 30000.
