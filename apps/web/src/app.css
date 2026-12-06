@@ -587,3 +587,16 @@ main.wrap { padding-bottom: 72px; }
 /* Scroll the review content instead of compressing its allowance card at short widths. */
 .setup-review-scroll { display: flex; flex-direction: column; }
 .setup-review-scroll > * { flex-shrink: 0; }
+
+/* The cap for one task, at the top of the message box. */
+.task-cap { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.task-cap-line { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .875rem; }
+.task-cap-line .icon { color: var(--q-cobalt); flex: none; }
+.task-cap-toggle { min-height: 36px; padding-inline: 12px; }
+.task-cap-form { display: grid; gap: 12px; padding-bottom: 8px; }
+.task-cap-form .q-hint { margin: 0; }
+.task-cap-heading { margin: 0; font-weight: 600; }
+.task-cap-row { display: flex; gap: 18px; flex-wrap: wrap; align-items: end; }
+.task-cap-row .q-field { flex: 0 1 140px; }
+.task-cap-form fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 6px 18px; flex-wrap: wrap; }
+.task-cap-form legend { font-size: .875rem; margin-bottom: 6px; padding: 0; }
