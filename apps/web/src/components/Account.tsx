@@ -99,16 +99,18 @@ function AccountPanel({ session }: { session: SignedIn }) {
             ) : reauth ? (
               <div className="account-step q-rise" role="group" aria-labelledby="reauth-title">
                 <h4 id="reauth-title">{t.account.reauthTitle}</h4>
-                <p className="q-hint">{t.account.reauthNote}</p>
+                <p className="q-hint">{session.passkeys > 0 ? t.account.reauthPasskeyNote : t.account.reauthNote}</p>
                 <div className="row-actions">
                   {session.passkeys > 0 && (
                     <Button tone="action" icon="lock" busy={busy === "passkey"} disabled={!!busy} onClick={() => confirmItsYou("passkey")}>
                       {t.account.reauthPasskey}
                     </Button>
                   )}
-                  <Button tone="quiet" busy={busy === "demo"} disabled={!!busy} onClick={() => confirmItsYou("demo")}>
-                    {t.account.reauthDemo}
-                  </Button>
+                  {session.passkeys === 0 && (
+                    <Button tone="quiet" busy={busy === "demo"} disabled={!!busy} onClick={() => confirmItsYou("demo")}>
+                      {t.account.reauthDemo}
+                    </Button>
+                  )}
                   <Button tone="quiet" disabled={!!busy} onClick={() => setReauth(false)}>
                     {t.cancel}
                   </Button>
