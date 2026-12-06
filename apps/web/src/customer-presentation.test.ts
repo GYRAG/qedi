@@ -20,7 +20,7 @@ test("funding display hides all but the final four digits", () => {
 test("demo strip starts collapsed, labels simulated funds, and makes no model-provider claim", () => {
   const html = render();
   assert.match(html, /დემო რეჟიმი/);
-  assert.match(html, /რეალური თანხა არ იხარჯება/);
+  assert.match(html, /რეალური თანხა არ ჩამოიჭრება/);
   assert.match(html, /დემოს პარამეტრები/);
   assert.doesNotMatch(html, /<details[^>]*\sopen(?:[=>\s])/);
   assert.doesNotMatch(html, /Claude|Anthropic|რეალური მოდელი/);
