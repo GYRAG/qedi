@@ -1,12 +1,11 @@
 // Dispute agent (PLAN.md §13, §14): reads the customer's complaint, investigates with read-only tools and writes the
 // reasoning for the analyst, with references to the evidence. Claude at effort high.
-// It never decides the outcome: recommend() in ../disputes.ts does, in plain code (AGENTS.md §1), and an analyst
-// confirms before any refund runs. If the model fails in any way, the caller keeps the plain-code reasoning.
+// It fits the bank's ExplainDispute hook (../disputes.ts). It never decides the outcome: recommend() does, in plain
+// code (AGENTS.md §1), and an analyst confirms before any refund runs. If the model fails, the plain-code reasoning stays.
 import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import type { Cart, DeliveryEvent, DisputeDecision, Receipt, Rule } from "@qedi/shared";
-import type { DisputeFacts } from "../disputes";
+import type { DisputeCase, DisputeReads } from "../disputes";
 
 export const MODEL = "claude-opus-5-5";
 const SYSTEM = readFileSync(new URL("./dispute-agent.md", import.meta.url), "utf8");
@@ -14,27 +13,6 @@ const MAX_TURNS = 10;
 const MAX_COMPLAINT = 2000;
 const MAX_NOTE = 1000;      // per delivery note, shop-written
 const MAX_REASONING = 3000;
-
-/** The bank's evidence reads for one payment. The bank passes its own (bank.ts, gatherDispute); tests pass fakes. */
-export interface DisputeReads {
-  rule(): Promise<Rule>;
-  cart(): Promise<Cart>;
-  receipts(): Promise<Receipt[]>;
-  deliveries(): Promise<{ hash: string; event: DeliveryEvent }[]>;
-  verifySeal(receipt_id: string): Promise<{ ok: boolean; merkle_root: string | null; solana_tx: string | null; seal: "finalized" | "pending" }>;
-}
-
-/** What the bank already knows when it calls the agent. The outcome is fixed: the agent explains it, never changes it. */
-export interface DisputeCase {
-  payment_id: string;
-  complaint: string;
-  outcome: DisputeDecision["outcome"];
-  /** recommend()'s plain-code reasoning: shown to the model, and the fallback when the model fails. */
-  why: string;
-  facts: DisputeFacts;
-  /** The evidence references the bank gathered. The agent may cite only these and the ids its tools return. */
-  evidence: string[];
-}
 
 export type DisputeReasoning =
   | { by: "model"; reasoning: string; cited: string[] }
