@@ -20,8 +20,7 @@ against any TBC environment, and the production host is refused in every mode.
 
 One call is at most one provider submission. Nothing is retried.
 
-`TbcRail` also has `capture`, `cancel` and `details`, with the same mapping. They are not on
-the port yet, because `ports.ts` is the bank's file (see "For owner B").
+`TbcRail` also has `capture`, `cancel` and `details`, with the same mapping. The bank's Rail port exposes all three.
 
 - `capture({ payment_id, tbc_pay_id, amount_tetri })`: completes a hold for up to its amount.
   Confirmed only when the provider's record shows `Succeeded` with that captured amount.
@@ -58,9 +57,9 @@ Invoke-RestMethod http://127.0.0.1:4300/admin/stats
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4300/admin/next -ContentType application/json -Body '{"outcome":"drop"}'
 ```
 
-- `npm run check` runs the 15 rails tests with the bank's own. `rail.test.ts` drives a whole
+- `npm run check` runs the rails tests with the bank's own. `rail.test.ts` drives a whole
   payment: the real bank, this rail and the simulator over HTTP.
-- `npm run dev:tbc` (also started by `npm run dev`) is the simulator on `127.0.0.1:4300`.
+- `npm run dev:tbc -w services/bank` (also started by the root `npm run dev`) is the simulator on `127.0.0.1:4300`.
 - `POST /admin/next` sets the next outcome: `ok`, `decline`, `decline_400`, `unlisted_400`,
   `drop` (the charge happens, the answer is lost), `drop_request`, `timeout`, `error_500`,
   `duplicate_callback`. Add `"on": "execution" | "completion" | "cancel" | "details"` to aim it.
@@ -73,45 +72,49 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4300/admin/next -ContentTyp
   Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4300/admin/next -ContentType application/json -Body '{"outcome":"drop_no_callback"}'
   ```
 
-- On the #19 bank-wiring branch, normal startup selects `TbcRail` and mounts the callback.
-  The isolated [startup probe](../../../../integration/smoke/README.md) checks both lost-answer modes.
+## Bank wiring on main
 
-## For owner B
+The saved-card bank starts with `createRail()` in [index.ts](../index.ts).
+The [port](../ports.ts) includes hold, capture, cancel and details. The
+[HTTP app](../app.ts) mounts `POST /tbc/callback`. Both a directly confirmed
+hold and a hold recovered by reconciliation notify the shop via `placeOrder`.
 
-Rails did not edit anything outside this folder. Three changes in the bank connect it:
+For manual reconciliation, [reconcileChecked](../bank.ts) requires a provider
+payment ID, fetches its details and calls `judgeHold`. Missing records, an
+unavailable provider or a conflicting verdict leave the reservation in place.
+There is one trust boundary: when the provider omits our payment reference,
+the manual route uses the analyst's association with the local payment.
+The automatic callback requires the provider to echo that reference.
 
-1. **Start the bank with this rail** (`services/bank/src/index.ts`): replace `rail: mockRail`
-   with `rail: createRail()` from `./rails/rail`. `createRail` reads `TBC_MODE`; the default is
-   the simulator on `PORTS.tbc_mock`.
-2. **Extend the port** (`services/bank/src/ports.ts`), so capture, cancel, refunds and
-   reconcile can use the rail. `TbcRail` already satisfies these lines:
+## Rehearse the saved-card demo
 
-   ```ts
-   import type { ChangeInput, ChangeResult, RailRecord } from "./rails/rail";
+From a fresh disposable checkout with Node 22+, start the normal bank, HTTP
+simulator, shops, web app and scripted shopping agent on isolated ports:
 
-   export interface Rail {
-     label: "TBC" | "simulator";
-     executeHold(p: { payment_id: string; amount_tetri: number; funding: Rule["funding"] }): Promise<HoldResult>;
-     capture(p: ChangeInput): Promise<ChangeResult>;   // held -> captured
-     cancel(p: ChangeInput): Promise<ChangeResult>;    // held -> released, captured -> refunded
-     details(tbc_pay_id: string): Promise<RailRecord | undefined>;
-   }
-   ```
+```powershell
+npm.cmd ci
+npm.cmd run keys
+npm.cmd run demo -- --fixture --demo-confirmation
+```
 
-   The fake rail in `test-helpers.ts` and `mockRail` need the three methods too, or `mockRail`
-   can go once step 1 is done.
-3. **Mount the callback** (`services/bank/src/app.ts`):
-   `app.post("/tbc/callback", async req => tbcCallback({ rail: deps.rail, bank }, req.body))`.
-   It needs only `rail.details`, `bank.listPayments` and `bank.reconcile`.
+Open the printed web URL for a manual rehearsal. For the repeatable check,
+leave that server running and use a second PowerShell in the same checkout.
+Start the probe before making any purchases or linking a card in the browser:
 
-Two things in the bank that the rail cannot fix from here:
+```powershell
+npm.cmd exec -- tsx integration/smoke/customer-probe.mts
+```
 
-- `bank.reconcile` takes the analyst's word. `outcome: "declined"` frees the budget even if the
-  provider holds the money, and `outcome: "held"` accepts any `tbc_pay_id`. With `details` on
-  the port it can check first: `judgeHold(record, { payment_id, amount_tetri })` answers
-  `held`, `declined` or `open`, and anything `open` should stay `unknown`.
-- A payment that goes `unknown -> held` through reconcile or a callback does not call the
-  shop's `place_order`. `submit()` only does that on the direct path.
+The [customer probe](../../../../integration/smoke/customer-probe.mts) uses the
+same Vite proxy, agent, bank MCP and simulator as the UI. It links the demo card,
+checks the 104 GEL delivered cart against the 100 GEL per-order limit and runs
+separate 93.20 GEL orders for capture and cancellation. It replays the captured
+task and delivery, checks signed receipts and compares simulator counters. It
+also drops an execution response and its callback, checks that the budget stays
+reserved and reconciles against the matching simulator record. Per-order counts
+and receipt checks are in `integration/smoke/output/customer-result.json`.
+The simulator's evidence lookup is a local operator aid. The seven questions
+below cover the evidence we still need from TBC.
 
 ## TBC Checkout
 
@@ -158,19 +161,19 @@ To confirm with the TBC mentor before `TBC_MODE=sandbox` means anything:
 production host), `TBC_API_KEY`, `TBC_CLIENT_ID` and `TBC_CLIENT_SECRET`. Any other value is an
 error when the rail is created.
 
-## Real, simulator, not wired
+## Implementation and test coverage
 
 | Piece | File | Status |
 |---|---|---|
-| `Rail` port implementation, callback handler | `rail.ts`, `callback.ts` | real; the bank does not start with them yet |
+| `Rail` port implementation, callback handler | `rail.ts`, `callback.ts` | wired into the saved-card bank on main; simulator-tested |
 | TBC Checkout adapter | `tbc-client.ts`, `provider.ts`, `provider-config.ts` | real code, run only against the simulator |
 | TBC Checkout | `tbc-simulator.ts`, `mock-tbc.ts` | **MOCK**: local HTTP simulator with failure switches, fixed public credentials and one fake saved card |
 | Shop cart, customer and agent keys in tests | `../test-helpers.ts` (the bank's) | test fixtures |
 
 ## Tests
 
-15 tests in two files. Each test that needs a provider starts its own simulator on a free
-loopback port, and the bank runs on its in-memory database.
+The adapter and client tests use isolated simulators. The bank tests use SQLite; the
+customer rehearsal above uses a fresh on-disk database.
 
 - `rail.test.ts`: through the real bank. Over the limit never reaches the provider; one hold
   for the exact amount with a bank-signed receipt; decline frees the budget; a lost answer,
@@ -182,12 +185,10 @@ loopback port, and the bank runs on its in-memory database.
 
 ## Known limits
 
-- The bank does not start with this rail yet, so `npm run dev` has not been exercised end to
-  end with it. The tests are the evidence.
 - If the provider echoes no `extra2` and the answer to a hold is lost, nothing can match that
   payment automatically. It stays `unknown` with its budget reserved.
 - The simulator keeps payments in memory. Restart it and a payment in doubt cannot be found.
 - The bank's rail timeout and the adapter's request timeout are both 15 seconds. A slow token
   call followed by a slow hold can outlast the bank's wait: the payment is then `unknown`
   while the hold completes, which is the safe side.
-- The save-card flow (`/api/cards/*`) is not here.
+- On main, `/api/cards/*` in [hackathon.ts](../hackathon.ts) links the simulator's test card. A real saved-card registration needs mentor-enabled Checkout test access and bank route integration.
