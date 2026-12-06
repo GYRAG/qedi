@@ -76,7 +76,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
       {current ? (
         <BudgetHero view={current} budget={budget} />
       ) : (
-        <section className="hero hero-empty">
+        <section className="hero hero-empty q-light">
           <div className="budget">
             <p className="hero-label">{t.rule.none}</p>
             {canSetUp && (
@@ -381,7 +381,7 @@ function RequestCard({ approval, limit }: { approval: ApprovalView; limit?: numb
   const cart = approval.cart.payload;
   const over = limit !== undefined ? cart.total_tetri - limit : 0;
   return (
-    <section className="request q-rise">
+    <section className="request q-light q-rise">
       <span className="stamp" aria-hidden="true">
         <Icon name="bag" size="lg" />
       </span>

@@ -3,6 +3,7 @@ import type { Rule } from "@qedi/shared";
 import { gelExact } from "../format";
 import type { ActiveLimit, Binding, Comparison, Offer } from "../offers";
 import { shopName, t } from "../strings";
+import { RingPiece } from "./FoldedRing";
 import { Icon } from "./ui";
 
 const bindingText = (b: Binding) => (b.kind === "period" ? t.offers.binding.period(b.period) : t.offers.binding[b.kind]);
@@ -19,6 +20,7 @@ export function OfferComparison({ comparison, overLimit, id }: { comparison: Com
     <section className="offers" aria-labelledby={id}>
       {limit && (
         <div className="offers-limit">
+          <RingPiece piece="offersArc" className="offers-arc" />
           <span className="offers-limit-label">{t.offers.limit}</span>
           <strong className="offers-limit-amount">{gelExact(limit.limit_tetri)}</strong>
           <span className="offers-limit-note">

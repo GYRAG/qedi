@@ -5,6 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f8f8f3" />
     <title>Qedi · აგენტის გასაღები</title>
+    <style>
+      /* The first frame, before the stylesheets load: the page colour of the theme picked below. */
+      html { background: #f8f8f3; }
+      html[data-theme="dark"] { background: #0c1030; color-scheme: dark; }
+    </style>
+    <script>
+      // Theme before the first frame (src/theme.ts keeps it up to date afterwards): the visitor's stored
+      // choice, otherwise the system's preference. The bank console stays light.
+      (function () {
+        if (location.pathname.replace(/\/+$/, "") === "/console") return;
+        var root = document.documentElement, stored = null;
+        try { stored = localStorage.getItem("qedi.theme"); } catch (e) {}
+        var dark = stored === "dark" || (stored !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        root.dataset.theme = dark ? "dark" : "light";
+        root.style.colorScheme = dark ? "dark" : "light";
+        if (dark) document.querySelector('meta[name="theme-color"]').setAttribute("content", "#0c1030");
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,6 +1,7 @@
 import type { Cart, Rule } from "@qedi/shared";
 import type { PaymentView } from "../api/types";
-import { BigMoney, Icon, Money, Shape } from "./ui";
+import { RingPiece } from "./FoldedRing";
+import { BigMoney, Icon, Money } from "./ui";
 import { gel } from "../format";
 import { categoryName, shopName, t } from "../strings";
 import { paymentStatus } from "../view";
@@ -9,7 +10,7 @@ import { paymentStatus } from "../view";
 export function PaymentBanner({ payment }: { payment: PaymentView }) {
   const status = paymentStatus(payment);
   return <div className="q-payment-banner payment-summary" data-state={status.key}>
-    <Shape shape="ripple" />
+    <RingPiece piece="bannerArc" className="banner-arc" />
     <div className="q-payment-byline" role="status" aria-live="polite" aria-atomic="true">
       <span className="q-payment-icon payment-mark"><Icon name={status.icon} /></span>
       <span>{status.label}</span>

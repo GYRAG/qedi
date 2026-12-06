@@ -1,7 +1,8 @@
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useState } from "react";
 import { api, session } from "../api";
-import { FoldedRing } from "../components/FoldedRing";
+import { FoldedRing, RingPiece } from "../components/FoldedRing";
+import { ThemeSwitch } from "../components/ThemeSwitch";
 import { Button, Notice } from "../components/ui";
 import { signInProblem } from "../session";
 import { t } from "../strings";
@@ -38,25 +39,29 @@ export function SignInScreen({ notice }: { notice?: string }) {
             {t.brand}
             <i>.</i>
           </span>
+          <span className="who">
+            <ThemeSwitch />
+          </span>
         </div>
       </header>
 
-      {/* The artist's margin pieces, only where the gutters are wide enough for them. */}
-      <img className="signin-margin signin-margin-fold" src="/art/qedi/margin-fold.svg" alt="" aria-hidden="true" />
-      <img className="signin-margin signin-margin-contour" src="/art/qedi/margin-contour.svg" alt="" aria-hidden="true" />
-
       <main className="wrap signin">
-        <section className="signin-hero" aria-labelledby="signin-headline">
-          <h1 id="signin-headline">
-            {t.account.headline.map((line) => (
-              <span key={line}>{line}</span>
-            ))}
-          </h1>
-          <p className="signin-lead">{t.account.signInLead}</p>
-          <div className="signin-figure">
-            <FoldedRing turn={0} still />
-          </div>
-        </section>
+        {/* Three depths of the same ring: a long arc behind the block, the whole ring in it, a ribbon crossing its edge. */}
+        <div className="signin-stage">
+          <RingPiece piece="signinArc" className="signin-arc" />
+          <section className="signin-hero" aria-labelledby="signin-headline">
+            <h1 id="signin-headline">
+              {t.account.headline.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </h1>
+            <p className="signin-lead">{t.account.signInLead}</p>
+            <div className="signin-figure">
+              <FoldedRing turn={0} still />
+            </div>
+          </section>
+          <RingPiece piece="signinRibbon" className="signin-ribbon" />
+        </div>
 
         <section className="signin-card" aria-labelledby="signin-title">
           <h2 id="signin-title">{t.account.signInTitle}</h2>

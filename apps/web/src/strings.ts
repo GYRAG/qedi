@@ -14,6 +14,8 @@ export const t = {
   tabs: { rules: "წესები", agent: "აგენტი", approvals: "დადასტურება", history: "ისტორია" },
   titles: { rules: "ჩემი წესები", agent: "აგენტი", approvals: "დადასტურება", history: "ისტორია" },
   navLabel: "მთავარი მენიუ",
+  // The header's theme switch: a group of two buttons, the current one pressed.
+  theme: { group: "თემა", light: "ნათელი თემა", dark: "მუქი თემა" },
 
   loading: "იტვირთება…",
   error: (message: string) => `ვერ მოხერხდა: ${message}`,

@@ -4,6 +4,7 @@ import { api, session as sessionStore, type SignedIn } from "../api";
 import { addPasskeyProblem, needsReauth, signInProblem } from "../session";
 import { t } from "../strings";
 import type { Tone } from "../view";
+import { RingPiece } from "./FoldedRing";
 import { Button, Dialog, Facts, Icon, Notice } from "./ui";
 
 /** "My profile" in the header: who is signed in, the sign-in methods with the passkey controls, and sign-out (prototype). */
@@ -145,6 +146,7 @@ function AccountPanel({ session }: { session: SignedIn }) {
         <Button tone="quiet" busy={busy === "out"} disabled={!!busy} onClick={signOut}>
           {t.account.signOut}
         </Button>
+        <RingPiece piece="profileRibbon" className="account-ribbon" />
       </div>
     </div>
   );

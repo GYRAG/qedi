@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Decision } from "@qedi/shared";
 import { api, ApiError, passkeys, type ApprovalView } from "../api";
 import { PasskeyButton, PasskeyFallbackNote } from "../components/Passkey";
-import { BigMoney, Button, Chip, Empty, ErrorText, Glyph, Icon, Loading, Money, Notice, Shape, useAction, useLoad, useNow } from "../components/ui";
+import { RingPiece } from "../components/FoldedRing";
+import { BigMoney, Button, Chip, Empty, ErrorText, Glyph, Icon, Loading, Money, Notice, useAction, useLoad, useNow } from "../components/ui";
 import { gel, gelExact, time } from "../format";
 import { grantHash } from "../hash";
 import { assertionOf, explainConfirmError } from "../passkey";
@@ -142,7 +143,7 @@ function Approval({
     <article className="approval">
       <section className="q-payment">
         <div className="q-payment-banner ask-banner">
-          <Shape shape="ripple" />
+          <RingPiece piece="bannerArc" className="banner-arc" />
           <div className="q-payment-byline">
             <span className="q-payment-icon">
               <Icon name="clock" />

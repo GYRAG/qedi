@@ -2,6 +2,7 @@ import { DemoMode } from './components/DemoMode';
 import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { api, session as sessionStore, type SignedIn } from "./api";
 import { AccountButton } from "./components/Account";
+import { ThemeSwitch } from "./components/ThemeSwitch";
 import { usePasskeyStatus } from "./components/Passkey";
 import { Icon, Loading, Shape, useLoad } from "./components/ui";
 import { date } from "./format";
@@ -108,6 +109,7 @@ function CustomerApp({ session }: { session: SignedIn }) {
                 {t.passkey.protected}
               </span>
             )}
+            <ThemeSwitch />
             <AccountButton session={session} />
           </span>
         </div>
