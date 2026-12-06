@@ -36,6 +36,33 @@ test("the HTTP simulator can lose the hold answer with or without its automatic 
   }
 });
 
+test("the latest demo selection applies once and preserves endpoint-specific faults", async t => {
+  const { sim, provider, url } = await startMockTbc();
+  t.after(() => sim.close());
+  async function select(outcome: string, on?: string) {
+    const response = await fetch(url + "/admin/next", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ outcome, on }),
+    });
+    assert.equal(response.status, 200);
+  }
+
+  await select("error_500", "details");
+  await select("drop_no_callback");
+  await select("ok");
+  const held = await provider.hold(holdRequest);
+  assert.equal(held.status, "held");
+  await assert.rejects(provider.details(held.providerPaymentId), ProviderUncertain);
+
+  await select("ok");
+  await select("drop_no_callback");
+  await select("drop_no_callback");
+  await assert.rejects(provider.hold({ ...holdRequest, paymentId: "pay_dropped" }), ProviderUncertain);
+  assert.equal(sim.findByMerchantPaymentId("pay_dropped")?.status, "WaitingConfirm");
+  const next = await provider.hold({ ...holdRequest, paymentId: "pay_normal" });
+  assert.equal(next.status, "held");
+});
+
 test("money crosses the adapter as exact tetri", () => {
   assert.deepEqual([toMajor(9600), toMajor(10400), toMajor(1), toMajor(10), toMajor(0)], [96, 104, 0.01, 0.1, 0]);
   assert.deepEqual([toTetri(96), toTetri(0.1), toTetri(0.07), toTetri(1234.56)], [9600, 10, 7, 123456]);

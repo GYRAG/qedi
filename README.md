@@ -6,7 +6,7 @@ It is for a Georgian bank's cardholders who hand routine shopping, such as groce
 
 Built for the GAIA National AI Hackathon 2026. [Run the demo](#setup-and-run) · [How AI is used](#how-ai-is-used) · [Standards](#standards) · [System design](#system-design-and-source-map) · [Error scenarios](#error-scenarios) · [Real vs mock](#real-vs-mock)
 
-**Try it in Georgian:** `ორი ლიტრი რძე მიყიდე, მიწოდებიანად 100 ლარამდე.` The agent compares signed offers. In the demo catalog, two one-litre bottles from „ფოთოლი“ cost 8.20 GEL plus 5 GEL delivery. The 13.20 GEL hold becomes a captured payment when the operator simulates delivery.
+**Try it with live Claude:** `ორი ლიტრი რძე მიყიდე, მიწოდებიანად 100 ლარამდე.` The agent compares signed offers. In the demo catalog, two one-litre bottles from „ფოთოლი“ cost 8.20 GEL plus 5 GEL delivery. The 13.20 GEL hold becomes a captured payment when the operator simulates delivery.
 
 ## TBC Checkout and the payment simulator
 
@@ -24,20 +24,20 @@ After `npm ci`, run `npx tsx --test integration/smoke/mcp.test.mts` to check the
 
 ## Setup and run
 
-Use Git, Node 22 and npm. Open PowerShell in a fresh checkout of this revision. For the recording, set the server-side `ANTHROPIC_API_KEY` before starting the launcher:
+Use Git, Node 22 and npm. From a fresh checkout, run `npm.cmd ci` and `npm.cmd run keys` once. Then start **one** of these modes from the repository root (on macOS or Linux, use `npm`).
 
-```powershell
-npm.cmd ci
-npm.cmd run keys
-npm.cmd run demo -- --demo-confirmation
-```
+| Mode | PowerShell command | Suggested chat request | Expected delivered price |
+| --- | --- | --- | --- |
+| Offline rehearsal, no credentials | `npm.cmd run demo -- --fixture --demo-confirmation` | `კვირის კალათა მიყიდე, მიწოდებიანად 100 ლარამდე.` | 93.20 GEL weekly basket |
+| Live Claude recording | `npm.cmd run demo -- --demo-confirmation` | `ორი ლიტრი რძე მიყიდე, მიწოდებიანად 100 ლარამდე.` | 13.20 GEL for two bottles from „ფოთოლი“ at the demo catalog price |
 
-For the live shopping agent, set `ANTHROPIC_API_KEY` in the server environment first. Alternatively, put it in an untracked local `.env` and start with `npm.cmd run demo -- --demo-confirmation --env-file .env`. The launcher selects unused loopback ports and starts the website, bank, shops, agent and payment simulator. Open the printed **urls.web**. On macOS or Linux use `npm` instead of `npm.cmd`. Use another fresh checkout for a new rehearsal.
+Live mode requires `ANTHROPIC_API_KEY` in the server environment. If the key is in a private local `.env`, append `--env-file .env` to the live command. The offline fixture scripts the rule and shopping calls. Both modes use the bank, shop signatures, MCP and HTTP payment simulator.
 
-1. Select **დემოში შესვლა**, then **ანგარიშის მიბმა** to link the simulated saved card. Linking alone grants no spending permission.
-2. Choose **წესის შექმნა** and use this rule: `სურსათზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, გადაჭარბებაზე უარი.` Read the bank's summary and confirm. The recording launcher enables button approval; passkey support is separately available.
-3. Open **აგენტი** and send the milk request above. Open **შეკვეთის ნახვა**. Check the goods, delivery and held amount before pressing **მიწოდების სიმულაცია და ჩამოჭრა**. Open the receipt and verify it. Returning to chat and repeating the same task reuses the payment.
-4. For an offline rehearsal use `npm.cmd run demo -- --fixture --demo-confirmation` and send `კვირის კალათა მიყიდე, მიწოდებიანად 100 ლარამდე.` This scripts the agent and rule draft. The bank, shop signatures, MCP and HTTP payment simulator still run.
+1. Open the printed **urls.web**. Select **დემოში შესვლა**, then **ანგარიშის მიბმა** to link the simulator card.
+2. Choose **წესის შექმნა** and select `სურსათზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, გადაჭარბებაზე უარი.` Review the bank's summary, confirm with the demo button, then select **მზადაა** when the agent receives the key.
+3. Open **აგენტი**, select the suggested request for your mode and send it. Open **შეკვეთის ნახვა** to check the goods, delivery fee and held amount. Click **მიწოდების სიმულაცია და ჩამოჭრა**, then **შემოწმება** to verify the captured receipt. Repeating the same task in chat reuses the payment.
+
+The launcher uses free ports and refuses an existing demo database. Use a fresh checkout for each new rehearsal.
 
 ### GAIA submission
 

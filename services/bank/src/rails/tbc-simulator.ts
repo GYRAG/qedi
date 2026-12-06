@@ -79,7 +79,7 @@ export class MockTbc {
   /** Every request received, without credentials: method, path, body. For checking the wire format. */
   readonly requests: { method: string; path: string; body: unknown }[] = [];
   private payments = new Map<string, SimPayment>();
-  private queue: { outcome: MockOutcome; on?: Endpoint }[] = [];
+  private queue: { outcome: MockOutcome; on?: Endpoint; fromSelector: boolean }[] = [];
   private tokens = new Set<string>();
   private listeners = new Set<(providerPaymentId: string) => void>();
   private server: Server | undefined;
@@ -91,12 +91,14 @@ export class MockTbc {
   }
 
   /** Queue the outcome of the next matching call. `on` narrows it to one endpoint. */
-  next(outcome: MockOutcome, on?: Endpoint): void {
+  next(outcome: MockOutcome, on?: Endpoint, fromSelector = false): void {
     if (outcome === "drop_no_callback") {
       if (on && on !== "execution") throw new Error("drop_no_callback is execution-only");
       on = "execution";
     }
-    this.queue.push(on ? { outcome, on } : { outcome });
+    // The customer demo sets one pending scenario. Scripted and endpoint-specific faults keep their order.
+    if (fromSelector) this.queue = this.queue.filter(entry => !entry.fromSelector);
+    this.queue.push({ outcome, on, fromSelector });
   }
 
   /** In-process stand-in for the bank's callback route. */
@@ -284,7 +286,8 @@ export class MockTbc {
       if (!outcomes.includes(body.outcome as MockOutcome)) return send(res, 400, { error: { code: "BAD_OUTCOME", message: outcomes.join(" | ") } });
       if (body.outcome === "drop_no_callback" && body.on !== undefined && body.on !== "execution")
         return send(res, 400, { error: { code: "BAD_OUTCOME", message: "drop_no_callback is execution-only" } });
-      this.next(body.outcome as MockOutcome, endpoints.includes(body.on as Endpoint) ? body.on as Endpoint : undefined);
+      const endpoint = endpoints.includes(body.on as Endpoint) ? body.on as Endpoint : undefined;
+      this.next(body.outcome as MockOutcome, endpoint, body.on === undefined);
       return send(res, 200, { ok: true });
     }
     if (method === "GET" && path === "/admin/stats") return send(res, 200, this.stats);

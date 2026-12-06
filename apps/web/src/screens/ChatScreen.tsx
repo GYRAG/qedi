@@ -6,6 +6,7 @@ import { CartBreakdown } from "../components/PaymentSummary";
 import { RepeatOutcome, AnswerText } from "../components/ChatOutcome";
 import { OfferComparison } from "../components/Offers";
 import { comparisonOf } from "../offers";
+import { useDemoInfo } from "../components/DemoMode";
 import { TaskCap } from "../components/TaskCap";
 import { gel } from "../format";
 import { reasonLabel, shopName, t } from "../strings";
@@ -55,6 +56,8 @@ async function send(message: string, onDecision: () => void, requestId: string =
 
 /** The customer asks the agent to shop; every step and the bank's decision show as they arrive. */
 export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => void }) {
+  const info = useDemoInfo();
+  const suggestion = api.mode === "live" && info && info.model !== "fixture" ? t.chat.milkRequest : t.chat.suggestion;
   const list = useSyncExternalStore(subscribe, () => turns);
   const [text, setText] = useState("");
   const reset = useAction();
@@ -104,9 +107,9 @@ export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => v
       {list.length === 0 ? (
         <div className="chat-intro">
           <p className="chat-instruction">{t.chat.intro}</p><p className="q-hint">{t.chat.guardrail}</p>
-          <button type="button" className="chat-suggestion" onClick={() => setText(t.chat.suggestion)}>
+          <button type="button" className="chat-suggestion" onClick={() => setText(suggestion)}>
             <Icon name="cart" size="sm" />
-            <span><small>{t.chat.exampleLabel}</small><span>{t.chat.suggestion}</span></span>
+            <span><small>{t.chat.exampleLabel}</small><span>{suggestion}</span></span>
             <Icon name="arrow" size="sm" />
           </button>
         </div>

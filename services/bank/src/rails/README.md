@@ -62,7 +62,7 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4300/admin/next -ContentTyp
 - `npm run dev:tbc -w services/bank` (also started by the root `npm run dev`) is the simulator on `127.0.0.1:4300`.
 - `POST /admin/next` sets the next outcome: `ok`, `decline`, `decline_400`, `unlisted_400`,
   `drop` (the charge happens, the answer is lost), `drop_request`, `timeout`, `error_500`,
-  `duplicate_callback`. Add `"on": "execution" | "completion" | "cancel" | "details"` to aim it.
+  `duplicate_callback`. Selecting another outcome before the first is used replaces the previous unscoped selection. Add `"on": "execution" | "completion" | "cancel" | "details"` to aim it.
 - `drop` still sends the automatic callback: normal bank startup can recover `unknown → held`.
 - `drop_no_callback` loses both the execution response and its automatic callback, once.
   It applies only to execution. The simulator still holds the funds; the bank must keep
