@@ -1,0 +1,11 @@
+# Never in an image: secrets, local keys and databases, installed modules, local outputs.
+.git
+.env
+.env.*
+.keys
+data
+node_modules
+**/node_modules
+**/dist
+integration/smoke/output
+.claude

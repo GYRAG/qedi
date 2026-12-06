@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --no-audit --no-fund",
+  "buildCommand": "VITE_QEDI_API=live npm run build -w apps/web",
+  "outputDirectory": "apps/web/dist",
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "https://QEDI_BACKEND_HOST/api/$1",
+      "transforms": [{ "type": "request.headers", "op": "set", "target": { "key": "x-qedi-proxy-secret" }, "args": "$QEDI_PROXY_SECRET", "env": ["QEDI_PROXY_SECRET"] }]
+    },
+    {
+      "src": "/agent/(.*)",
+      "dest": "https://QEDI_BACKEND_HOST/agent/$1",
+      "transforms": [{ "type": "request.headers", "op": "set", "target": { "key": "x-qedi-proxy-secret" }, "args": "$QEDI_PROXY_SECRET", "env": ["QEDI_PROXY_SECRET"] }]
+    },
+    { "handle": "filesystem" },
+    { "src": "/(.*)", "dest": "/index.html" }
+  ]
+}

@@ -10,7 +10,8 @@
     "services/*",
     "apps/*",
     "redteam",
-    "evals"
+    "evals",
+    "deploy"
   ],
   "scripts": {
     "demo": "tsx integration/smoke/serve.mts",

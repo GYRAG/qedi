@@ -1,0 +1,62 @@
+# Hosted demo
+
+The public demo runs in two places:
+
+| Part | Where | What |
+|---|---|---|
+| Web app (`apps/web`) | Vercel, from [`vercel.json`](../vercel.json) | The built customer app and console. `/api/*` and `/agent/*` are forwarded to the backend, in place of Vite's local proxy. |
+| Backend ([`server.mts`](server.mts)) | One container ([`Dockerfile`](Dockerfile)) with a persistent volume | The TBC simulator, the bank, the three shops and the demo agent on their usual `127.0.0.1` ports, exactly as `npm run dev` starts them, behind one public gateway ([`gateway.ts`](gateway.ts)) on `$PORT`. |
+
+Everything runs on the **TBC simulator** (`TBC_MODE=mock`): no TBC credentials are read, and no request reaches a bank.
+
+## What the gateway allows
+
+The gateway is the backend's only public port. A request passes only if:
+
+1. **It came through Vercel.** Vercel sets the `x-qedi-proxy-secret` header on every forwarded request (`vercel.json`); a visitor can't set or override it. Anything else gets 403.
+2. **Its route is listed** in `gateway.ts`. `/mcp`, `/shop-events`, `/tbc/callback` and the shops' and simulator's `/admin` routes stay on `127.0.0.1`.
+3. **The page is the site the visitor opened.** The `Origin` must equal the protocol and host Vercel forwarded. The bank then sees its usual local origin, so its own check keeps working.
+4. **The visitor is signed in** to the demo, except for signing in itself, `GET /api/demo` and the simulator's request counters.
+5. **Operator and simulator controls carry the operator token** (`x-qedi-operator-token`): reconcile, unflag, dispute confirm, the simulator's failure switch and its evidence lookup. Without `QEDI_OPERATOR_TOKEN` set they are closed.
+6. **Routes that call Claude are within the limits**: the agent chat, rule drafting and dispute filing. The defaults are 15 calls per visitor per hour and 60 a day for everyone, and the day's count survives restarts.
+
+Passkeys are bound to `http://localhost:5173` (AGENTS.md §5), so the hosted demo confirms rules and approvals with the app's labeled demo button (`QEDI_DEMO_CONFIRMATION=1`, set by `server.mts`).
+
+## Settings
+
+On the backend host:
+
+| Variable | Value |
+|---|---|
+| `QEDI_PROXY_SECRET` | A long random value. Must equal the Vercel project's `QEDI_PROXY_SECRET`. |
+| `ANTHROPIC_API_KEY` | For the live agent. Without it the demo starts on the labeled offline fixture, and `GET /api/demo` says `fixture`. |
+| `QEDI_OPERATOR_TOKEN` | Optional. Opens the operator routes to requests that carry it. |
+| `QEDI_MODEL_CALLS_PER_VISITOR_HOUR`, `QEDI_MODEL_CALLS_PER_DAY` | Optional. The limits above. |
+| `QEDI_COMMIT` | Optional. The commit shown by `GET /health`. |
+
+The Dockerfile sets `TBC_MODE=mock`, `PORT=8080` and `QEDI_PERSIST_DIR=/data`. Mount the persistent volume at `/data`: it holds `data/` (the SQLite database, chat tasks, the limit counter) and `.keys/` (the signing keys, made on the first start and kept). A restart or a new deploy keeps payments, receipts and the keys that signed them.
+
+On Vercel: `QEDI_PROXY_SECRET`, and the backend's host in `vercel.json`.
+
+## Deploy
+
+```powershell
+railway up --service qedi-backend
+npx vercel deploy
+```
+
+Check the backend with `GET https://<backend>/health`.
+
+## Run it locally
+
+```powershell
+$env:QEDI_ALLOW_DIRECT = "1"; $env:QEDI_PERSIST_DIR = "$PWD\..\qedi-persist"; npx tsx deploy/server.mts
+```
+
+`QEDI_ALLOW_DIRECT=1` accepts requests without Vercel in front. Use it only on your own machine.
+
+## Known limits
+
+- The simulator keeps its payments in memory. A payment held before a restart can't be captured afterwards; the bank still shows it, with its receipts.
+- One demo customer and one agent serve every visitor, as in the local demo.
+- Receipts aren't sealed on Solana in the hosted demo (`seal: pending`).

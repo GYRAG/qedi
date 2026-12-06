@@ -1,0 +1,8 @@
+# Never uploaded to Vercel: secrets, local keys and databases, local outputs.
+.env
+.env.*
+.keys
+data
+node_modules
+integration/smoke/output
+.claude
