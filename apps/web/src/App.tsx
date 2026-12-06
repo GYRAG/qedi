@@ -1,3 +1,4 @@
+import { DemoMode } from './components/DemoMode';
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { api } from "./api";
 import { usePasskeyStatus } from "./components/Passkey";
@@ -74,7 +75,11 @@ export function App() {
   );
 
   return (
-    <div className="app q-surface">
+    <div className="app q-surface customer-app" data-screen={tab}>
+      <div className="qedi-margin-art" aria-hidden="true">
+        <img className="qedi-margin-fold" src="/art/qedi/margin-fold.svg" alt="" />
+        <img className="qedi-margin-contour" src="/art/qedi/margin-contour.svg" alt="" />
+      </div>
       <header className="top">
         <div className="wrap top-row">
           <span className="brand">
@@ -86,8 +91,6 @@ export function App() {
           </nav>
           <span className="who">
             {/* The passkey claim shows only once this browser has a passkey; the demo and the fallback say what they are. */}
-            {passkey === "demo" && <span className="q-status">{t.demo}</span>}
-            {passkey === "missing" && <span className="q-status">{t.passkey.fallbackChip}</span>}
             {passkey === "ready" && (
               <span className="safe">
                 <Icon name="shield" size="sm" />
@@ -99,6 +102,7 @@ export function App() {
       </header>
 
       <main className="wrap">
+        <DemoMode />
         <div className="pagehead">
           <h1>{t.titles[tab]}</h1>
           <span className="today">{date(new Date().toISOString())}</span>

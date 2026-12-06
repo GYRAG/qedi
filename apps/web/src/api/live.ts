@@ -1,3 +1,4 @@
+import { verifyBrowserReceipt } from '../receipt';
 // Live client: talks to the bank layer (/api → :4000) and the demo agent (/agent → :4200)
 // through Vite's dev proxy, so the browser sees a single origin.
 
@@ -7,15 +8,16 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
 import { isChatEvent } from "../chat";
+import { passkeyAssertion, type PasskeyClient } from "../passkey";
 import { readEvents } from "./sse";
 import type { AuditEvent } from "@qedi/shared";
-import { ApiError, NOT_AVAILABLE, type QediApi } from "./types";
+import { ApiError, NOT_AVAILABLE, unlessMissing, withDisputes, type DisputeView, type PaymentView, type QediApi } from "./types";
 
 function errorOf(res: Response, data: unknown, label: string): ApiError {
   const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
   // A 404 without the bank's { error: { code } } body means the route itself isn't there yet
   // (Fastify's own 404). The screens say "not available yet" rather than show empty data.
-  // TODO(bank): cards, approvals, cancel, disputes, receipt checks and WebAuthn.
+  // TODO(bank): the card routes (/api/cards*) are the ones still missing.
   if (res.status === 404 && typeof err?.code !== "string") return new ApiError(NOT_AVAILABLE, label);
   return new ApiError(err?.code ?? `HTTP_${res.status}`, err?.message ?? res.statusText);
 }
@@ -37,19 +39,21 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
 const get = <T>(path: string) => call<T>("GET", path);
 const post = <T>(path: string, body: unknown = {}) => call<T>("POST", path, body);
 
-// The bank has no "is a passkey registered?" route yet, so the browser remembers that it
-// registered one. Clearing site data means registering again.
+// The bank has no "is a passkey registered?" route, so the browser remembers that it registered one.
+// When this flag and the bank disagree, passkeyAssertion (src/passkey.ts) sets it right.
 const PASSKEY_FLAG = "qedi.passkey.registered";
 
 export const passkeyRegistered = (): boolean => localStorage.getItem(PASSKEY_FLAG) === "1";
 
-async function ensurePasskey(): Promise<void> {
-  if (passkeyRegistered()) return;
-  const optionsJSON = await post<PublicKeyCredentialCreationOptionsJSON>("/api/webauthn/register/options");
-  const response = await startRegistration({ optionsJSON });
-  await post("/api/webauthn/register/verify", response);
-  localStorage.setItem(PASSKEY_FLAG, "1");
-}
+const passkeyClient: PasskeyClient = {
+  post,
+  create: (options) => startRegistration({ optionsJSON: options as PublicKeyCredentialCreationOptionsJSON }),
+  get: (options) => startAuthentication({ optionsJSON: options as PublicKeyCredentialRequestOptionsJSON }),
+  flag: {
+    get: passkeyRegistered,
+    set: (on) => (on ? localStorage.setItem(PASSKEY_FLAG, "1") : localStorage.removeItem(PASSKEY_FLAG)),
+  },
+};
 
 export const liveApi: QediApi = {
   mode: "live",
@@ -60,18 +64,14 @@ export const liveApi: QediApi = {
 
   draftRule: (text) => post("/api/rules/draft", { text }),
   agentIdentity: () => get("/agent/identity"),
-  async confirmWithPasskey(purpose, hash) {
-    await ensurePasskey();
-    const optionsJSON = await post<PublicKeyCredentialRequestOptionsJSON>("/api/webauthn/sign/options", { purpose, hash });
-    return startAuthentication({ optionsJSON });
-  },
+  confirmWithPasskey: (purpose, hash) => passkeyAssertion(passkeyClient, purpose, hash),
   createRule: (body) => post("/api/rules", body),
   handKeyToAgent: (body) => post("/agent/key", body),
   listRules: () => get("/api/rules"),
   revokeKey: (keyId) => post(`/api/keys/${encodeURIComponent(keyId)}/revoke`),
 
-  async chat(message, onEvent, signal) {
-    const res = await fetch("/agent/chat", jsonInit("POST", { message }, signal));
+  async chat(message, onEvent, signal, requestId) {
+    const res = await fetch("/agent/chat", jsonInit("POST", { message, request_id: requestId }, signal));
     // Errors before the stream starts (NO_KEY, BUSY, EMPTY_MESSAGE) come back as plain JSON.
     if (!res.ok || !res.body) throw errorOf(res, await res.json().catch(() => null), "POST /agent/chat");
     await readEvents(res.body, (event) => {
@@ -83,10 +83,28 @@ export const liveApi: QediApi = {
   listApprovals: () => get("/api/approvals"),
   answerApproval: (id, body) => post(`/api/approvals/${encodeURIComponent(id)}`, body),
 
-  listPayments: () => get("/api/payments"),
+  async listPayments() {
+    const [payments, disputes] = await Promise.all([
+      get<PaymentView[]>("/api/payments"),
+      unlessMissing(get<DisputeView[]>("/api/disputes")),
+    ]);
+    return withDisputes(payments, disputes ?? []);
+  },
   cancelHold: (paymentId) => post(`/api/payments/${encodeURIComponent(paymentId)}/cancel`),
   fileDispute: (body) => post("/api/disputes", body),
-  verifyReceipt: (receiptId) => get(`/api/receipts/${encodeURIComponent(receiptId)}/verify`),
+  async verifyReceipt(receiptId) {
+    const id = encodeURIComponent(receiptId);
+    // The normal bank route verifies the seal. Demo signature evidence is separate:
+    // a valid signature does not make an unsealed receipt finalized.
+    const seal = await get<import('./types').SealCheck>(`/api/receipts/${id}/verify`);
+    try {
+      const proof = await get<import('./types').SealCheck>(`/api/demo/receipts/${id}/verify`);
+      return {...proof, ...seal, browser_valid: await verifyBrowserReceipt(proof, await liveApi.listPayments())};
+    } catch (error) {
+      if (error instanceof ApiError && error.code === NOT_AVAILABLE) return seal;
+      throw error;
+    }
+  },
 
   watchEvents(onEvent, onConnection) {
     // EventSource reconnects by itself; the bank then replays its recent events, so the console drops repeats by id.
@@ -104,4 +122,7 @@ export const liveApi: QediApi = {
   },
   reconcile: (paymentId, body) => post(`/api/payments/${encodeURIComponent(paymentId)}/reconcile`, body),
   unflagShop: (shopId) => post(`/api/shops/${encodeURIComponent(shopId)}/unflag`),
+  listShops: () => get("/api/shops"),
+  listDisputes: () => get("/api/disputes"),
+  confirmDispute: (id, confirm) => post(`/api/disputes/${encodeURIComponent(id)}/confirm`, { confirm }),
 };

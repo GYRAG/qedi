@@ -92,7 +92,6 @@ const REPORT_TOOL: ToolDef = {
 };
 
 export function claudeFilterModel(client?: Anthropic): FilterModel {
-  if (!client && !process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not set");
   const anthropic = client ?? new Anthropic();
   return async ({ system, tools, messages }) => {
     const params = {

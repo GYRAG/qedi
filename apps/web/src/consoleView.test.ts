@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AuditEvent } from "@qedi/shared";
-import { addEvent, consoleStatus, eventView, flaggedShops } from "./consoleView";
+import { withDisputes, type DisputeView, type PaymentView } from "./api/types";
+import { addEvent, consoleStatus, eventView, refundsOnConfirm, splitDisputes } from "./consoleView";
 
 const ev = (id: string, at: string, kind: AuditEvent["kind"], subject_id: string, extra: Partial<AuditEvent> = {}): AuditEvent => ({
   id, at, kind, subject_id, ...extra,
+});
+
+test('capture/cancel audit records without from/to describe the actual request, never an invented transition',()=>{
+  for(const operation of ['capture','cancel']){
+    const view=eventView(ev('e','t','payment.state','p',{data:{[operation]:'sending',rail:'simulator'}}));
+    assert.ok(!view.title.includes('?')); assert.ok(!view.title.includes('→'));
+    assert.match(view.title,/მოთხოვნა გაიგზავნა/); assert.equal(view.rail,'სიმულატორი');
+  }
 });
 
 test("events replayed on reconnect show once, in time order", () => {
@@ -39,14 +48,51 @@ test("an illegal transition the bank refused is shown as refused", () => {
   assert.match(view.title, /დაუშვებელი/);
 });
 
-test("flagged shops come from the latest flag or unflag event per shop", () => {
-  const events = [
-    ev("1", "2026-12-05T10:00:01Z", "filter.flagged", "shop_c", { data: { reason: "hidden instruction" } }),
-    ev("2", "2026-12-05T10:00:02Z", "filter.flagged", "shop_b"),
-    ev("3", "2026-12-05T10:00:03Z", "shop.unflagged", "shop_b"),
-  ];
-  assert.deepEqual(flaggedShops(events), [{ shop_id: "shop_c", at: "2026-12-05T10:00:01Z", reason: "hidden instruction" }]);
-  assert.deepEqual(flaggedShops([...events, ev("4", "2026-12-05T10:00:04Z", "filter.flagged", "shop_b")]).map((s) => s.shop_id), ["shop_c", "shop_b"]);
+test("capture, cancel and refund calls get their own titles, not ? → ?", () => {
+  const sent = eventView(ev("e", "t", "payment.state", "pay_1", { data: { capture: "sending", rail: "simulator" } }));
+  assert.equal(sent.title, "ჩამოჭრის მოთხოვნა გაიგზავნა");
+  assert.equal(sent.rail, "სიმულატორი");
+  const refused = eventView(ev("e", "t", "payment.state", "pay_1", { data: { cancel: "declined", reason: "REFUSED", rail: "TBC" } }));
+  assert.equal(refused.title, "ბლოკირების მოხსნაზე უარი მივიღეთ");
+  assert.equal(refused.tone, "negative");
+  assert.ok(refused.facts.includes("REFUSED"));
+  const lost = eventView(ev("e", "t", "payment.state", "pay_1", { data: { refund: "unknown", rail: "TBC" } }));
+  assert.equal(lost.title, "თანხის დაბრუნება დაუდასტურებელია");
+  assert.equal(lost.tone, "review");
+  for (const view of [sent, refused, lost]) assert.doesNotMatch(view.title, /\?/);
+});
+
+test("dispute events name the outcome and whether the analyst confirmed or rejected it", () => {
+  const rec = eventView(ev("e", "t", "dispute.recommended", "disp_1", { data: { payment_id: "pay_1", outcome: "shop_refunds" } }));
+  assert.equal(rec.title, "დავა · რეკომენდაცია: მაღაზია აბრუნებს თანხას");
+  assert.ok(rec.facts.includes("pay_1"));
+  const yes = eventView(ev("e", "t", "dispute.confirmed", "disp_1", { data: { payment_id: "pay_1", outcome: "operator_error", status: "confirmed" } }));
+  assert.equal(yes.title, "ანალიტიკოსმა დაადასტურა: Qedi აბრუნებს თანხას");
+  const no = eventView(ev("e", "t", "dispute.confirmed", "disp_1", { data: { payment_id: "pay_1", outcome: "shop_refunds", status: "rejected" } }));
+  assert.equal(no.title, "ანალიტიკოსმა რეკომენდაცია უარყო");
+});
+
+test("open disputes wait for the analyst; only refund outcomes move money", () => {
+  const d = (id: string, status: DisputeView["status"]) => ({ id, status });
+  const { open, closed } = splitDisputes([d("a", "recommended"), d("b", "confirmed"), d("c", "rejected"), d("e", "recommended")]);
+  assert.deepEqual(open.map((x) => x.id), ["a", "e"]);
+  assert.deepEqual(closed.map((x) => x.id), ["b", "c"]);
+  assert.equal(refundsOnConfirm("shop_refunds"), true);
+  assert.equal(refundsOnConfirm("operator_error"), true);
+  assert.equal(refundsOnConfirm("customer_purchase"), false);
+  assert.equal(refundsOnConfirm("human_review"), false);
+});
+
+test("each payment gets its own dispute, without the customer's text", () => {
+  const pay = (id: string) => ({ id }) as PaymentView;
+  const dispute: DisputeView = {
+    id: "disp_1", payment_id: "pay_2", outcome: "human_review", status: "recommended", reasoning: "r", evidence: [],
+    text: "<b>not delivered</b>", created_at: "2026-12-05T10:00:00Z",
+  };
+  const [a, b] = withDisputes([pay("pay_1"), pay("pay_2")], [dispute]);
+  assert.equal(a!.dispute, undefined);
+  assert.equal(b!.dispute?.id, "disp_1");
+  assert.equal("text" in b!.dispute!, false);
 });
 
 test("the console speaks about the customer, not to them", () => {

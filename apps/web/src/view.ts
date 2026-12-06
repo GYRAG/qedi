@@ -3,7 +3,7 @@
 
 import type { Cart, Category, Decision, PaymentState, ReasonCode, Rule } from "@qedi/shared";
 import type { RuleView } from "./api/types";
-import { date, gel } from "./format";
+import { date, gel, maskedAccount } from "./format";
 import type { IconName, ShapeName } from "./icons";
 import { categoryName, declinedText, reasonLabel, shopName, stateText, t } from "./strings";
 
@@ -87,7 +87,7 @@ export function ruleLines(rule: Rule): RuleLine[] {
   lines.push({ icon: "ask", label: t.rule.overLimit, value: t.rule.overLimitValue[rule.over_limit] });
   lines.push({ icon: "clock", label: t.rule.expires, value: date(rule.expires_at) });
   if (rule.funding.kind === "tbc_saved_card") {
-    lines.push({ icon: "card", label: t.rule.card, value: rule.funding.masked });
+    lines.push({ icon: "wallet", label: t.rule.card, value: maskedAccount(rule.funding.masked) });
   }
   return lines;
 }

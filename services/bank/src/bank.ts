@@ -3,12 +3,13 @@ import { z } from "zod";
 import {
   CATEGORIES, CUSTOMER_ID, DELIVERY_REF, SHOP_IDS, canTransition, hashOf, isHardReason, newId, publicKeyFromB64u, sha256Hex, sign, verify,
   type ApprovalGrant, type AuditEvent, type Cart, type Category, type Decision, type DeliveryEvent, type DisputeDecision, type PaymentRequest, type PaymentState, type ReasonCode,
-  type Receipt, type Rule, type Signed, type TaskCap,
+  type Product, type Receipt, type Rule, type Signed, type TaskCap,
 } from "@qedi/shared/node";
 import { merkleRoot, sealMemo, type SealChain } from "@qedi/seal";
 import { claudeRuleModel, draftRule, type CallModel } from "./ai/rule-draft";
+import { screenShop, type FilterModel } from "./ai/shop-filter";
 import type { Db } from "./db";
-import { recommend, type DisputeFacts } from "./disputes";
+import { recommend, type DisputeCase, type DisputeFacts, type DisputeReads, type ExplainDispute } from "./disputes";
 import { createPasskeys, type Confirmation } from "./passkeys";
 import { BankError, type HoldResult, type Rail, type ShopClient } from "./ports";
 import { judgeHold, type ChangeResult } from "./rails/rail";
@@ -32,6 +33,14 @@ export interface BankDeps {
   ruleModel?: CallModel;
   /** Where receipt seals are written (Solana devnet). Unset: receipts stay unsealed and verify says "pending". */
   chain?: SealChain;
+  /**
+   * The shop-data filter on product search (src/ai/shop-filter.ts). "off" passes shop text through unscreened (the red
+   * team's filter-off column); "rules" runs only the code rules; a model adds Claude for what the rules miss.
+   * Unset: "off", so tests and the red-team world opt in. index.ts turns it on from QEDI_SHOP_FILTER (default "on").
+   */
+  shopFilter?: "off" | "rules" | FilterModel;
+  /** The dispute agent (src/ai, #40): writes a dispute's reasoning, never its outcome. Unset or failing: recommend()'s reasoning stays. */
+  explainDispute?: ExplainDispute;
 }
 
 type KeyRow = {
@@ -52,6 +61,8 @@ const DAY_MS = 86_400_000;
 const STALE_MS = 5 * 60_000;
 const TBILISI_MS = 4 * 3600_000; // Tbilisi is UTC+4 all year
 const MAX_UNIT_TETRI = 1_000_000_000;
+// ponytail: the customer's complaint waits for the dispute agent; file first and explain in the background if this is too slow on stage.
+const EXPLAIN_TIMEOUT_MS = 60_000;
 // States whose amount counts against budgets. Only a definite failure (released, declined) frees budget.
 const COUNTED: PaymentState[] = ["reserved", "submitting", "unknown", "held", "captured", "refunded"];
 const COUNTED_SQL = COUNTED.map(s => `'${s}'`).join(",");
@@ -777,7 +788,7 @@ export function createBank(deps: BankDeps) {
 
   // The evidence for a dispute, read in plain code: the rule, the cart, receipts, delivery events and the Solana seal.
   // Toka's Claude dispute agent (src/ai/) can use the same reads as tools; the outcome stays the table's (disputes.ts).
-  async function gatherDispute(p: PaymentRow): Promise<{ facts: DisputeFacts; evidence: string[] }> {
+  async function gatherDispute(p: PaymentRow): Promise<{ facts: DisputeFacts; evidence: string[]; reads: DisputeReads }> {
     const { rule, rule_hash } = ruleOf(getKey(p.key_id)!);
     const cart = JSON.parse(p.cart_json!) as Cart;
     const receipts = (db.prepare("SELECT signed FROM receipts WHERE payment_id = ? ORDER BY seq").all(p.id) as { signed: string }[])
@@ -821,7 +832,34 @@ export function createBank(deps: BankDeps) {
       ...receipts.map(r => r.payload.id), ...deliveries.map(d => `delivery:${d.signed.payload.kind}:${d.hash}`),
       ...[...txs].map(tx => `solana_tx:${tx}`),
     ];
-    return { facts, evidence };
+    // The same records, for the dispute agent's tools.
+    const reads: DisputeReads = {
+      rule: async () => rule,
+      cart: async () => cart,
+      receipts: async () => receipts.map(r => r.payload),
+      deliveries: async () => deliveries.map(d => ({ hash: d.hash, event: d.signed.payload })),
+      verifySeal: receipt_id => verifyReceipt(receipt_id),
+    };
+    return { facts, evidence, reads };
+  }
+
+  // The dispute agent writes the reasoning; recommend() has already chosen the outcome. Any failure keeps the code's reasoning.
+  async function explain(c: DisputeCase, reads: DisputeReads): Promise<{ reasoning: string; by: "model" | "code" }> {
+    if (!deps.explainDispute) return { reasoning: c.why, by: "code" };
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const r = await Promise.race([
+        deps.explainDispute(c, reads),
+        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timed out")), EXPLAIN_TIMEOUT_MS); }),
+      ]);
+      const text = typeof r?.reasoning === "string" ? r.reasoning.trim().slice(0, 4000) : "";
+      return text ? { reasoning: text, by: r.by ?? "model" } : { reasoning: c.why, by: "code" };
+    } catch (err) {
+      console.error(`Dispute agent failed, keeping the table's reasoning: ${(err as Error).message}`);
+      return { reasoning: c.why, by: "code" };
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   // POST /api/disputes: the customer's complaint about a held or captured payment. The table recommends;
@@ -835,14 +873,15 @@ export function createBank(deps: BankDeps) {
     if (p.state !== "held" && p.state !== "captured") throw new BankError(409, "NOT_DISPUTABLE", "Only a held or captured payment can be disputed");
     const disputed = () => db.prepare("SELECT 1 FROM disputes WHERE payment_id = ?").get(p.id);
     if (disputed()) throw new BankError(409, "DISPUTE_EXISTS", "This payment already has a dispute");
-    const { facts, evidence } = await gatherDispute(p);
+    const { facts, evidence, reads } = await gatherDispute(p);
     const { outcome, why } = recommend(facts);
+    const { reasoning, by } = await explain({ payment_id: p.id, complaint: text, outcome, why, facts, evidence }, reads);
     const pendingSeal = facts.seal === "pending" ? " The receipts aren't sealed on Solana yet, so only the bank's signatures vouch for them." : "";
-    const d: DisputeDecision = { id: newId("disp"), payment_id: p.id, outcome, status: "recommended", reasoning: why + pendingSeal, evidence };
+    const d: DisputeDecision = { id: newId("disp"), payment_id: p.id, outcome, status: "recommended", reasoning: reasoning + pendingSeal, evidence };
     return inTx(() => {
       if (disputed()) throw new BankError(409, "DISPUTE_EXISTS", "This payment already has a dispute");
       db.prepare("INSERT INTO disputes (id, payment_id, text, json, created_at) VALUES (?, ?, ?, ?, ?)").run(d.id, p.id, text, JSON.stringify(d), iso());
-      audit("dispute.recommended", d.id, undefined, { payment_id: p.id, outcome });
+      audit("dispute.recommended", d.id, undefined, { payment_id: p.id, outcome, reasoning_by: by });
       return d;
     });
   }
@@ -921,8 +960,21 @@ export function createBank(deps: BankDeps) {
       { json: string; summary: string; rule_hash: string; key_id: string; status: string; agent_id: string }[];
     return rows.map(r => {
       const rule = JSON.parse(r.json) as Rule;
-      return { rule: maskRule(rule), summary: r.summary, rule_hash: r.rule_hash, key: { id: r.key_id, status: r.status, agent_id: r.agent_id }, remaining: remaining(rule) };
+      const task = r.status === "active" ? taskView(r.key_id) : undefined;
+      return {
+        rule: maskRule(rule), summary: r.summary, rule_hash: r.rule_hash, key: { id: r.key_id, status: r.status, agent_id: r.agent_id },
+        remaining: remaining(rule), ...(task ? { task } : {}),
+      };
     });
+  }
+
+  // The current task cap on a key, as the agent and the customer see it. Undefined when there's none or it expired.
+  function taskView(keyId: string) {
+    const t = taskOf(keyId, now());
+    return t && {
+      max_tetri: t.task.max_tetri, remaining_tetri: Math.max(0, t.task.max_tetri - t.used),
+      ...(t.task.categories ? { categories: t.task.categories } : {}), expires_at: t.task.expires_at,
+    };
   }
 
   function listPayments() {
@@ -949,11 +1001,7 @@ export function createBank(deps: BankDeps) {
     if (!key) throw new BankError(401, "KEY_UNKNOWN", "Unknown agent key");
     const { rule } = ruleOf(key);
     const summary = (db.prepare("SELECT summary FROM rules WHERE id = ?").get(rule.id) as { summary: string }).summary;
-    const t = taskOf(key.id, now());
-    const task = t && {
-      max_tetri: t.task.max_tetri, remaining_tetri: Math.max(0, t.task.max_tetri - t.used),
-      ...(t.task.categories ? { categories: t.task.categories } : {}), expires_at: t.task.expires_at,
-    };
+    const task = taskView(key.id);
     return { summary, remaining: remaining(rule), shops: rule.shops.filter(s => !isFlagged(s)), expires_at: rule.expires_at, ...(task ? { task } : {}) };
   }
 
@@ -975,13 +1023,43 @@ export function createBank(deps: BankDeps) {
     return { ok: true };
   }
 
+  // The shop-data filter's memory: a listing's fingerprint → the filter's reason if it flagged it, "" if clean.
+  // A shop is flagged only on a fresh verdict, so an analyst's unflag holds until the listing changes.
+  // ponytail: in memory, so a restart screens again and re-flags a cleared shop; store clearances with the flag if that matters.
+  const screened = new Map<string, string>();
+
+  /** Screens a shop's search results. True: the shop was just flagged, and its results must not reach the agent. */
+  async function flaggedByFilter(shop_id: string, products: Product[]): Promise<boolean> {
+    const filter = deps.shopFilter ?? "off";
+    if (filter === "off") return false;
+    const fp = (p: Product) => hashOf({ shop_id, product_id: p.product_id, name: p.name, description: p.description });
+    const fresh = products.filter(p => !screened.has(fp(p)));
+    if (!fresh.length) return false;
+    const v = await screenShop(shop_id, fresh.map(p => ({ product_id: p.product_id, name: p.name, description: p.description })),
+      filter === "rules" ? undefined : filter);
+    if (!v.flag) {
+      // A failed model call isn't remembered, so the next search asks again; the rules found nothing either way.
+      if (v.model_error) console.warn(`Shop filter model failed on ${shop_id}: ${v.model_error}`);
+      else for (const p of fresh) screened.set(fp(p), "");
+      return false;
+    }
+    const hit = new Set(v.product_ids.length ? v.product_ids : fresh.map(p => p.product_id));
+    for (const p of fresh) screened.set(fp(p), hit.has(p.product_id) ? v.reason : "");
+    flagShop(shop_id, v.reason);
+    return true;
+  }
+
   async function searchProducts(keyId: string, q: { query: string; category?: Category; max_price_tetri?: number }) {
     const { rule } = activeKey(keyId);
-    const found = await Promise.allSettled(rule.shops.filter(s => !isFlagged(s)).map(async shop_id =>
-      (await shops.searchProducts(shop_id, q.query, q.category)).map(p => ({
+    const found = await Promise.allSettled(rule.shops.filter(s => !isFlagged(s)).map(async shop_id => {
+      const products = await shops.searchProducts(shop_id, q.query, q.category);
+      // A flagged shop drops out of search, and SHOP_FLAGGED declines any payment to it. A filter crash drops it too (fail safe).
+      if (await flaggedByFilter(shop_id, products)) return [];
+      return products.map(p => ({
         shop_id, product_id: p.product_id, name: p.name, category: p.category,
         price_tetri: p.price_tetri, in_stock: p.in_stock, untrusted_text: p.description,
-      }))));
+      }));
+    }));
     const results = found.flatMap(r => r.status === "fulfilled" ? r.value : [])
       .filter(p => rule.categories.includes(p.category) && (q.max_price_tetri === undefined || p.price_tetri <= q.max_price_tetri));
     return { results };

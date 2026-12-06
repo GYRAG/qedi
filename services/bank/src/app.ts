@@ -1,3 +1,4 @@
+import { registerHackathon } from './hackathon';
 import Fastify from "fastify";
 import { createBank, type BankDeps } from "./bank";
 import { registerMcp } from "./mcp";
@@ -56,5 +57,6 @@ export function buildApp(deps: BankDeps) {
   });
 
   registerMcp(app, bank);
+  registerHackathon(app, bank, deps);
   return { app, bank };
 }

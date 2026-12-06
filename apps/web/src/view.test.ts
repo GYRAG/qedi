@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import type { Cart, PaymentState, Rule } from "@qedi/shared";
 import { gel } from "./format";
-import { reasonLabel } from "./strings";
+import { reasonLabel, t } from "./strings";
 import { approvedByCustomer, categoryGlyph, glyphFor, paymentStatus, ruleLines, summaryParts } from "./view";
 
 test("gel formats integer tetri without floats", () => {
@@ -106,4 +106,13 @@ test("the rule confirmation shows the bank's summary word for word, one term per
 test("a reason code this app doesn't know yet shows as itself", () => {
   assert.equal(reasonLabel("KEY_EXISTS"), "KEY_EXISTS");
   assert.notEqual(reasonLabel("PAYMENT_DECLINED"), "PAYMENT_DECLINED");
+});
+
+
+test("rule issuance names only the confirmation recorded for that grant", () => {
+  assert.match(t.key.issued("today", "button"), /დადასტურდა ღილაკით/);
+  assert.doesNotMatch(t.key.issued("today", "button"), /passkey-ით/);
+  assert.match(t.key.issued("today", "passkey"), /დადასტურდა passkey-ით/);
+  assert.doesNotMatch(t.key.issued("today"), /დადასტურდა passkey-ით/);
+  assert.equal(t.key.issued("today"), "გაიცა today");
 });

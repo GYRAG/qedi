@@ -1,7 +1,7 @@
 // The agent chat's transcript, built from the agent's server-sent events (POST /agent/chat).
 // Pure functions, so the transcript logic is tested without a browser.
 
-import type { Decision, ReasonCode } from "@qedi/shared";
+import type { Decision, PaymentState, ReasonCode } from "@qedi/shared";
 import type { ChatEvent } from "./api/types";
 
 export type ChatItem =
@@ -15,6 +15,7 @@ export type TurnState = "running" | "done" | "failed" | "cut";
 
 export interface ChatTurn {
   id: number;
+  requestId?: string;
   message: string;
   items: ChatItem[];
   state: TurnState;
@@ -67,3 +68,18 @@ export const openDecisions = (turns: ChatTurn[]): Decision[] =>
       item.kind === "decision" && (item.decision.status === "unknown" || item.decision.status === "pending_approval") ? [item.decision] : [],
     ),
   );
+
+/**
+ * Whether the payment has moved on from where the decision left it, so the chat shows where it stands now.
+ * A decline lands in `declined`, or in `released` when the key was revoked between the reservation and sending.
+ */
+export function movedOn(status: Decision["status"], state: PaymentState): boolean {
+  switch (status) {
+    case "approved":
+      return state !== "held";
+    case "declined":
+      return state !== "declined" && state !== "released";
+    default:
+      return state !== status;
+  }
+}
