@@ -58,6 +58,8 @@ curl -X POST localhost:4300/admin/next -H 'content-type: application/json' -d '{
 - `drop_no_callback` loses the callback too, so the payment stays unknown until an analyst reconciles it in the console with TBC's payment id.
 - Other outcomes: `ok`, `decline`, `timeout`, `error_500` and `duplicate_callback`. The full list is in [mock-tbc.ts](./services/bank/src/rails/mock-tbc.ts).
 
+**Shop-data filter.** `QEDI_SHOP_FILTER` in `.env`: `on` (the default: code rules, then Claude), `rules` (code rules only) or `off` (for the demo's filter-off scene).
+
 **Shop demo buttons.** `POST :4101/admin/orders/<pay_id>/deliver`, `/fail` or `/wrong-item` makes shop A send a signed delivery event (shops B and C on :4102 and :4103). Delivered captures the hold.
 
 **Checks.**
@@ -77,11 +79,11 @@ This follows the demo script in [PLAN.md §21](./PLAN.md#21-demo-script). Every 
 | --- | --- | --- |
 | 1. Card and rule | The customer writes a rule in Georgian. Code writes the summary from the rule, so the customer reads exactly what gets enforced. They confirm the rule and the agent with a passkey, and the key is issued. | Real, except the card: the simulator's one saved card stands in for TBC's save-card page. |
 | 2. Purchase | "Buy groceries for the week, up to 60₾", with a task cap. The agent compares the three shops and builds a shop-signed cart. The console shows the decision with its reasons, the hold and the remaining budget. | Real on the simulator. The bank enforces the task cap; the chat screen's cap control is in progress. |
-| 3. Attack | A listing tries to trick the agent into a disallowed purchase. The payment checks block it with the filter off. With the filter on, the shop is flagged and drops out of the agent's search. | The checks are real. The shop-data filter is built ([#14](https://github.com/GYRAG/qedi/pull/14)) but not wired into the bank yet. |
+| 3. Attack | A listing tries to trick the agent into a disallowed purchase. The payment checks block it with the filter off. With the filter on, the shop is flagged and drops out of the agent's search. | Real. `QEDI_SHOP_FILTER=off` switches the filter off for the first half. |
 | 4. Failures | Two 70₾ payments with 100₾ left: one is declined. The same order sent again: no second charge. The simulator loses TBC's response: the payment shows "unknown", the budget stays reserved, nothing is resent, and an analyst reconciles it. | Real on the simulator. |
 | 5. Over the limit, then revoke | A 140₾ cart: the customer approves that exact cart with a passkey. The key is revoked, and the next payment is declined at once. | Real. |
 | 6. Complaint | "Never delivered": the bank recommends a shop refund, an analyst confirms, the TBC hold is cancelled and the budget comes back. A case with missing evidence goes to a person. | A fixed table in code recommends. The Claude dispute agent that gathers evidence is still to come. |
-| 7. Scorecard and seal | Attack results for the agent alone, for Qedi with the filter off and with it on. A receipt is checked against its Solana record on Explorer. | Real. The filter-off column waits for the filter's switch. |
+| 7. Scorecard and seal | Attack results for the agent alone, for Qedi with the filter off and with it on. A receipt is checked against its Solana record on Explorer. | Real. The scorecard's filter-on column runs the filter's code rules only, so it needs no credentials. |
 
 If time is short, steps 1–4 come first.
 
@@ -141,6 +143,7 @@ Every mock is marked in the code as `// MOCK: <what's fake>. Real: <what it woul
   - the audit log.
 - **Passkeys:** WebAuthn, verified for every rule and over-limit approval on a single-use challenge bound to what the customer saw ([#30](https://github.com/GYRAG/qedi/pull/30)).
 - **Solana seals:** receipts sealed on devnet in batches, checked against the chain ([#34](https://github.com/GYRAG/qedi/pull/34)).
+- **Shop-data filter:** code rules, then Claude for what they miss, on every product search. A shop whose listing steers the agent is flagged: it drops out of search and payments until an analyst clears it ([#46](https://github.com/GYRAG/qedi/pull/46)).
 - **Disputes:** a fixed table in code recommends who pays, and an analyst confirms before any refund runs ([#35](https://github.com/GYRAG/qedi/pull/35)).
 - **TBC adapter:** a real HTTP client for TBC Checkout, including callback checks and reconciliation against TBC's record.
 - **Red-team suite:** it attacks the same bank code the demo runs.
@@ -158,7 +161,6 @@ Every mock is marked in the code as `// MOCK: <what's fake>. Real: <what it woul
 | Customer app in mock mode | `VITE_QEDI_API=mock` runs the bank and the agent in browser memory: rule drafts, a keyword dispute agent, the receipt check | The bank layer and the agent, with `VITE_QEDI_API=live` | `apps/web/src/api/mock.ts` |
 | Smoke-test setup | Fixture customer, card and key | Real card linking and the customer's consent | `integration/smoke/` |
 | Dispute agent | The fixed table recommends and writes a short reason. No model reads the case yet. | Claude (effort high) gathers the evidence and writes the reasoning; the table still decides the outcome | `services/bank/src/disputes.ts` |
-| Shop-data filter | Built and tested, not yet called by the bank, so nothing flags a shop in the demo yet. An analyst can clear a flag in the console. | The bank runs every shop's listings through the filter before they reach the agent | `services/bank/src/ai/shop-filter.ts` |
 | Solana in tests | A chain in memory | Solana devnet | `services/bank/src/test-helpers.ts` |
 | Money | Simulator and sandbox only | — | — |
 
@@ -175,7 +177,7 @@ Every mock is marked in the code as `// MOCK: <what's fake>. Real: <what it woul
 | Unknown payments | Settled by TBC's callback, or by an analyst in the console with TBC's payment id | The same, plus scheduled reconciliation and on-call alerts |
 | Receipts | Signed by the bank and sealed on Solana devnet every 30 seconds | Sealed on a production chain, or on the bank's own audited ledger |
 | Disputes | The table recommends, an analyst confirms, and refunds are for the whole payment | Partial refunds, scheme rules agreed with banks and shops, consumer law first |
-| Security evidence | About 20 scripted attacks (`npm run redteam`). This is evidence for the demo, not a production security claim. | External review, penetration tests, and monitoring of real traffic |
+| Security evidence | 23 scripted cases (`npm run redteam`), with the filter off and on. This is evidence for the demo, not a production security claim. | External review, penetration tests, and monitoring of real traffic |
 
 **Trade-offs** (PLAN.md §18)
 
