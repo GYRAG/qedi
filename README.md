@@ -6,9 +6,23 @@
 
 [Detailed design](./PLAN.md) · [Team rules and who owns what](./AGENTS.md#2-who-owns-what) · [UI design guide and offline kit](./docs/design-system/README.md) · [Team plan in Georgian](./TEAM_PLAN.md)
 
+**Integrated MVP:** saved card → spending rule → shopping agent → hold → simulated delivery/capture or cancellation. Account payments (#21/#22) remain parked. The weekly catalog is 104.00 GEL at A and 93.20 GEL at B including delivery; 96 GEL/free delivery remains an unconfirmed proposal. The optional Qedi Tech storefront rehearsal uses 39 GEL earphones plus 10 GEL courier delivery. See the [current MVP startup and component map](./docs/MVP.md) and [historical integration evidence](./docs/integration/README.md).
+
 ## Run it
 
 You need Node 22 or later.
+
+For a clean Windows rehearsal with free ports and no API key:
+
+```powershell
+npm ci
+npm run keys
+npm run demo -- --fixture --demo-confirmation
+```
+
+Open the printed `urls.web`. This imports the normal bank, shop and agent entry points; it does not inject a different Rail. `TbcRail` reaches the HTTP simulator. The launcher refuses an existing database, so repeat from a fresh clone. The rule and shopping scripts are explicitly labeled fixtures. For a live Claude journey use `npm run demo -- --demo-confirmation --env-file C:\private\.env` instead; only `ANTHROPIC_API_KEY` is read into server memory (existing environment wins). Missing credentials stop startup clearly. Payments remain simulated. This explicit local launcher disables sealing: Ed25519 receipt verification is exercised separately from the pending Solana seal. No Devnet, Rust service, real authenticator or TBC sandbox is claimed by the button-confirmation rehearsal.
+
+The usual fixed-port developer startup is also supported:
 
 ```bash
 npm ci
@@ -28,7 +42,7 @@ npm run dev
 | Demo agent | :4200 |
 | TBC simulator | :4300 |
 
-**Customer app modes.** The app runs on demo data in the browser by default. To use the bank and the agent, copy `.env.example` to `.env` and set `VITE_QEDI_API=live`.
+**Customer app modes.** The default talks to the bank and agent. `VITE_QEDI_API=mock` explicitly opts into the old in-browser UI preview. It is not end-to-end payment evidence. For fixed-port offline development set `AGENT_MODE=fixture`, `QEDI_DEMO_CONFIRMATION=1` and `TBC_MODE=mock` in local `.env`.
 
 **The model.** The shopping agent and the rule converter call Claude. Put `ANTHROPIC_API_KEY` in `.env`. AGENTS.md also allows `ant auth login`, but both parts currently refuse to start a call without the key in the environment. Without it the agent answers with an error, and everything else still runs.
 

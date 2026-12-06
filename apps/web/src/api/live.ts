@@ -1,3 +1,4 @@
+import { verifyBrowserReceipt } from '../receipt';
 // Live client: talks to the bank layer (/api → :4000) and the demo agent (/agent → :4200)
 // through Vite's dev proxy, so the browser sees a single origin.
 
@@ -69,8 +70,8 @@ export const liveApi: QediApi = {
   listRules: () => get("/api/rules"),
   revokeKey: (keyId) => post(`/api/keys/${encodeURIComponent(keyId)}/revoke`),
 
-  async chat(message, onEvent, signal) {
-    const res = await fetch("/agent/chat", jsonInit("POST", { message }, signal));
+  async chat(message, onEvent, signal, requestId) {
+    const res = await fetch("/agent/chat", jsonInit("POST", { message, request_id: requestId }, signal));
     // Errors before the stream starts (NO_KEY, BUSY, EMPTY_MESSAGE) come back as plain JSON.
     if (!res.ok || !res.body) throw errorOf(res, await res.json().catch(() => null), "POST /agent/chat");
     await readEvents(res.body, (event) => {
@@ -91,7 +92,19 @@ export const liveApi: QediApi = {
   },
   cancelHold: (paymentId) => post(`/api/payments/${encodeURIComponent(paymentId)}/cancel`),
   fileDispute: (body) => post("/api/disputes", body),
-  verifyReceipt: (receiptId) => get(`/api/receipts/${encodeURIComponent(receiptId)}/verify`),
+  async verifyReceipt(receiptId) {
+    const id = encodeURIComponent(receiptId);
+    // The normal bank route verifies the seal. Demo signature evidence is separate:
+    // a valid signature does not make an unsealed receipt finalized.
+    const seal = await get<import('./types').SealCheck>(`/api/receipts/${id}/verify`);
+    try {
+      const proof = await get<import('./types').SealCheck>(`/api/demo/receipts/${id}/verify`);
+      return {...proof, ...seal, browser_valid: await verifyBrowserReceipt(proof, await liveApi.listPayments())};
+    } catch (error) {
+      if (error instanceof ApiError && error.code === NOT_AVAILABLE) return seal;
+      throw error;
+    }
+  },
 
   watchEvents(onEvent, onConnection) {
     // EventSource reconnects by itself; the bank then replays its recent events, so the console drops repeats by id.

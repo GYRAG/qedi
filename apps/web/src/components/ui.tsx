@@ -173,9 +173,9 @@ export function Button({
       type="button"
       className={className ? `q-button ${className}` : "q-button"}
       data-tone={tone === "ink" ? undefined : tone}
+      {...rest}
       disabled={busy || rest.disabled}
       aria-busy={busy || undefined}
-      {...rest}
     >
       {busy ? (
         t.working

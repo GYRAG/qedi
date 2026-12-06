@@ -15,6 +15,7 @@ assert.deepEqual((await call(urls.tbc_mock + '/admin/stats')).data.execution, 0,
 const noKey = await call(urls.agent + '/chat', { message });
 assert.equal(noKey.data.error?.code, 'NO_KEY', 'Use a fresh agent');
 const identity = (await call(urls.agent + '/identity')).data;
+assert.equal((await call(urls.bank + '/api/cards/save', {})).status, 200);
 // MOCK: customer authorization and saved card setup, reusing the existing bank e2e fixture.
 // Real: the customer browser must complete setup and hand the key to the agent.
 const grant = await call(urls.bank + '/api/rules', {

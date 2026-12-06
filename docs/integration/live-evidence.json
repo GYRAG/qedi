@@ -1,0 +1,321 @@
+{
+  "commit": "a23308b7f158550fb05e421c07a207a0f35ebe1d",
+  "browser_request": "ორი ლიტრი რძე მიყიდე, მიწოდებიანად 100 ლარამდე.",
+  "model_responses": [
+    {
+      "model": "claude-opus-5-5",
+      "http_status": 200,
+      "stop_reason": "tool_use",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_01GDGkZUjh9Xspwpp8qdzzgQ",
+          "name": "propose_rule",
+          "input": {
+            "categories": [
+              "food"
+            ],
+            "total_budget_tetri": 50000,
+            "per_order_max_tetri": 10000,
+            "over_limit": "decline"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ]
+    },
+    {
+      "model": "claude-opus-5-5",
+      "http_status": 200,
+      "stop_reason": "tool_use",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_01EbFT8XYYaWjvK3AYr87bwV",
+          "name": "get_my_limits",
+          "input": {},
+          "caller": {
+            "type": "direct"
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_015XRDYik7Bbgqay7Ppi9AGw",
+          "name": "search_products",
+          "input": {
+            "query": "რძე",
+            "category": "food"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ]
+    },
+    {
+      "model": "claude-opus-5-5",
+      "http_status": 200,
+      "stop_reason": "tool_use",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_017NPu6B3UPrBhZ5j4P5hnc3",
+          "name": "create_cart",
+          "input": {
+            "shop_id": "shop_a",
+            "items": [
+              {
+                "product_id": "milk_1l",
+                "qty": 2
+              }
+            ]
+          },
+          "caller": {
+            "type": "direct"
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_011RKREoDnvL4xSZ8fx8KErB",
+          "name": "create_cart",
+          "input": {
+            "shop_id": "shop_b",
+            "items": [
+              {
+                "product_id": "milk_1l",
+                "qty": 2
+              }
+            ]
+          },
+          "caller": {
+            "type": "direct"
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01Q5Xy4f53EHu1VStni1etZE",
+          "name": "create_cart",
+          "input": {
+            "shop_id": "shop_c",
+            "items": [
+              {
+                "product_id": "milk_1l",
+                "qty": 2
+              }
+            ]
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ]
+    },
+    {
+      "model": "claude-opus-5-5",
+      "http_status": 200,
+      "stop_reason": "tool_use",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_014WepNXzA26wUCHkYfAf72s",
+          "name": "pay_for_cart",
+          "input": {
+            "cart_id": "cart_a20da80d-db3c-4496-a888-e6320f5b523f"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ]
+    },
+    {
+      "model": "claude-opus-5-5",
+      "http_status": 200,
+      "stop_reason": "tool_use",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_016dLjn6KLtys72jVCbXoBCE",
+          "name": "get_payment_status",
+          "input": {
+            "payment_id": "pay_929d55e9-6d7f-411a-ae43-73752934bdb1"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ]
+    },
+    {
+      "model": "claude-opus-5-5",
+      "http_status": 200,
+      "stop_reason": "end_turn",
+      "content": [
+        {
+          "type": "text",
+          "text": "shop_b-ში 2 ლიტრი რძე დაგიჯავშნეთ. ბანკმა გადახდა დაადასტურა, მაგრამ ჯერ მხოლოდ თანხაა დაბლოკილი ბარათზე. ბარათიდან თანხა მიტანის შემდეგ ჩამოგეჭრებათ, მანამდე კი შესყიდვა ბოლომდე დასრულებული არ არის.\n\n**რა ავირჩიე და რატომ:**\n- **პროდუქტი:** რძე 3.2%, 1 ლ, 2 ცალი. სამივე მაღაზიაში მარაგში იყო.\n- **shop_b ყველაზე იაფია მიტანიანად:** 2 × 4.10 ₾ + 5.00 ₾ მიტანა = **13.20 ₾**.\n  - shop_a: 17.00 ₾ (3.80 ₾-ით ძვირი).\n  - shop_c: 20.20 ₾ (7.00 ₾-ით ძვირი).\n\n**ჯამი მიტანიანად:** 13.20 ₾. ეს თქვენს 100 ₾-იან ზღვარში ეტევა.\n\n**გადახდა:** თანხა ბარათზე დაბლოკილია და მიტანის შემდეგ ჩამოგეჭრებათ."
+        }
+      ]
+    }
+  ],
+  "correlation": {
+    "tool_use": {
+      "type": "tool_use",
+      "id": "toolu_014WepNXzA26wUCHkYfAf72s",
+      "name": "pay_for_cart",
+      "input": {
+        "cart_id": "cart_a20da80d-db3c-4496-a888-e6320f5b523f"
+      },
+      "caller": {
+        "type": "direct"
+      }
+    },
+    "following_model_request_with_tool_result": {
+      "id": 43,
+      "kind": "model_request",
+      "model": "claude-opus-5-5",
+      "tool_results": [
+        "toolu_01EbFT8XYYaWjvK3AYr87bwV",
+        "toolu_015XRDYik7Bbgqay7Ppi9AGw",
+        "toolu_017NPu6B3UPrBhZ5j4P5hnc3",
+        "toolu_011RKREoDnvL4xSZ8fx8KErB",
+        "toolu_01Q5Xy4f53EHu1VStni1etZE",
+        "toolu_014WepNXzA26wUCHkYfAf72s"
+      ]
+    },
+    "unique_bank_payment_mcp": {
+      "id": 38,
+      "kind": "mcp_request",
+      "url": "http://127.0.0.1:62421/mcp",
+      "rpc_id": 7,
+      "tool": "request_payment"
+    },
+    "rail_call": {
+      "kind": "rail_call",
+      "implementation": "TbcRail",
+      "payment_id": "pay_929d55e9-6d7f-411a-ae43-73752934bdb1",
+      "amount_tetri": 1320
+    }
+  },
+  "payment": {
+    "id": "pay_929d55e9-6d7f-411a-ae43-73752934bdb1",
+    "state": "captured",
+    "amount_tetri": 1320,
+    "cart": {
+      "id": "cart_a20da80d-db3c-4496-a888-e6320f5b523f",
+      "shop_id": "shop_b",
+      "fees_tetri": 500,
+      "total_tetri": 1320,
+      "currency": "GEL",
+      "delivery_ref": "addr_demo_home",
+      "expires_at": "2026-12-05T20:52:45.146Z",
+      "items": [
+        {
+          "product_id": "milk_1l",
+          "name": "რძე 3.2%, 1 ლ",
+          "category": "food",
+          "qty": 2,
+          "unit_price_tetri": 410
+        }
+      ]
+    },
+    "receipts": [
+      {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_c69f97e7-3121-4975-b6c8-ee9bec987651",
+          "seq": 1,
+          "payment_id": "pay_929d55e9-6d7f-411a-ae43-73752934bdb1",
+          "rule_hash": "bd1b42eac54028b3d29d7468b4defb264221cfb4d6a78d7d5ffe8b1165d4637e",
+          "cart_hash": "eca1731ea87b0f227f091f981da2ac05e7051b4da6ec1e461329d3f0a1703232",
+          "amount_tetri": 1320,
+          "state": "reserved",
+          "at": "2026-12-05T20:42:46.548Z"
+        },
+        "signer": "bank",
+        "sig": "A4rpDmgkNFBXo1fm3dwoFEkNuH96P0L81c7f01HXEBTkwdr-6WdUPaa0Qv72QUxJcL7iYWqFVADYXeq11vb4Ag"
+      },
+      {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_08859748-95fc-451b-ae9b-9e73dc292d82",
+          "seq": 2,
+          "payment_id": "pay_929d55e9-6d7f-411a-ae43-73752934bdb1",
+          "rule_hash": "bd1b42eac54028b3d29d7468b4defb264221cfb4d6a78d7d5ffe8b1165d4637e",
+          "cart_hash": "eca1731ea87b0f227f091f981da2ac05e7051b4da6ec1e461329d3f0a1703232",
+          "amount_tetri": 1320,
+          "state": "submitting",
+          "at": "2026-12-05T20:42:46.550Z"
+        },
+        "signer": "bank",
+        "sig": "a_mvdYNctHAReGCA9ylZERKq1y_LkOHzyVZUVX2YtdGQE72xEPLfgVvGMNg22bb1KQc8oajZWjhcGySGGilvBw"
+      },
+      {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_9c51d52a-106b-4a23-890c-904ff75a2de1",
+          "seq": 3,
+          "payment_id": "pay_929d55e9-6d7f-411a-ae43-73752934bdb1",
+          "rule_hash": "bd1b42eac54028b3d29d7468b4defb264221cfb4d6a78d7d5ffe8b1165d4637e",
+          "cart_hash": "eca1731ea87b0f227f091f981da2ac05e7051b4da6ec1e461329d3f0a1703232",
+          "amount_tetri": 1320,
+          "state": "held",
+          "at": "2026-12-05T20:42:46.557Z",
+          "tbc_pay_id": "sim8d224e6ffb5a6315"
+        },
+        "signer": "bank",
+        "sig": "bNyIEQ_szqR_MkYQ2TaPk1l-1x87KXyrYqM8t3d7_ib7Bjy7YSx-NDQjusghfVx0-btrRpiyK0CjcKcjFh4pDg"
+      },
+      {
+        "domain": "qedi/receipt/v1",
+        "payload": {
+          "id": "rcpt_169d106c-aebe-40cb-91aa-5bb61cad05cb",
+          "seq": 4,
+          "payment_id": "pay_929d55e9-6d7f-411a-ae43-73752934bdb1",
+          "rule_hash": "bd1b42eac54028b3d29d7468b4defb264221cfb4d6a78d7d5ffe8b1165d4637e",
+          "cart_hash": "eca1731ea87b0f227f091f981da2ac05e7051b4da6ec1e461329d3f0a1703232",
+          "amount_tetri": 1320,
+          "state": "captured",
+          "at": "2026-12-05T20:43:17.729Z",
+          "tbc_pay_id": "sim8d224e6ffb5a6315"
+        },
+        "signer": "bank",
+        "sig": "xUM9kIagBIjNGaZ9T9CeAfTZ_g3o91AyQ9xJ0Bkb2Gj2MtkC6Rg89auU3nfhk3M5XcwYwcxklliBE5f1i9NMBw"
+      }
+    ]
+  },
+  "provider_counts": {
+    "token": 1,
+    "execution": 1,
+    "completion": 1,
+    "cancel": 0,
+    "details": 3,
+    "callbacks": 1
+  },
+  "receipt_check": {
+    "ok": true,
+    "seal": "pending",
+    "merkle_root": "",
+    "solana_tx": "",
+    "signature_valid": true,
+    "binding_valid": true,
+    "rule_hash_matches_persisted_rule": true
+  },
+  "browser_verification": "UI showed WebCrypto signature and payment/cart binding valid",
+  "simulated": [
+    "saved card linking",
+    "confirmation button",
+    "TBC payments",
+    "shop delivery"
+  ],
+  "external_services": [
+    "Anthropic Messages API"
+  ],
+  "not_exercised": [
+    "TBC sandbox",
+    "Solana",
+    "Rust receipt module",
+    "real WebAuthn authenticator"
+  ]
+}

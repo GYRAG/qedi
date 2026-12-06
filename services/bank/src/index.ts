@@ -1,3 +1,4 @@
+import { fixtureRuleModel } from './ai/fixture-rule';
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { devnetChain } from "@qedi/seal/devnet";
@@ -17,7 +18,9 @@ mkdirSync(dataDir, { recursive: true });
 const SEAL_EVERY_MS = 30_000;
 let chain;
 try {
-  chain = devnetChain();
+  // Explicit local rehearsal: no external chain writes or funding prerequisite.
+  // Normal startup retains Gari's Devnet sealer.
+  if (process.env.QEDI_DEMO_CONFIRMATION !== '1' && process.env.AGENT_MODE !== 'fixture') chain = devnetChain();
 } catch (err) {
   console.warn(`Receipts won't be sealed: ${(err as Error).message}`);
 }
@@ -25,6 +28,7 @@ try {
 const { app, bank } = buildApp({
   db: openDb(dataDir + "qedi.db"),
   rail: createRail(),
+  ruleModel: process.env.AGENT_MODE === 'fixture' ? fixtureRuleModel : undefined,
   // MOCK: the simulator's one saved card. Real: the card saved through TBC's page (card linking, not built yet).
   savedCard: tbcMode() === "mock" ? { rec_id: MOCK_SAVED_CARD.recId, masked: MOCK_SAVED_CARD.cardMask } : undefined,
   shops: mcpShopClient,

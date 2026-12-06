@@ -104,6 +104,7 @@ export interface RevokeResult {
 }
 
 export interface SealCheck {
+  receipt?: Signed<Receipt>; public_key?: string; signature_valid?: boolean; binding_valid?: boolean; browser_valid?: boolean;
   ok: boolean;
   merkle_root: string | null; // null until the receipt's batch is sealed
   solana_tx: string | null;
@@ -142,7 +143,7 @@ export interface QediApi {
   revokeKey(keyId: string): Promise<RevokeResult>;
 
   /** POST /agent/chat: streams one turn of the agent, event by event. Resolves when the stream ends. */
-  chat(message: string, onEvent: (event: ChatEvent) => void, signal?: AbortSignal): Promise<void>;
+  chat(message: string, onEvent: (event: ChatEvent) => void, signal?: AbortSignal, requestId?: string): Promise<void>;
   /** POST /agent/chat/reset: the agent forgets the conversation. 409 BUSY while a turn runs. */
   resetChat(): Promise<{ ok: boolean }>;
 

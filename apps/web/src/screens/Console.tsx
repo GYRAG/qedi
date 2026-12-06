@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import type { AuditEvent } from "@qedi/shared";
 import { api, ApiError, type DisputeView, type PaymentView, type Rail, type ShopView } from "../api";
 import { SealCheck } from "../components/Seal";
-import { Button, Chip, Confirm, ErrorText, Loading, Status, useAction, useLoad } from "../components/ui";
+import { Button, Chip, Confirm, ErrorText, Loading, Notice, Status, useAction, useLoad } from "../components/ui";
 import { addEvent, consoleReason, consoleStatus, eventView, refundsOnConfirm, splitDisputes } from "../consoleView";
 import { dateTime, gel, time } from "../format";
 import { consoleText as c, disputeText, shopName, t } from "../strings";
+import { useDemoInfo } from "../components/DemoMode";
+import { demoText } from "../strings";
 
 const railLabel = (rail: Rail) => (rail === "TBC" ? "TBC" : c.simulator);
 const shortId = (id: string) => `…${id.slice(-6)}`;
@@ -281,6 +283,7 @@ function Dispute({ dispute: d, payment: p, onDone }: { dispute: DisputeView; pay
 
 /** An analyst settles a payment whose TBC answer was lost. The bank checks TBC's own record before it accepts. */
 function Reconcile({ payment: p, onDone }: { payment: PaymentView; onDone: () => void }) {
+  const demo = useDemoInfo();
   const [outcome, setOutcome] = useState<"held" | "declined">("held");
   const [payId, setPayId] = useState(p.tbc_pay_id ?? "");
   const action = useAction();
@@ -289,6 +292,7 @@ function Reconcile({ payment: p, onDone }: { payment: PaymentView; onDone: () =>
 
   const submit = () =>
     action.run(async () => {
+      if (!id) throw new Error(demoText.referenceRequired);
       try {
         await api.reconcile(p.id, { outcome, tbc_pay_id: id });
       } catch (err) {
@@ -334,6 +338,18 @@ function Reconcile({ payment: p, onDone }: { payment: PaymentView; onDone: () =>
         />
       </label>
       <p className="q-hint">{c.unknown.payIdHint}</p>
+      {demo?.simulator && <Button tone="quiet" onClick={()=>void action.run(async()=>{
+        const r=await fetch(`/api/demo/payments/${encodeURIComponent(p.id)}/evidence`);
+        if(!r.ok) throw new Error(demoText.referenceRequired);
+        const record=await r.json();
+        if(record.payment_id!==p.id || record.amount_tetri!==p.amount_tetri || record.currency!=='GEL') throw new Error(demoText.referenceRequired);
+        setPayId(record.tbc_pay_id);
+      })}>{demoText.findReference}</Button>}
+      {!id && (
+        <Notice tone="attention" icon="alert">
+          {demoText.referenceRequired}
+        </Notice>
+      )}
       <div>
         <Button tone="action" type="submit" busy={action.busy} disabled={!id}>
           {c.unknown.submit}

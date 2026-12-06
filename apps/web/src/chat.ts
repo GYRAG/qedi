@@ -15,6 +15,7 @@ export type TurnState = "running" | "done" | "failed" | "cut";
 
 export interface ChatTurn {
   id: number;
+  requestId?: string;
   message: string;
   items: ChatItem[];
   state: TurnState;
