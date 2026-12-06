@@ -39,13 +39,15 @@ export function buildApp(deps: BankDeps) {
   const cookie = (token: string, maxAgeS: number) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeS}`;
 
   app.addHook("onRequest", async (req, reply) => {
-    if (!req.url.startsWith("/api/")) return;
+    // Decide on the route Fastify matched, not the raw URL: `/%61pi/rules` and an absolute-form target
+    // (`GET http://host/api/rules`) reach the same handlers as `/api/rules`.
+    const route = req.routeOptions.url;   // undefined for an unknown path, which answers 404
+    if (!route?.startsWith("/api/")) return;
     // A page on another origin can't post to the bank, other localhost ports included (they count as the same site).
     const origin = req.headers.origin;
     if (req.method === "POST" && origin && origin !== URLS.web)
       return reply.code(403).send({ error: { code: "ORIGIN_NOT_ALLOWED", message: "Requests come from the Qedi app only" } });
-    const route = req.routeOptions.url;   // undefined for an unknown path, which answers 404
-    if (route && !OPEN_ROUTES.has(`${req.method} ${route}`) && !sessionOf(req))
+    if (!OPEN_ROUTES.has(`${req.method} ${route}`) && !sessionOf(req))
       return reply.code(401).send({ error: { code: "SIGN_IN_REQUIRED", message: "Sign in first" } });
   });
 
