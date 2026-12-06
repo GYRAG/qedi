@@ -23,11 +23,16 @@ let secret = "", keyId = "";
 let bank: BankTools;
 let bankApp: { close(): Promise<unknown> } | undefined;
 
-// The customer's routes need a signed-in session (prototype sign-in): sign in with the demo button once.
+// The customer's routes need a signed-in session (prototype sign-in): sign in with the demo button once per bank.
+// Sessions live in the bank's database, so startBank() clears the cookie when it starts a fresh one.
 let cookie = "";
 const json = async (path: string, body?: unknown) => {
-  if (!cookie) cookie = (await fetch(`${URLS.bank}/api/session/demo`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }))
-    .headers.get("set-cookie")!.split(";")[0];
+  if (!cookie) {
+    const r = await fetch(`${URLS.bank}/api/session/demo`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const set = r.headers.get("set-cookie");
+    assert.ok(r.ok && set, `demo sign-in failed: HTTP ${r.status}`);
+    cookie = set.split(";")[0];
+  }
   return (await fetch(`${URLS.bank}${path}`, body === undefined ? { headers: { cookie } }
     : { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) })).json();
 };
@@ -47,6 +52,7 @@ async function startBank(shopFilter?: "rules") {
     bankPrivateKey: loadKeys("bank").privateKey, shopPublicKey: id => loadKeys(id).publicKey,
   });
   await app.listen({ host: "127.0.0.1", port: PORTS.bank });
+  cookie = "";
   // After a restart, fetch's pool may still hold a socket to the old server; one throwaway call clears it.
   await fetch(`${URLS.bank}/health`).catch(() => {});
   return app;

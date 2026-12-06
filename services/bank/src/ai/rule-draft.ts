@@ -67,8 +67,8 @@ const CLARIFY_TOOL: ToolDef = {
   input_schema: { type: "object", additionalProperties: false, properties: { question: { type: "string" } }, required: ["question"] },
 };
 
-const ASK_AGAIN = "ვერ გავიგე. დამიწერეთ, რაზე და რამდენის დახარჯვა შეუძლია ასისტენტს, მაგალითად: „სურსათზე თვეში 300 ლარი, ერთ შეკვეთაზე 100“.";
-const NEEDS_BUDGET = "რა თანხამდე შეუძლია ასისტენტს დახარჯვა სულ ან თვეში/კვირაში? მარტო ერთი შეკვეთის ლიმიტი საკმარისი არ არის.";
+const ASK_AGAIN = "ვერ გავიგე. დამიწერე, რაზე და რამდენის დახარჯვა შეუძლია აგენტს, მაგალითად: „სურსათზე თვეში 300 ლარი, ერთ შეკვეთაზე 100“.";
+const NEEDS_BUDGET = "რა თანხამდე შეუძლია აგენტს დახარჯვა სულ ან თვეში/კვირაში? მარტო ერთი შეკვეთის ლიმიტი საკმარისი არ არის.";
 
 export function claudeRuleModel(client?: Anthropic): CallModel {
   const anthropic = client ?? new Anthropic();
@@ -127,7 +127,7 @@ export async function draftRule(text: string, model: CallModel, now = new Date()
   const parsed = Proposal.safeParse(use.input);
   if (!parsed.success) {
     const noBudget = parsed.error.issues.some(i => i.message === "Set a total or a period budget");
-    return { needs_clarification: noBudget ? NEEDS_BUDGET : "წესის ნაწილი ვერ გავარჩიე. დააზუსტეთ თანხები და კატეგორიები." };
+    return { needs_clarification: noBudget ? NEEDS_BUDGET : "წესის ნაწილი ვერ გავარჩიე. დააზუსტე თანხები და კატეგორიები." };
   }
   const rule = buildRule(parsed.data, now, funding);
   return { rule, summary: summarize(rule), rule_hash: hashOf(rule) };
