@@ -4,7 +4,10 @@ import { api, passkeys, type AgentIdentity, type DraftResult } from "../api";
 import { PasskeyButton, PasskeyFallbackNote } from "../components/Passkey";
 import { Button, ErrorText, Icon, Notice, useAction } from "../components/ui";
 import { grantHash } from "../hash";
+import { assertionOf, explainConfirmError } from "../passkey";
 import { t } from "../strings";
+import { createConfirmedRule } from "../rule-confirmation";
+import { RuleLimits } from "../components/PaymentSummary";
 import { summaryParts } from "../view";
 
 type Draft = Extract<DraftResult, { rule: unknown }>;
@@ -75,12 +78,17 @@ export function RuleSetup({
     run(async () => {
       // The passkey confirms the RuleGrant: the rule and the agent it's for (AGENTS.md §5).
       const grant: RuleGrant = { rule: s.draft.rule, agent_id: s.agent.agent_id, agent_public_key: s.agent.public_key };
-      const confirmed = await passkeys.confirm("rule", await grantHash(grant));
-      if (!confirmed) return; // no passkey routes yet: the button turns into a plain confirm
-      // TODO(bank): the bank allows one active key, so the old one is revoked first. Gari is adding
-      // an atomic "replace key" to the bank; switch to it when it lands.
-      if (replaceKeyId) await api.revokeKey(replaceKeyId);
-      const created = await api.createRule({ ...grant, ...confirmed });
+      let created;
+      try {
+        const confirmed = await passkeys.confirm("rule", await grantHash(grant));
+        if (!confirmed) return; // no passkey routes: the button turns into a plain confirm
+        // TODO(bank): the bank allows one active key, so the old one is revoked first (revoking twice is
+        // harmless, so pressing again is safe). Switch to an atomic "replace key" when the bank has one (#9).
+        if (replaceKeyId) await api.revokeKey(replaceKeyId);
+        created = await createConfirmedRule(api, { ...grant, ...assertionOf(confirmed) });
+      } catch (err) {
+        throw explainConfirmError(err, passkeys);
+      }
       // Show the secret as soon as the key exists, before the handoff can fail.
       setStep({ kind: "issued", keyId: created.key_id, secret: created.secret, handoff: "sending" });
       onCreated();
@@ -88,7 +96,7 @@ export function RuleSetup({
     });
 
   return (
-    <div className="setup">
+    <div className="setup" data-step={step.kind}>
       {step.kind === "write" && (
         <>
           <label className="q-field">
@@ -120,8 +128,10 @@ export function RuleSetup({
 
       {step.kind === "check" && (
         <>
+          <div className="setup-review-scroll">
           <h3 className="setup-sub">{t.setup.checkHeading}</h3>
           <p className="q-hint">{t.setup.checkNote}</p>
+          <RuleLimits rule={step.draft.rule} />
           {/* The bank's own summary, word for word: the customer confirms exactly what the checks enforce (AGENTS.md §5). */}
           <ul className="summary-lines">
             {summaryParts(step.draft.summary).map((part) => (
@@ -135,12 +145,16 @@ export function RuleSetup({
             <Icon name="key" size="sm" />
             {t.setup.agent}: <b className="mono">{step.agent.agent_id}</b>
           </p>
+          </div>
+          <div className="setup-review-footer">
+          <p className="grant-consequence">{t.setup.consequence}</p>
           <PasskeyFallbackNote />
           <div className="sheet-actions">
             <Button tone="quiet" onClick={() => setStep({ kind: "write" })}>
               {t.back}
             </Button>
             <PasskeyButton busy={busy} disabled={!step.draft.summary.trim()} onClick={() => confirm(step)} />
+          </div>
           </div>
         </>
       )}
@@ -150,8 +164,7 @@ export function RuleSetup({
           <Notice tone="positive" icon="check">
             {t.setup.issued}
           </Notice>
-          <p className="q-hint">{t.setup.secretOnce}</p>
-          <code className="secret">{step.secret}</code>
+          {step.handoff === "failed" && <><p className="q-hint">{t.setup.secretOnce}</p><code className="secret">{step.secret}</code></>}
           <p className="handoff" data-state={step.handoff} role="status">
             {t.setup.handoff[step.handoff]}
           </p>

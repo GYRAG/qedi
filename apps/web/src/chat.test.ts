@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { takeEvents } from "./api/sse";
-import { applyEvent, decisionOf, endTurn, openDecisions, type ChatTurn } from "./chat";
+import { applyEvent, decisionOf, endTurn, movedOn, openDecisions, type ChatTurn } from "./chat";
 import { reasonLabel } from "./strings";
 import { decisionView } from "./view";
 
@@ -67,4 +67,15 @@ test("the customer's no and the bank's no read differently; reasons are Georgian
   assert.equal(you.tone, "neutral");
   assert.equal(bank.tone, "negative");
   assert.equal(reasonLabel("OVER_PER_ORDER"), "აჭარბებს ერთი შეკვეთის ლიმიტს");
+});
+
+test("a decline stays a decline when the payment was released, not moved on", () => {
+  // The key was revoked between the reservation and sending: the bank declines and the payment is released.
+  assert.equal(movedOn("declined", "released"), false);
+  assert.equal(movedOn("declined", "declined"), false);
+  assert.equal(movedOn("approved", "held"), false);
+  assert.equal(movedOn("approved", "captured"), true);
+  assert.equal(movedOn("unknown", "unknown"), false);
+  assert.equal(movedOn("unknown", "held"), true);
+  assert.equal(movedOn("pending_approval", "held"), true);
 });

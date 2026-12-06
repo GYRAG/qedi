@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
-import { api, ApiError, type PaymentView } from "../api";
-import { applyEvent, endTurn, type ChatItem, type ChatTurn } from "../chat";
-import { Button, ErrorText, Icon, Notice, Status, errorText, useAction, useLoad } from "../components/ui";
+import { api, ApiError, type PaymentView, type RuleView } from "../api";
+import { applyEvent, endTurn, movedOn, type ChatItem, type ChatTurn } from "../chat";
+import { Button, ErrorText, Icon, Notice, errorText, useAction, useLoad } from "../components/ui";
+import { CartBreakdown } from "../components/PaymentSummary";
+import { RepeatOutcome, AnswerText } from "../components/ChatOutcome";
 import { gel } from "../format";
 import { reasonLabel, shopName, t } from "../strings";
 import { decisionView, paymentStatus } from "../view";
@@ -25,15 +27,15 @@ function chatError(err: unknown): string {
   return errorText(err);
 }
 
-async function send(message: string, onDecision: () => void) {
+async function send(message: string, onDecision: () => void, requestId: string = crypto.randomUUID()) {
   const id = nextId++;
   const update = (change: (turn: ChatTurn) => ChatTurn) => setTurns((list) => list.map((turn) => (turn.id === id ? change(turn) : turn)));
-  setTurns((list) => [...list, { id, message, items: [], state: "running" }]);
+  setTurns((list) => [...list, { id, requestId, message, items: [], state: "running" }]);
   try {
     await api.chat(message, (event) => {
       update((turn) => applyEvent(turn, event));
       if (event.type === "decision") onDecision();
-    });
+    }, undefined, requestId);
     update(endTurn);
   } catch (err) {
     // Before the stream started (no key, busy): the turn failed. Midway: it was cut off, and a
@@ -55,7 +57,11 @@ export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => v
   const reset = useAction();
   const running = list.some((turn) => turn.state === "running");
   // Payments, to show each decision's amount and where it stands now (an unknown one may settle later).
-  const { data: payments } = useLoad(() => (list.length ? api.listPayments() : Promise.resolve([])), tick + list.length);
+  const { data } = useLoad(async () => {
+    if (!list.length) return { payments: [], rules: [] };
+    const [payments, rules] = await Promise.all([api.listPayments(), api.listRules().catch(() => [])]);
+    return { payments, rules };
+  }, tick + list.length);
   const end = useRef<HTMLDivElement>(null);
   const shown = list.reduce((n, turn) => n + turn.items.length + 1, 0);
 
@@ -90,23 +96,25 @@ export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => v
     });
 
   return (
-    <div className="narrow chat">
+    <div className="narrow chat" data-empty={list.length === 0}>
       {list.length === 0 ? (
         <div className="chat-intro">
-          <p className="q-hint">{t.chat.intro}</p>
+          <p className="chat-instruction">{t.chat.intro}</p><p className="q-hint">{t.chat.guardrail}</p>
           <button type="button" className="chat-suggestion" onClick={() => setText(t.chat.suggestion)}>
             <Icon name="cart" size="sm" />
-            {t.chat.suggestion}
+            <span><small>{t.chat.exampleLabel}</small><span>{t.chat.suggestion}</span></span>
+            <Icon name="arrow" size="sm" />
           </button>
         </div>
       ) : (
         <ol className="chat-log" aria-live="polite">
           {list.map((turn) => (
-            <Turn key={turn.id} turn={turn} payments={payments ?? []} />
+            <Turn key={turn.id} turn={turn} payments={data?.payments ?? []} rules={data?.rules ?? []} repeated={list.some((earlier) => earlier.id < turn.id && !!turn.requestId && earlier.requestId === turn.requestId)} />
           ))}
         </ol>
       )}
 
+      {!!list.at(-1)?.requestId && !running && <Button tone="quiet" onClick={()=>{const last=list.at(-1)!;void send(last.message,onChange,last.requestId);}}>{t.chat.retrySame}</Button>}
       <div className="chat-compose">
         <label className="q-field">
           <span className="sr-only">{t.chat.label}</span>
@@ -132,12 +140,14 @@ export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => v
         <ErrorText error={reset.error} />
       </div>
       {/* Scrolled to as the transcript grows: past the composer, so it never covers the latest step. */}
-      <div ref={end} />
+      <div ref={end} className="chat-end" />
     </div>
   );
 }
 
-function Turn({ turn, payments }: { turn: ChatTurn; payments: PaymentView[] }) {
+function Turn({ turn, payments, rules, repeated }: { turn: ChatTurn; payments: PaymentView[]; rules: RuleView[]; repeated: boolean }) {
+  const hasPayment = turn.items.some(item => item.kind === "decision" && payments.some(p => p.id === item.decision.payment_id));
+  const historical = turn.items.some(item => item.kind === "decision" && payments.some(p => p.id === item.decision.payment_id && movedOn(item.decision.status, p.state)));
   return (
     <li className="chat-turn">
       <p className="chat-you">
@@ -145,9 +155,12 @@ function Turn({ turn, payments }: { turn: ChatTurn; payments: PaymentView[] }) {
         {turn.message}
       </p>
       <div className="chat-agent">
-        {turn.items.map((item, i) => (
-          <Item key={i} item={item} payments={payments} />
+        {repeated && !hasPayment && <p className="chat-replay" role="status"><Icon name="return" size="sm" />{t.chat.replayed}</p>}
+        {turn.state !== "running" && turn.items.some(item => item.kind === "step") && <details className="q-disclosure chat-trace"><summary>{t.chat.steps}</summary>{turn.items.filter(item => item.kind === "step").map((item, i) => <Item key={i} item={item} payments={payments} />)}</details>}
+        {turn.items.filter(item => (item.kind !== "step" || turn.state === "running") && !(repeated && hasPayment && item.kind === "decision")).map((item, i) => (
+          (repeated || historical) && item.kind === "answer" ? <details key={i} className="q-disclosure"><summary>{t.chat.savedAnswer}</summary><Item item={item} payments={payments} /></details> : <Item key={i} item={item} payments={payments} />
         ))}
+        {repeated && turn.state === "done" && <RepeatOutcome turn={turn} payments={payments} rules={rules} />}
         {turn.state === "running" && (
           <p className="chat-working" role="status">
             {t.chat.working}
@@ -171,7 +184,7 @@ function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
       return (
         <p className="chat-answer">
           <span className="sr-only">{t.chat.agent}: </span>
-          {item.text}
+          <AnswerText text={item.text} />
         </p>
       );
     case "error":
@@ -184,18 +197,20 @@ function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
       const d = item.decision;
       const view = decisionView(d);
       const payment = payments.find((p) => p.id === d.payment_id);
-      const now = payment && payment.state !== stateOf(d.status) ? paymentStatus(payment) : undefined;
+      const now = payment && movedOn(d.status, payment.state) ? paymentStatus(payment) : undefined;
+      const shown = payment ? paymentStatus(payment) : view;
       return (
-        <section className="chat-decision" data-tone={view.tone}>
+        <section className="chat-decision" data-tone={shown.tone} data-state={payment?.state}>
           <header>
             <span className="chat-decision-icon">
-              <Icon name={view.icon} />
+              <Icon name={shown.icon} />
             </span>
-            <b>{view.label}</b>
+            <b>{shown.label}</b>
             {payment && <span className="chat-amount">{gel(payment.amount_tetri)}</span>}
           </header>
           {payment?.shop_id && <p className="chat-shop">{shopName(payment.shop_id)}</p>}
-          {view.note && <p>{view.note}</p>}
+          {payment?.cart && <CartBreakdown cart={payment.cart} />}
+          {shown.note && <p>{shown.note}</p>}
           {d.reasons.length > 0 && (
             <ul className="chat-reasons" aria-label={t.chat.why}>
               {d.reasons.map((r) => (
@@ -205,7 +220,7 @@ function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
           )}
           {now && (
             <p className="chat-now">
-              {t.chat.now}: <Status status={now} />
+              {t.chat.originalDecision}: {view.label}
             </p>
           )}
           <p className="chat-links">
@@ -219,7 +234,3 @@ function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
     }
   }
 }
-
-/** The payment state a decision implies when it's made, to tell when the payment has moved on since. */
-const stateOf = (status: "approved" | "pending_approval" | "declined" | "unknown") =>
-  status === "approved" ? "held" : status;

@@ -21,6 +21,7 @@ async function json(url: string, body?: unknown) {
 assert.equal((await json(urls.bank + '/api/payments')).length, 0, 'Use a fresh bank');
 assert.equal((await json(urls.tbc_mock + '/admin/stats')).execution, 0, 'Use a fresh simulator');
 // MOCK: fixture customer/card/key setup; never real card linking or customer consent.
+await json(urls.bank + '/api/cards/save', {});
 const agent = loadKeys('agent_demo');
 const grant = await json(urls.bank + '/api/rules', { rule: { customer_id: 'cus_demo',
   funding: { kind: 'tbc_saved_card', rec_id: MOCK_SAVED_CARD.recId, masked: MOCK_SAVED_CARD.cardMask },
