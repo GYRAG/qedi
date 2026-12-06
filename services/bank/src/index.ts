@@ -1,5 +1,6 @@
 import { fixtureRuleModel } from './ai/fixture-rule';
 import { claudeFilterModel, type FilterModel } from "./ai/shop-filter";
+import { claudeDisputeModel, explainDispute, type DisputeModel } from "./ai/dispute-agent";
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { devnetChain } from "@qedi/seal/devnet";
@@ -35,6 +36,10 @@ const shopFilter = filterSetting === "off" || filterSetting === "rules" ? filter
   : process.env.AGENT_MODE === "fixture" ? "rules"
   : (args => (filterModel ??= claudeFilterModel())(args)) satisfies FilterModel;
 
+// The dispute agent (Claude at effort high) writes the reasoning; recommend() still picks the outcome. Its client is made on
+// the first complaint. The offline rehearsal keeps the table's reasoning.
+let disputeModel: DisputeModel | undefined;
+
 const { app, bank } = buildApp({
   db: openDb(dataDir + "qedi.db"),
   rail: createRail(),
@@ -46,7 +51,8 @@ const { app, bank } = buildApp({
   shopPublicKey: shop_id => loadKeys(shop_id).publicKey,
   chain,
   shopFilter,
-  // The dispute agent plugs in here once #40 lands: explainDispute: (c, reads) => explainDispute(c, reads, claudeDisputeModel()).
+  explainDispute: process.env.AGENT_MODE === "fixture" ? undefined
+    : (c, reads) => explainDispute(c, reads, disputeModel ??= claudeDisputeModel()),
 });
 if (chain) setInterval(() => bank.sealNow().catch(err => console.error(`Seal failed, retrying with the next batch: ${(err as Error).message}`)), SEAL_EVERY_MS);
 await app.listen({ host: "127.0.0.1", port: PORTS.bank });
