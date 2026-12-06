@@ -35,7 +35,8 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
   const card = cards?.[0];
   // Without the cards route, setting up a rule is still offered; the bank says what it can't do yet.
   const canSetUp = !!card || cards === null;
-  const current = rules[0];
+  // The rule with the active key, as the bank returns it; else the newest (the bank lists newest first).
+  const current = rules.find((r) => r.key?.status === "active") ?? rules[0];
   const key = current?.key;
   const keyActive = key?.status === "active";
   const unresolved = payments.filter(p => ["unknown", "submitting", "reserved"].includes(p.state));
@@ -365,7 +366,7 @@ function BudgetHero({ view, budget }: { view: RuleView; budget?: BudgetView }) {
             </p>
             {view.rule.per_order_max_tetri !== undefined && (
               <p className="period per-order">
-                {t.budget.perOrder} <b>{gel(view.rule.per_order_max_tetri)}-მდე</b>
+                {t.budget.perOrder} <b>{gel(view.rule.per_order_max_tetri)}</b>
               </p>
             )}
           </>

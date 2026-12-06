@@ -9,7 +9,7 @@ export function DemoControls({ info, selected, busy = false, error, onSelect }: 
   info: DemoInfo; selected?: Outcome; busy?: boolean; error?: string; onSelect: (outcome: Outcome) => void;
 }) {
   return <aside className="demo-mode" aria-label={d.simulator}>
-    <div className="demo-label"><span className="demo-dot" aria-hidden="true" /><b>{d.simulator}</b><span>{d.noMoney}</span></div>
+    <div className="demo-label"><span className="demo-dot" aria-hidden="true" /><b>{d.simulator} · {d.sharedProfile}</b><span>{d.noMoney} {d.sharedNote}</span></div>
     <details className="demo-settings">
       <summary>{d.controls}<span className="disclosure-plus" aria-hidden="true">+</span></summary>
       <div className="demo-settings-body">

@@ -127,6 +127,7 @@
   .customer-app .today { display: none; }
   .demo-mode { margin-top: 10px; gap: 0 6px; padding-bottom: 9px; font-size: 10px; }
   .demo-label { padding-right: 145px; gap: 3px 6px; align-content: center; line-height: 1.5; }
+  .demo-label b { flex: 1 1 0; min-width: 0; } /* wraps beside the dot instead of leaving it alone on a line */
   .demo-label > span:last-child { flex-basis: 100%; padding-left: 13px; font-size: 9px; }
   .demo-settings summary { min-height: 40px; gap: 6px; font-size: 10px; }
   .demo-settings-body { padding: 14px; font-size: 12px; }
