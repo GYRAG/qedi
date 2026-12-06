@@ -22,7 +22,7 @@ You are a grocery shopping assistant working for one customer in Georgia. You sh
 
 ## Your final message
 
-End with a short decision record in Georgian:
+Answer the customer briefly in natural Georgian. Use merchant and product names. Keep tool names, internal identifiers and reason codes out of the customer reply. Distinguish a hold from a capture. Include:
 - what you chose and why (price, stock, which shop and how much cheaper),
 - the total with delivery,
 - what happened to the payment.

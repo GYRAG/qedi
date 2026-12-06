@@ -178,7 +178,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
               <div className="key-row">
                 <Glyph icon="key" shape="pebble" color={keyActive ? "var(--q-lime)" : "var(--q-neutral-bg)"} />
                 <span>
-                  <b className="mono">{key.agent_id}</b>
+                  <b>{key.agent_id === "agent_demo" ? t.shoppingAgent : key.agent_id}</b>
                   <small>
                     {keyActive || !key.revoked_at ? t.key.issued(date(current.rule.created_at), methodOf(current.rule.id)) : t.key.revokedAt(date(key.revoked_at))}
                   </small>
@@ -273,7 +273,7 @@ export function RulesScreen({ tick, onChange }: { tick: number; onChange: () => 
         <Dialog title={t.key.revokeTitle} className="danger-sheet" onClose={() => setRevokeOpen(false)}>
           {(close) => (
             <>
-              <p className="q-hint mono">{key.agent_id}</p>
+              <p className="q-hint">{key.agent_id === "agent_demo" ? t.shoppingAgent : key.agent_id}</p>
               <ul className="consequences">
                 <li data-tone="negative">
                   <Icon name="stop" />
