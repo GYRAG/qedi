@@ -410,25 +410,28 @@ export function createBank(deps: BankDeps) {
 
   // Step 2: write "submitting" (re-checking the key), call the rail outside any transaction, record the outcome.
   async function submit(paymentId: string): Promise<PaymentRow> {
-    let sending: PaymentRow;
+    let sending: PaymentRow | undefined;
     try {
       sending = inTx(() => {
         const p = getPayment(paymentId);
         if (!p) throw new BankError(404, "NOT_FOUND", "Unknown payment");
-        if (p.state !== "reserved") return p;
+        if (p.state !== "reserved") return undefined;
         const key = getKey(p.key_id)!;
         if (key.status !== "active") return transition(p, "released", { reasons: ["KEY_REVOKED"] });
         if (!(Date.parse(ruleOf(key).rule.expires_at) > now().getTime())) return transition(p, "released", { reasons: ["KEY_EXPIRED"] });
+        const cart: Cart = JSON.parse(p.cart_json!);
+        if (!(Date.parse(cart.expires_at) > now().getTime())) return transition(p, "released", { reasons: ["CART_EXPIRED"] });
         return transition(p, "submitting");
       });
     } catch (err) {
       if (err instanceof BankError) throw err;
       // Nothing was sent yet, so the reservation can go.
-      sending = inTx(() => {
+      return inTx(() => {
         const p = getPayment(paymentId)!;
         return p.state === "reserved" ? transition(p, "released", { reasons: ["INTERNAL"] }) : p;
       });
     }
+    if (!sending) return getPayment(paymentId)!;
     if (sending.state !== "submitting") return sending;
 
     const { rule } = ruleOf(getKey(sending.key_id)!);
@@ -698,8 +701,8 @@ export function createBank(deps: BankDeps) {
       throw new BankError(502, "RAIL_UNAVAILABLE", "Couldn't read that payment at TBC. Nothing changed; try again");
     }
     if (!record) throw new BankError(409, "RECORD_MISMATCH", "TBC has no payment with that id");
-    // TBC may not echo our id. Then the analyst's word links the record, and amount, currency and status still have to match.
-    const verdict = judgeHold({ ...record, payment_id: record.payment_id ?? p.id }, { payment_id: p.id, amount_tetri: p.amount_tetri });
+    if (record.tbc_pay_id !== tbc_pay_id) throw new BankError(409, "RECORD_MISMATCH", "Provider returned a different payment");
+    const verdict = judgeHold(record, { payment_id: p.id, amount_tetri: p.amount_tetri });
     if (verdict.outcome !== outcome) {
       throw new BankError(409, "RECORD_MISMATCH", `TBC's record doesn't show ${outcome}: ${verdict.outcome === "open" ? verdict.reason : verdict.outcome}`);
     }
