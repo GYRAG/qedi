@@ -123,7 +123,7 @@ Ports and service URLs are constants in `packages/shared`, not env vars. The web
 ### Conventions
 
 - **Money:** integers in tetri, named `*_tetri` (1₾ = 100 tetri). Never floats. Convert to TBC's format only inside the TBC adapter. USDC in base units (6 decimals), named `*_usdc_units`.
-- **Ids:** `newId(prefix)` → `<prefix>_<uuid>`. Prefixes: `rule`, `key`, `agent`, `cart`, `pay`, `appr`, `rcpt`, `disp`, `evt`. Fixed ids: shops `shop_a`, `shop_b`, `shop_c`; demo agent `agent_demo`; the one demo customer `cus_demo` (no login screens; the optional TBC ID test sign-in in PLAN.md §6 maps to it), whose delivery address is `addr_demo_home`.
+- **Ids:** `newId(prefix)` → `<prefix>_<uuid>`. Prefixes: `rule`, `key`, `agent`, `cart`, `pay`, `appr`, `rcpt`, `disp`, `evt`. Fixed ids: shops `shop_a`, `shop_b`, `shop_c`; demo agent `agent_demo`; the one demo customer `cus_demo` (signs in with a labelled demo button or a passkey; the optional TBC ID test sign-in in PLAN.md §6 maps to it), whose delivery address is `addr_demo_home`.
 - **TBC ids:** every execute sends our `pay_…` id as `merchantPaymentId`. We store TBC's `payId` once we have it.
 - **Time:** ISO 8601 UTC strings. Budget periods are calendar weeks (from Monday) or months in Tbilisi time.
 - **Hashing:** everything hashed or signed goes through `canonical(value)` (keys sorted recursively, no whitespace, `undefined` dropped). Hash = `sha256Hex(canonical(value))`.
@@ -340,8 +340,14 @@ Demo buttons: `POST /admin/orders/:payment_id/deliver`, `/fail` or `/wrong-item`
 | `POST /api/shops/:id/unflag` | none | `{ ok }`: an analyst clears a false flag |
 | `GET /api/receipts/:id/verify` | none | `{ ok, merkle_root, solana_tx, seal: "pending" or "finalized" }` |
 | `GET /api/events` | none | Server-sent events stream of `AuditEvent` (console feed) |
-| `POST /api/webauthn/register/options`, `POST /api/webauthn/register/verify` | WebAuthn | passkey registration |
+| `POST /api/webauthn/register/options`, `POST /api/webauthn/register/verify` | WebAuthn | passkey registration: needs a sign-in in the last 5 minutes, and a passkey sign-in once the customer has a passkey |
 | `POST /api/webauthn/sign/options` | `{ purpose, hash }` | WebAuthn options carrying the challenge format above |
+| `GET /api/session` | none | `{ signed_in: false }` or `{ signed_in: true, customer_id, method: "demo" or "passkey", fresh_until, passkeys }` |
+| `POST /api/session/demo` | none | the session, as above: signs in `cus_demo` (MOCK: stands in for the bank's sign-in) |
+| `POST /api/webauthn/login/options`, `POST /api/webauthn/login/verify` | WebAuthn | the session, as above: signs in the customer the passkey belongs to |
+| `POST /api/session/signout` | none | `{ ok }` |
+
+**Sessions.** A sign-in sets an HttpOnly, SameSite=Strict cookie holding a random token; the bank stores only its SHA-256, and a session lasts 12 hours. Every `/api/*` route needs a session and answers 401 `SIGN_IN_REQUIRED` without one, except signing in and out, the console's routes (it has no sign-in yet) and the simulator's demo controls. A POST whose `Origin` isn't `http://localhost:5173` gets 403 `ORIGIN_NOT_ALLOWED`.
 
 `assertion` is the WebAuthn authentication response to that challenge. The bank checks origin `http://localhost:5173`, RP ID `localhost` and the user-verified flag, and stores the assertion with the summary it showed.
 
