@@ -28,6 +28,8 @@ export function PaymentDetail({
   const shop = shopName(p.shop_id ?? cart?.shop_id ?? "");
   const receipts = [...p.receipts].sort((a, b) => a.payload.seq - b.payload.seq);
   const last = receipts.at(-1)?.payload;
+  // The shop's latest word on delivery (simulated in the demo).
+  const delivery = p.deliveries?.at(-1)?.payload;
   const [verified, setVerified] = useState<{ receiptId: string; result: SealCheck }>();
   const seal = receiptCheckFor(last?.id, verified);
   const [reportOpen, setReportOpen] = useState(false);
@@ -127,6 +129,12 @@ export function PaymentDetail({
 
             </div>
 
+            {delivery && (
+              <p className="payment-delivery">
+                {t.history.delivery[delivery.kind]} · <span className="q-hint">{dateTime(delivery.at)} · {t.history.deliveryDemo}</span>
+              </p>
+            )}
+
             {checked && (p.state === "unknown" || p.state === "submitting") && (
               <p className="q-hint" role="status">
                 {t.history.stillUnknown}
@@ -161,11 +169,21 @@ export function PaymentDetail({
                 <p>
                   <strong>{disputeText.outcome[p.dispute.outcome]}</strong>
                 </p>
-                <p>{p.dispute.reasoning}</p>
-                <p className="q-hint">
-                  {t.history.evidence}: <span className="mono">{p.dispute.evidence.join(", ")}</span>
-                </p>
-                <p className="q-hint">{t.history.deliverySimulated}</p>
+                <p>{disputeText.forCustomer[p.dispute.outcome]}</p>
+                {p.dispute.status === "recommended" && p.dispute.outcome !== "customer_purchase" && (
+                  <p className="q-hint">{disputeText.pending}</p>
+                )}
+                <details className="q-disclosure">
+                  <summary>{disputeText.details}</summary>
+                  <p>{p.dispute.reasoning}</p>
+                  <p className="q-hint">{t.history.evidence}:</p>
+                  <ul className="mono dispute-evidence">
+                    {p.dispute.evidence.map((e) => (
+                      <li key={e}>{e}</li>
+                    ))}
+                  </ul>
+                  <p className="q-hint">{t.history.deliverySimulated}</p>
+                </details>
               </div>
             )}
 

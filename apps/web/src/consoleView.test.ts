@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AuditEvent } from "@qedi/shared";
 import { withDisputes, type DisputeView, type PaymentView } from "./api/types";
-import { addEvent, consoleStatus, eventView, refundsOnConfirm, splitDisputes } from "./consoleView";
+import { addEvent, consoleStatus, eventView, flagReasonText, refundsOnConfirm, splitDisputes } from "./consoleView";
 
 const ev = (id: string, at: string, kind: AuditEvent["kind"], subject_id: string, extra: Partial<AuditEvent> = {}): AuditEvent => ({
   id, at, kind, subject_id, ...extra,
@@ -101,4 +101,13 @@ test("the console speaks about the customer, not to them", () => {
   const no = consoleStatus({ state: "declined", reasons: ["CUSTOMER_DECLINED"], amount_tetri: 100 });
   assert.equal(no.label, "მომხმარებელმა უარი თქვა");
   assert.deepEqual(eventView(ev("e", "t", "payment.decided", "p", { reasons: ["SHOP_NOT_ALLOWED"], data: { state: "declined" } })).reasons, ["მაღაზია წესში არ არის"]);
+});
+
+test("the shop-data filter's reason reads in Georgian, and anything unexpected shows as the bank wrote it", () => {
+  assert.equal(
+    flagReasonText("rules: instruction_to_agent in shop_c (cheese_imeruli_1kg, coffee_250g)"),
+    "აგენტისთვის მიცემული ინსტრუქცია · cheese_imeruli_1kg, coffee_250g · კოდის წესები",
+  );
+  assert.equal(flagReasonText("model: fake_authorization in shop_b (milk)"), "ყალბი ნებართვა · milk · Claude");
+  assert.equal(flagReasonText("an analyst's note"), "an analyst's note");
 });

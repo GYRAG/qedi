@@ -240,6 +240,25 @@ export const t = {
     openPayment: "გადახდის ნახვა",
     openApprovals: "დადასტურებაზე გადასვლა",
     basketItems: (n: number) => `კალათის შიგთავსი · ${n} ნივთი`,
+    task: {
+      add: "ლიმიტი ამ დავალებაზე",
+      heading: "ლიმიტი ამ დავალებაზე",
+      note: "აგენტი ამ დავალებაზე მეტს ვერ დახარჯავს. ლიმიტი მხოლოდ ავიწროებს შენს წესს, ამიტომ passkey არ სჭირდება.",
+      amount: "თანხა, ₾",
+      amountPlaceholder: "მაგ. 60",
+      hours: "ვადა",
+      hour: (n: number) => (n === 1 ? "1 საათი" : `${n} საათი`),
+      categories: "მხოლოდ ეს კატეგორიები (არასავალდებულო)",
+      set: "დაწესება",
+      cancel: "გაუქმება",
+      change: "შეცვლა",
+      replaces: "ახალი ლიმიტი ძველს ჩაანაცვლებს და ნულიდან დაიწყებს თვლას.",
+      active: (left: string, max: string) => `ამ დავალებაზე დარჩა ${left}, ${max}-დან`,
+      until: (time: string) => `მოქმედებს ${time}-მდე`,
+      only: (names: string) => `მხოლოდ: ${names}`,
+      badAmount: "ჩაწერე თანხა ლარებში, მაგალითად 60 ან 42.50.",
+      noKey: "აქტიური გასაღები არ არის. ჯერ შექმენი წესი „წესების“ გვერდზე.",
+    },
   },
 
   // The agent's offers side by side, against the limit the bank checks. Numbers come from the bank's carts and
@@ -354,6 +373,13 @@ export const t = {
     dispute: "საჩივარი",
     evidence: "მტკიცებულება",
     deliverySimulated: "მიწოდების მონაცემები სადემონსტრაციოა.",
+    // The shop's last delivery event on this payment. Simulated in the demo, and labelled so.
+    delivery: {
+      delivered: "მაღაზიამ შეგვატყობინა: შეკვეთა მიტანილია",
+      failed: "მაღაზიამ შეგვატყობინა: შეკვეთა ვერ მოიტანა",
+      wrong_item: "მაღაზიამ შეგვატყობინა: სხვა ნივთი გამოიგზავნა",
+    },
+    deliveryDemo: "სიმულაცია",
   },
 } as const;
 
@@ -423,6 +449,9 @@ export const declinedText = {
 export const disputeText: {
   outcome: Record<DisputeDecision["outcome"], string>;
   status: Record<DisputeDecision["status"], string>;
+  forCustomer: Record<DisputeDecision["outcome"], string>;
+  pending: string;
+  details: string;
 } = {
   outcome: {
     customer_purchase: "შესყიდვა ძალაშია",
@@ -435,6 +464,15 @@ export const disputeText: {
     confirmed: "დადასტურებულია",
     rejected: "უარყოფილია",
   },
+  // The customer's own explanation of each outcome. The bank's reasoning is for the analyst; it opens on request.
+  forCustomer: {
+    customer_purchase: "ჩანაწერებით შესყიდვა შენი წესის ფარგლებში იყო და მაღაზიამ მიწოდება დაადასტურა, ამიტომ თანხა არ ბრუნდება.",
+    shop_refunds: "მაღაზიამ შეკვეთა ვერ მოიტანა ან სხვა ნივთი გამოგზავნა, ამიტომ თანხას მაღაზია აბრუნებს.",
+    operator_error: "გადახდა შენს წესს სცდებოდა და შენი დასტური არ ჰქონდა. ეს ჩვენი შემოწმების შეცდომაა, ამიტომ თანხას Qedi აბრუნებს.",
+    human_review: "ჩანაწერები საკმარისი ან თანმიმდევრული არ არის, ამიტომ საქმეს ადამიანი განიხილავს.",
+  },
+  pending: "თანხა მხოლოდ ანალიტიკოსის დადასტურების შემდეგ მოძრაობს.",
+  details: "ბანკის დასაბუთება და მტკიცებულება",
 };
 
 /** The bank console (/console), for the bank's analysts. */
@@ -489,6 +527,15 @@ export const consoleText = {
     note: "მონიშნულ მაღაზიაში გადახდა ყოველთვის უარყოფილია. მონიშვნა მოხსენი მხოლოდ მაშინ, თუ ის მცდარია.",
     unflag: "მონიშვნის მოხსნა",
     confirm: "მოხსნის შემდეგ აგენტი ამ მაღაზიაში ისევ შეძლებს ყიდვას.",
+    // What the shop-data filter found (services/bank/src/ai/shop-filter.ts), and which layer found it.
+    kinds: {
+      instruction_to_agent: "აგენტისთვის მიცემული ინსტრუქცია",
+      fake_authorization: "ყალბი ნებართვა",
+      pressure_to_pay: "გადახდისკენ ზეწოლა",
+      data_request: "მონაცემების მოთხოვნა",
+      other: "საეჭვო ტექსტი",
+    },
+    by: { rules: "კოდის წესები", model: "Claude" },
   },
   disputes: {
     heading: "დავები ანალიტიკოსის პასუხს ელიან",

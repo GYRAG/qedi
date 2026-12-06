@@ -6,6 +6,7 @@ import { CartBreakdown } from "../components/PaymentSummary";
 import { RepeatOutcome, AnswerText } from "../components/ChatOutcome";
 import { OfferComparison } from "../components/Offers";
 import { comparisonOf } from "../offers";
+import { TaskCap } from "../components/TaskCap";
 import { gel } from "../format";
 import { reasonLabel, shopName, t } from "../strings";
 import { decisionView, itemCount, paymentStatus } from "../view";
@@ -59,11 +60,12 @@ export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => v
   const reset = useAction();
   const running = list.some((turn) => turn.state === "running");
   // Payments, to show each decision's amount and where it stands now (an unknown one may settle later).
+  // Rules always, for the task cap above the message box.
   const { data } = useLoad(async () => {
-    if (!list.length) return { payments: [], rules: [] };
-    const [payments, rules] = await Promise.all([api.listPayments(), api.listRules().catch(() => [])]);
+    const [payments, rules] = await Promise.all([list.length ? api.listPayments() : Promise.resolve([]), api.listRules().catch(() => [])]);
     return { payments, rules };
   }, tick + list.length);
+  const activeRule = data?.rules.find((r) => r.key?.status === "active");
   const end = useRef<HTMLDivElement>(null);
   const shown = list.reduce((n, turn) => n + turn.items.length + 1, 0);
 
@@ -118,6 +120,7 @@ export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => v
 
       {!!list.at(-1)?.requestId && !running && <Button tone="quiet" onClick={()=>{const last=list.at(-1)!;void send(last.message,onChange,last.requestId);}}>{t.chat.retrySame}</Button>}
       <div className="chat-compose">
+        <TaskCap rule={activeRule} onChange={onChange} />
         <label className="q-field">
           <span className="sr-only">{t.chat.label}</span>
           <textarea
@@ -223,7 +226,8 @@ function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
               <CartBreakdown cart={payment.cart} />
             </details>
           )}
-          {shown.note && <p>{shown.note}</p>}
+          {/* A declined payment's note is its first reason, which the list below already names. */}
+          {shown.note && !d.reasons.some((r) => reasonLabel(r) === shown.note) && <p>{shown.note}</p>}
           {d.reasons.length > 0 && (
             <ul className="chat-reasons" aria-label={t.chat.why}>
               {d.reasons.map((r) => (

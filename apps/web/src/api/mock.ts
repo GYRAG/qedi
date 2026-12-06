@@ -5,7 +5,7 @@
 
 import { formatGel, type AuditEvent, type Cart, type CartItem, type Decision, type DisputeDecision, type PaymentState, type ReasonCode, type Receipt, type Rule, type Signed } from "@qedi/shared";
 import { categoryName } from "../strings";
-import { ApiError, type ApprovalView, type ChatEvent, type DisputeView, type PaymentView, type QediApi, type RuleView, type SavedCard } from "./types";
+import { ApiError, type ApprovalView, type ChatEvent, type DisputeView, type PaymentView, type QediApi, type RuleView, type SavedCard, type TaskInput } from "./types";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -270,7 +270,19 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
   const spent = (p: PaymentView): number =>
     p.state === "captured" ? p.amount_tetri : p.state === "refunded" ? p.amount_tetri - (p.refunded_tetri ?? 0) : 0;
 
+  // MOCK: the customer's cap for one task. Real: POST /api/tasks; the bank counts what the key spent since it was set.
+  let task: (TaskInput & { key_id: string; set_at: string }) | null = null;
+  const taskNow = (): RuleView["task"] => {
+    if (!task || task.key_id !== rule?.key?.id || Date.parse(task.expires_at) <= now().getTime()) return undefined;
+    const since = task.set_at;
+    const used = payments.filter((p) => p.created_at > since).reduce((sum, p) => sum + held(p) + spent(p), 0);
+    const { key_id: _key, set_at: _at, ...shown } = task;
+    return { ...shown, remaining_tetri: Math.max(0, task.max_tetri - used) };
+  };
+
   const withRemaining = (r: RuleView): RuleView => {
+    const current = r.key?.status === "active" ? taskNow() : undefined;
+    if (current) r = { ...r, task: current };
     const counted = payments.filter((p) => p.created_at >= r.rule.created_at);
     const usage = {
       held_tetri: counted.reduce((sum, p) => sum + held(p), 0),
@@ -373,23 +385,37 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     const over = limit !== undefined && asked > limit;
     const lost = /drop/i.test(message);
     const items = over ? bigBasket : weekBasket;
+    const cap = taskNow();
 
     await say({ type: "step", text: "ვამოწმებ ჩემს ლიმიტებს" });
-    await say({ type: "step", text: "ლიმიტები მიღებულია" });
+    await say({ type: "step", text: cap ? `ლიმიტები მიღებულია. ამ დავალებაზე დარჩა ${formatGel(cap.remaining_tetri)}` : "ლიმიტები მიღებულია" });
     for (const query of ["პური", "რძე", "ბოსტნეული"]) await say({ type: "step", text: `ვეძებ: „${query}“` });
     await say({ type: "step", text: `ვქმნი კალათას მაღაზიაში shop_a (${items.length} პოზიცია)` });
-    const p = payment("shop_a", items, over ? 800 : 400, over ? "pending_approval" : lost ? "unknown" : "held", now().getTime() - t0);
+    // Like the bank's checks: the cap and its categories are flexible reasons, so the rule's over_limit decides.
+    const total = items.reduce((sum, [, , qty, price]) => sum + qty * price, 0) + (over ? 800 : 400);
+    const reasons: ReasonCode[] = [
+      ...(over ? (["OVER_PER_ORDER"] as const) : []),
+      ...(cap?.categories && items.some(([, category]) => !cap.categories!.includes(category)) ? (["CATEGORY_NOT_ALLOWED"] as const) : []),
+      ...(cap && total > cap.remaining_tetri ? (["OVER_TASK_BUDGET"] as const) : []),
+    ];
+    const ask = reasons.length > 0 && rule?.rule.over_limit === "ask";
+    const refused = reasons.length > 0 && !ask;
+    const p = payment("shop_a", items, over ? 800 : 400, ask ? "pending_approval" : refused ? "declined" : lost ? "unknown" : "held", now().getTime() - t0);
     p.updated_at = p.created_at;
     await say({ type: "step", text: `კალათა მზადაა: ${formatGel(p.amount_tetri)} (მიწოდება ${formatGel(p.cart!.fees_tetri)})` });
     await say({ type: "step", text: "ვთხოვ ბანკს გადახდას" });
 
     payments.push(p);
     let decision: Decision;
-    if (over) {
-      const approval = approvalFor(p);
+    if (ask) {
+      const approval = { ...approvalFor(p), reasons };
       approvals = [...approvals, approval];
       p.receipts = [receipt(p, "pending_approval", p.created_at)];
-      decision = { payment_id: p.id, status: "pending_approval", reasons: ["OVER_PER_ORDER"], approval_id: approval.id };
+      decision = { payment_id: p.id, status: "pending_approval", reasons, approval_id: approval.id };
+    } else if (refused) {
+      p.reasons = reasons;
+      p.receipts = [receipt(p, "declined", p.created_at)];
+      decision = { payment_id: p.id, status: "declined", reasons };
     } else {
       const states: PaymentState[] = lost ? ["reserved", "submitting", "unknown"] : ["reserved", "submitting", "held"];
       p.receipts = states.map((s) => receipt(p, s, p.created_at));
@@ -398,8 +424,8 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     await say({ type: "decision", text: "ბანკის პასუხი", data: decision });
     await say({
       type: "done",
-      text: over
-        ? `კალათა ${formatGel(p.amount_tetri)} ღირს, ეს ერთი შეკვეთის ლიმიტზე მეტია. ბანკმა შენი დადასტურება მოითხოვა.`
+      text: ask || refused
+        ? `კალათა ${formatGel(p.amount_tetri)} ღირს, ეს შენს ლიმიტს აჭარბებს. ${ask ? "ბანკმა შენი დადასტურება მოითხოვა." : "ბანკმა გადახდა უარყო."}`
         : lost
           ? "ბანკის პასუხი ვერ მივიღე. ხელახლა არ ვიხდი: ბანკი შედეგს ამოწმებს."
           : `კვირის საყიდლები შევუკვეთე მაღაზია A-ში, ${formatGel(p.amount_tetri)}. თანხა ბარათზე დაიბლოკა და მიწოდების შემდეგ ჩამოიჭრება.`,
@@ -462,6 +488,15 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     revokeKey() {
       revoke();
       return reply({ ok: true, held_payment_ids: payments.filter((p) => p.state === "held").map((p) => p.id) });
+    },
+
+    setTask(body) {
+      const key = rule?.key;
+      if (key?.status !== "active") return Promise.reject(new ApiError("NO_ACTIVE_KEY", "There's no active agent key to set a task for"));
+      if (!(Date.parse(body.expires_at) > now().getTime())) return Promise.reject(new ApiError("INVALID_REQUEST", "expires_at must be in the future"));
+      task = { ...body, key_id: key.id, set_at: nowIso() };
+      audit("task.set", key.id, task.set_at, [], { ...body });
+      return reply({ ok: true });
     },
 
     async chat(message, onEvent, signal) {
