@@ -31,7 +31,7 @@ npm run keys
 npm run demo -- --fixture --demo-confirmation
 ```
 
-Before #45 merges, add `--branch aleksandre/qedi-mvp` to the clone command. Open the printed `urls.web`. The launcher uses free ports, a fresh SQLite database, normal service entry points and the HTTP simulator. It refuses an existing database. Use another fresh clone for a repeat rehearsal.
+Open the printed `urls.web`. The launcher uses free ports, a fresh SQLite database, normal service entry points and the HTTP simulator. It refuses an existing database. Use another fresh clone for a repeat rehearsal.
 
 1. Click **ანგარიშის მიბმა**. This establishes simulated funding only, not spending permission. Account wording is a presentation change; the saved-card payment contract is unchanged.
 2. Create this rule: `სურსათზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, გადაჭარბებაზე უარი.` Review the summary and confirm with the labeled demo button. The first click detects the fallback; the next confirms.
@@ -51,6 +51,14 @@ npm run demo -- --demo-confirmation --env-file C:\private\.env
 Only the server reads `ANTHROPIC_API_KEY`. Missing credentials stop startup clearly. Payments and delivery remain simulated.
 
 The optional **49 GEL Qedi Tech** rehearsal needs Toka's separately versioned storefront. Its pinned source and exact extra checkout command are in [STOREFRONT.md](./integration/STOREFRONT.md). The normal three-shop weekly demo above is self-contained. Its catalog is not the Qedi Tech catalog.
+
+## Simulator controls and optional services
+
+The bank's `TBC_MODE=mock` adapter uses the local HTTP simulator. In the customer app, **დემოს პარამეტრები** changes the next provider response. With `drop`, the simulator records the hold and loses the response. A callback prompts the bank to fetch the payment details. With `drop_no_callback`, an analyst must supply the provider reference before the bank can reconcile. Until then the reservation stays in place. See the [rail guide](../services/bank/src/rails/README.md) for the HTTP controls and full list of outcomes.
+
+In fixed-port development, `QEDI_SHOP_FILTER=on` runs code rules followed by Claude. Use `rules` for a code-only comparison or `off` for the filter-off demonstration. Fixture mode uses code rules by default. Bank authorization checks run in all three settings.
+
+To exercise devnet seals, use normal development startup with a funded devnet sealer, live agent mode and demo confirmation disabled. The bank attempts a seal every 30 seconds. The command `npm run address -w services/seal` prints the sealer address and requests devnet SOL. The isolated fixture walkthrough verifies the receipt locally and leaves the seal pending.
 
 ## Verification commands
 
