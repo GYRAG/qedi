@@ -34,7 +34,9 @@ The [organizer's brief and submission form](https://www.aiassociation.ge/ai-hack
 | Setup and Georgian customer journey | Commands and request above |
 | Technologies, model, protocols and design | [AI roles](#how-ai-is-used), [component map and diagram](#system-design-and-source-map), [trade-offs and scaling](./PLAN.md#18-trade-offs-and-scaling) |
 | Working and simulated components | [Real vs mock](#real-vs-mock), [card simulator and provider limits](./services/bank/src/rails/README.md) |
-| Verification and failure recovery | [Repeatable checks and receipt verification](./integration/smoke/README.md) |
+| Who it's for and the Georgian context | [The introduction](#qedi) |
+| Agentic commerce standard (AP2, UCP) | [Standards](#standards) |
+| Verification and failure recovery | [Error scenarios](#error-scenarios), [audit log and agent firewall](#error-scenarios), [repeatable checks and receipt verification](./integration/smoke/README.md) |
 
 ## How AI is used
 
