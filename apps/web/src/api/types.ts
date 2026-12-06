@@ -10,6 +10,7 @@ import type {
   Cart,
   Category,
   Decision,
+  DeliveryEvent,
   DisputeDecision,
   PaymentState,
   ReasonCode,
@@ -87,6 +88,8 @@ export interface PaymentView {
   created_at: string;
   updated_at: string;
   receipts: Signed<Receipt>[];
+  /** The shop's signed delivery events, oldest first. Simulated in the demo (the shops' admin buttons). */
+  deliveries?: Signed<DeliveryEvent>[];
   approval_id?: string; // PROPOSAL: set when the customer approved an over-limit payment
   dispute?: DisputeDecision; // the live client joins it from GET /api/disputes (one per payment)
 }

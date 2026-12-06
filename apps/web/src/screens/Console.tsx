@@ -3,7 +3,7 @@ import type { AuditEvent } from "@qedi/shared";
 import { api, ApiError, type DisputeView, type PaymentView, type Rail, type ShopView } from "../api";
 import { SealCheck } from "../components/Seal";
 import { Button, Chip, Confirm, ErrorText, Loading, Notice, Status, useAction, useLoad } from "../components/ui";
-import { addEvent, consoleReason, consoleStatus, eventView, refundsOnConfirm, splitDisputes } from "../consoleView";
+import { addEvent, consoleReason, consoleStatus, eventView, flagReasonText, refundsOnConfirm, splitDisputes } from "../consoleView";
 import { dateTime, gel, time } from "../format";
 import { consoleText as c, disputeText, shopName, t } from "../strings";
 import { useDemoInfo } from "../components/DemoMode";
@@ -368,7 +368,7 @@ function FlaggedShop({ shop }: { shop: ShopView }) {
         <b>{shopName(shop.shop_id)}</b>
         {shop.flagged && (
           <p className="q-hint">
-            {dateTime(shop.flagged.at)} · {shop.flagged.reason}
+            {dateTime(shop.flagged.at)} · {flagReasonText(shop.flagged.reason)}
           </p>
         )}
       </div>

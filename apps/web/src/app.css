@@ -587,3 +587,7 @@ main.wrap { padding-bottom: 72px; }
 /* Scroll the review content instead of compressing its allowance card at short widths. */
 .setup-review-scroll { display: flex; flex-direction: column; }
 .setup-review-scroll > * { flex-shrink: 0; }
+
+/* The shop's delivery report and the dispute's evidence on the customer's payment page. */
+.payment-delivery { margin: 0; font-size: .9375rem; }
+.dispute-evidence { margin: 4px 0 8px; padding-left: 18px; font-size: .75rem; overflow-wrap: anywhere; }
