@@ -21,6 +21,7 @@ test("demo strip starts collapsed, labels simulated funds, and makes no model-pr
   const html = render();
   assert.match(html, /დემო რეჟიმი/);
   assert.match(html, /რეალური თანხა არ ჩამოიჭრება/);
+  assert.match(html, /საერთო დემო პროფილი/);
   assert.match(html, /დემოს პარამეტრები/);
   assert.doesNotMatch(html, /<details[^>]*\sopen(?:[=>\s])/);
   assert.doesNotMatch(html, /Claude|Anthropic|რეალური მოდელი/);
