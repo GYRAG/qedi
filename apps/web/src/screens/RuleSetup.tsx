@@ -3,6 +3,7 @@ import type { RuleGrant } from "@qedi/shared";
 import { api, passkeys, type AgentIdentity, type DraftResult } from "../api";
 import { PasskeyButton, PasskeyFallbackNote } from "../components/Passkey";
 import { Button, ErrorText, Icon, Notice, useAction } from "../components/ui";
+import { useDemoInfo } from "../components/DemoMode";
 import { grantHash } from "../hash";
 import { assertionOf, explainConfirmError } from "../passkey";
 import { t } from "../strings";
@@ -36,6 +37,9 @@ export function RuleSetup({
   /** Sets or clears the dialog's close warning. */
   onGuard?: (warning?: string) => void;
 }) {
+  const info = useDemoInfo();
+  const allowFreeTextExamples = api.mode === "mock" || (info !== undefined && info.model !== "fixture");
+  const suggestions = allowFreeTextExamples ? [t.setup.askRule, t.setup.fixtureRule] : [t.setup.fixtureRule];
   const [text, setText] = useState("");
   const [step, setStep] = useState<Step>({ kind: "write" });
   const { busy, error, run } = useAction();
@@ -105,13 +109,13 @@ export function RuleSetup({
               className="q-input"
               rows={4}
               value={text}
-              placeholder={t.setup.example}
+              placeholder={allowFreeTextExamples ? t.setup.example : t.setup.fixtureRule}
               onChange={(e) => setText(e.target.value)}
             />
           </label>
           <div className="setup-suggestions" role="group" aria-label={t.setup.suggestionsLabel}>
             <span className="q-hint">{t.setup.suggestionsLabel}</span>
-            {t.setup.suggestions.map((suggestion) => (
+            {suggestions.map((suggestion) => (
               <button key={suggestion} type="button" className="chat-suggestion" aria-pressed={text === suggestion} onClick={() => setText(suggestion)}>
                 {suggestion}
               </button>
