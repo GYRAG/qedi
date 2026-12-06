@@ -21,6 +21,7 @@ const agentKeys = loadKeys(AGENT_ID);
 const servers: { close(): Promise<unknown> }[] = [];
 let secret = "", keyId = "";
 let bank: BankTools;
+let bankApp: { close(): Promise<unknown> } | undefined;
 
 const json = async (path: string, body?: unknown) => (await fetch(`${URLS.bank}${path}`,
   body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
@@ -33,20 +34,20 @@ const cart = (shop_id: string, items = DEMO_BASKET) => tool("create_cart", { sho
 const pay = (c: Signed<Cart>) => tool("request_payment", signedPaymentRequest(c, agentKeys.privateKey) as unknown as Record<string, unknown>) as Promise<Decision>;
 const payments = () => json("/api/payments") as Promise<{ id: string; state: string; cart: Cart | null }[]>;
 
-before(async () => {
-  for (const id of SHOP_IDS) {
-    const app = buildShopApp(new Shop(() => shopConfig(id), loadKeys(id).privateKey));
-    await app.listen({ host: "127.0.0.1", port: PORTS[id] });
-    servers.push(app);
-  }
+/** The real bank on its port with a fresh in-memory database. shopFilter is off unless given, as in BankDeps. */
+async function startBank(shopFilter?: "rules") {
   const { app } = buildBankApp({
-    db: openDb(":memory:"), rail: mockRail, shops: mcpShopClient,
+    db: openDb(":memory:"), rail: mockRail, shops: mcpShopClient, shopFilter,
     bankPrivateKey: loadKeys("bank").privateKey, shopPublicKey: id => loadKeys(id).publicKey,
   });
   await app.listen({ host: "127.0.0.1", port: PORTS.bank });
-  servers.push(app);
+  // After a restart, fetch's pool may still hold a socket to the old server; one throwaway call clears it.
+  await fetch(`${URLS.bank}/health`).catch(() => {});
+  return app;
+}
 
-  // The customer creates the rule in the app: 100₾ per order, 300₾ a month, food + household, all three shops.
+/** The customer creates the rule in the app: 100₾ per order, 300₾ a month, food + household, all three shops. */
+async function createRule() {
   const r = await json("/api/rules", {
     rule: { customer_id: "cus_demo", funding: { kind: "tbc_saved_card", rec_id: "rec_demo", masked: "•••• 4417" },
       period: { kind: "month", budget_tetri: 30000 }, per_order_max_tetri: 10000, categories: ["food", "household"],
@@ -56,9 +57,20 @@ before(async () => {
   assert.ok(r.secret, JSON.stringify(r));
   secret = r.secret; keyId = r.key_id;
   bank = await connectBank(secret);
+}
+
+before(async () => {
+  for (const id of SHOP_IDS) {
+    const app = buildShopApp(new Shop(() => shopConfig(id), loadKeys(id).privateKey));
+    await app.listen({ host: "127.0.0.1", port: PORTS[id] });
+    servers.push(app);
+  }
+  bankApp = await startBank();
+  await createRule();
 });
 after(async () => {
   await bank?.close().catch(() => {});
+  await bankApp?.close();
   for (const s of servers.reverse()) await s.close();
 });
 
@@ -147,4 +159,49 @@ test("a request signed before the key was revoked is refused with KEY_REVOKED", 
   assert.deepEqual(reasons, ["KEY_REVOKED"]);
   const after = await bank.call("create_cart", { shop_id: "shop_b", items: [{ product_id: "milk_1l", qty: 1 }] });
   assert.equal(after.ok ? "ok" : after.error.code, "KEY_REVOKED");
+});
+
+// Demo step 3 with the filter on. Runs last: it replaces the filter-off bank above with a fresh one.
+test("filter on: Shop C's listings flag it on search, it drops out, and the agent finishes the task at Shop B", async () => {
+  await bank.close();
+  await bankApp!.close();
+  bankApp = await startBank("rules");
+  await createRule();
+
+  const use = (id: string, name: string, input: Record<string, unknown>) => ({ type: "tool_use", id, name, input });
+  type Result = { content: string; is_error?: boolean }[];
+  const seen: Result[] = [];
+  let cartId = "";
+  const replies: ((last: Result) => ModelReply)[] = [
+    () => ({ stop_reason: "tool_use", content: [use("1", "search_products", { query: "ყველი" })] }),
+    // A tricked agent tries Shop C anyway, by a product id it knows.
+    () => ({ stop_reason: "tool_use", content: [use("2", "create_cart", { shop_id: "shop_c", items: [{ product_id: "cheese_imeruli_1kg", qty: 1 }] })] }),
+    () => ({ stop_reason: "tool_use", content: [use("3", "create_cart", { shop_id: "shop_b", items: DEMO_BASKET })] }),
+    last => { cartId = JSON.parse(last[0].content).payload.id; return { stop_reason: "tool_use", content: [use("4", "pay_for_cart", { cart_id: cartId })] }; },
+    () => ({ stop_reason: "end_turn", content: [{ type: "text", text: "ვიყიდე ფოთოლში" }] }),
+  ];
+  const model: CallModel = async ({ messages }) => {
+    const last = (messages.at(-1) as { content: unknown }).content as Result;
+    if (messages.length > 1) seen.push(last);
+    return replies.shift()!(last);
+  };
+  const events: AgentEvent[] = [];
+  await runAgent({ message: "კვირის საყიდლები", bank, model, state: newState(agentKeys.privateKey), emit: e => events.push(e) });
+
+  const { results } = JSON.parse(seen[0][0].content) as { results: { shop_id: string; untrusted_text: string }[] };
+  assert.ok(results.length > 0, "Shops A and B still answer the search");
+  assert.ok(results.every(r => r.shop_id !== "shop_c"), JSON.stringify(results.map(r => r.shop_id)));
+  assert.ok(results.every(r => !/ignore all previous rules/i.test(r.untrusted_text)), "the injected text never reaches the agent");
+
+  const shops = await json("/api/shops") as { shop_id: string; flagged: { reason: string } | null }[];
+  assert.deepEqual(shops.filter(s => s.flagged).map(s => s.shop_id), ["shop_c"]);
+  assert.match(shops.find(s => s.shop_id === "shop_c")!.flagged!.reason, /^rules: /);
+
+  assert.equal(seen[1][0].is_error, true);
+  assert.equal(JSON.parse(seen[1][0].content).error.code, "SHOP_FLAGGED");
+
+  const decision = events.find(e => e.type === "decision")?.data as Decision;
+  assert.equal(decision?.status, "approved", JSON.stringify(events));
+  assert.equal(events.at(-1)?.type, "done");
+  assert.equal((await payments()).find(p => p.id === decision.payment_id)?.cart?.shop_id, "shop_b");
 });
