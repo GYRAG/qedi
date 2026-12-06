@@ -340,14 +340,15 @@ Demo buttons: `POST /admin/orders/:payment_id/deliver`, `/fail` or `/wrong-item`
 | `POST /api/shops/:id/unflag` | none | `{ ok }`: an analyst clears a false flag |
 | `GET /api/receipts/:id/verify` | none | `{ ok, merkle_root, solana_tx, seal: "pending" or "finalized" }` |
 | `GET /api/events` | none | Server-sent events stream of `AuditEvent` (console feed) |
-| `POST /api/webauthn/register/options`, `POST /api/webauthn/register/verify` | WebAuthn | passkey registration: needs a sign-in in the last 5 minutes, and a passkey sign-in once the customer has a passkey |
+| `POST /api/webauthn/register/options`, `POST /api/webauthn/register/verify` | WebAuthn | passkey registration: needs a sign-in in the last 5 minutes, and a passkey sign-in once the customer has a passkey; otherwise 401 `REAUTH_REQUIRED` |
 | `POST /api/webauthn/sign/options` | `{ purpose, hash }` | WebAuthn options carrying the challenge format above |
 | `GET /api/session` | none | `{ signed_in: false }` or `{ signed_in: true, customer_id, method: "demo" or "passkey", fresh_until, passkeys }` |
 | `POST /api/session/demo` | none | the session, as above: signs in `cus_demo` (MOCK: stands in for the bank's sign-in) |
-| `POST /api/webauthn/login/options`, `POST /api/webauthn/login/verify` | WebAuthn | the session, as above: signs in the customer the passkey belongs to |
+| `POST /api/webauthn/login/options` | none | WebAuthn sign-in options: no `allowCredentials`, user verification required, a single-use challenge valid 5 minutes |
+| `POST /api/webauthn/login/verify` | the WebAuthn authentication response | the session, as above: signs in the customer the passkey belongs to |
 | `POST /api/session/signout` | none | `{ ok }` |
 
-**Sessions.** A sign-in sets an HttpOnly, SameSite=Strict cookie holding a random token; the bank stores only its SHA-256, and a session lasts 12 hours. Every `/api/*` route needs a session and answers 401 `SIGN_IN_REQUIRED` without one, except signing in and out, the console's routes (it has no sign-in yet) and the simulator's demo controls. A POST whose `Origin` isn't `http://localhost:5173` gets 403 `ORIGIN_NOT_ALLOWED`.
+**Sessions.** A sign-in sets an HttpOnly, SameSite=Strict cookie holding a random token; the bank stores only its SHA-256, and a session lasts 12 hours. Every `/api/*` route needs a session and answers 401 `SIGN_IN_REQUIRED` without one, except signing in and out, the console's routes (it has no sign-in yet) and the simulator's demo controls. A POST to `/api/*` that carries an `Origin` other than `http://localhost:5173` gets 403 `ORIGIN_NOT_ALLOWED`. One with no `Origin` isn't checked, so this stops browser pages on other origins, not local scripts.
 
 `assertion` is the WebAuthn authentication response to that challenge. The bank checks origin `http://localhost:5173`, RP ID `localhost` and the user-verified flag, and stores the assertion with the summary it showed.
 
