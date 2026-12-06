@@ -422,6 +422,7 @@ test("a task cap narrows the rule: across payments, to its categories, until it 
   assert.deepEqual((await pay("food", 2_500)).reasons, ["OVER_TASK_BUDGET"]);     // 40 + 25 > 60, though the rule has 210 left
   assert.deepEqual((await pay("pharmacy", 500)).reasons, ["CATEGORY_NOT_ALLOWED"]); // the rule allows pharmacy, the task doesn't
   assert.equal(s.bank.limits(s.key_id).task!.remaining_tetri, 2_000);              // declines count nothing
+  assert.deepEqual(s.bank.listRules()[0].task, s.bank.limits(s.key_id).task);      // the customer app sees what the agent sees
 
   s.bank.setTask({ max_tetri: 1_000, expires_at: ends });                         // a new task counts from zero
   assert.deepEqual(s.bank.limits(s.key_id).task, { max_tetri: 1_000, remaining_tetri: 1_000, expires_at: ends });
@@ -429,6 +430,7 @@ test("a task cap narrows the rule: across payments, to its categories, until it 
 
   s.setNow(new Date(T0.getTime() + DAY + MIN));                                   // the task ends: the rule alone applies
   assert.equal(s.bank.limits(s.key_id).task, undefined);
+  assert.equal(s.bank.listRules()[0].task, undefined);
   assert.equal((await pay("food", 2_500)).status, "approved");
 });
 
@@ -443,5 +445,6 @@ test("over the task cap with ask, the customer approves; without an active key o
   assert.throws(() => s.bank.setTask({ max_tetri: 6_000, expires_at: T0.toISOString() }), { code: "INVALID_REQUEST" });
   assert.throws(() => s.bank.setTask({ max_tetri: 0, expires_at: new Date(T0.getTime() + DAY).toISOString() }), { code: "INVALID_REQUEST" });
   s.bank.revokeKey(s.key_id);
+  assert.equal(s.bank.listRules()[0].task, undefined);                             // a revoked key has no task
   assert.throws(() => s.bank.setTask({ max_tetri: 6_000, expires_at: new Date(T0.getTime() + DAY).toISOString() }), { code: "NO_ACTIVE_KEY" });
 });

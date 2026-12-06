@@ -10,6 +10,8 @@ html { background: var(--q-paper); -webkit-text-size-adjust: 100%; }
 body { margin: 0; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
 h1, h2, h3, h4, p { margin: 0; }
+/* A light-only surface (peach, lime) re-declares the light tokens; its text takes that ink too, in either theme. */
+.q-light { color: var(--q-ink); }
 ul, ol { margin: 0; padding: 0; list-style: none; }
 a { color: var(--q-accent); }
 
@@ -140,7 +142,7 @@ main.wrap { padding-bottom: 72px; }
 .hero-stopped .figure { filter: grayscale(1); opacity: .4; }
 .hero-stopped .figure::before { background: #ffffff14; }
 .hero-empty { background: var(--q-lime); color: var(--q-ink); min-height: 220px; }
-.hero-empty .hero-label { font: 700 26px/1.2 var(--q-display-font); letter-spacing: .01em; margin-bottom: 6px; }
+.hero-empty .hero-label, .customer-app .hero-empty .hero-label { font: 700 26px/1.2 var(--q-display-font); letter-spacing: .01em; margin-bottom: 6px; max-width: none; }
 .hero-lead { font-size: 15px; line-height: 1.55; max-width: 40ch; }
 /* The two setup steps; the done one is ticked and quiet, the button below is always the next one. */
 .setup-steps { list-style: none; margin: 14px 0 20px; padding: 0; display: grid; gap: 10px; max-width: 44ch; }
@@ -149,6 +151,7 @@ main.wrap { padding-bottom: 72px; }
 .setup-steps li > .icon { padding: 6px; background: transparent; color: var(--q-ink); box-shadow: inset 0 0 0 1.5px currentColor; }
 .setup-steps li[data-done] > span { color: color-mix(in srgb, var(--q-ink) 72%, transparent); }
 .hero .per-order { margin-top: 6px; }
+.hero .per-order b { white-space: nowrap; } /* wraps before the amount, never inside it */
 .hero .per-order::before { content: ""; display: inline-block; width: 65px; }
 .hero-shape { position: absolute; width: 300px; right: -60px; bottom: -90px; color: var(--q-cobalt); z-index: -1; }
 
@@ -539,6 +542,7 @@ main.wrap { padding-bottom: 72px; }
 .rule-limits .rule-over { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 14px 18px; }
 .rule-limits .rule-over[data-over="ask"] { background: var(--q-peach); color: var(--q-ink); }
 .rule-limits .rule-over dt { color: var(--q-muted); }
+.rule-limits .rule-over[data-over="ask"] dt { color: var(--q-attention); } /* muted grey is too faint on peach */
 .rule-limits .rule-over dd { font: 700 17px/1.3 var(--q-font); }
 .setup-suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .setup-suggestions .q-hint { flex-basis: 100%; }

@@ -71,7 +71,6 @@ const ASK_AGAIN = "ვერ გავიგე. დამიწერეთ, �
 const NEEDS_BUDGET = "რა თანხამდე შეუძლია ასისტენტს დახარჯვა სულ ან თვეში/კვირაში? მარტო ერთი შეკვეთის ლიმიტი საკმარისი არ არის.";
 
 export function claudeRuleModel(client?: Anthropic): CallModel {
-  if (!client && !process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not set");
   const anthropic = client ?? new Anthropic();
   return async ({ system, tools, messages }) => {
     const params = {

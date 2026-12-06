@@ -29,7 +29,7 @@ export const baseRule = {
 
 const CATALOG: Record<string, CartItem> = { milk: { ...item("food", 450), product_id: "milk", name: "რძე" } };
 
-export function makeDeps(opts: Pick<BankDeps, "railTimeoutMs" | "savedCard" | "ruleModel" | "chain"> & { shopPublicKey?: () => KeyObject } = {}) {
+export function makeDeps(opts: Pick<BankDeps, "railTimeoutMs" | "savedCard" | "ruleModel" | "chain" | "shopFilter" | "explainDispute"> & { shopPublicKey?: () => KeyObject } = {}) {
   const shopKeys = generateKeyPairSync("ed25519");
   const agentKeys = generateKeyPairSync("ed25519");
   const bankKeys = generateKeyPairSync("ed25519");
@@ -93,7 +93,7 @@ export function makeDeps(opts: Pick<BankDeps, "railTimeoutMs" | "savedCard" | "r
   const deps: BankDeps = {
     db: openDb(":memory:"), rail, shops, bankPrivateKey: bankKeys.privateKey,
     shopPublicKey: opts.shopPublicKey ?? (() => shopKeys.publicKey), now: () => clock, railTimeoutMs: opts.railTimeoutMs,
-    savedCard: opts.savedCard, ruleModel: opts.ruleModel, chain: opts.chain,
+    savedCard: opts.savedCard, ruleModel: opts.ruleModel, chain: opts.chain, shopFilter: opts.shopFilter, explainDispute: opts.explainDispute,
   };
   return {
     deps, rail, shops, makeCart, request,

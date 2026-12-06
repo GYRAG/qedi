@@ -1,13 +1,13 @@
 # Saved-card hackathon integration
 
-PR #31 is Gari's requested **test integration branch, not a merge-to-main vehicle**. It combines the selected card flow; account payments remain parked. Original contributor PRs and history are preserved. Each owner lands their own reviewed changes; the bank order is #19 → #20 → #24 → #30 → #32. Integration-only changes are identified by owner in the PR.
+This file records the historical #31 test integration and its evidence. The approved publication of the integrated MVP is tracked in [#45](https://github.com/GYRAG/qedi/pull/45); use [the current MVP guide](../MVP.md) for startup. It combines the selected card flow; account payments remain parked. Original contributor PRs and history are preserved. Each owner lands their own reviewed changes; the bank order is #19 → #20 → #24 → #30 → #32. Integration-only changes are identified by owner in the PR.
 
 ## Windows startup
 
 Use Node 22 and a new folder. Keep the team's existing services running:
 
 ```powershell
-git clone --branch codex/final-hackathon-integration https://github.com/GYRAG/qedi.git qedi-judging-demo
+git clone --branch main https://github.com/GYRAG/qedi.git qedi-judging-demo
 cd qedi-judging-demo
 npm ci
 npm run keys
@@ -28,7 +28,7 @@ The regular `npm run dev` also starts the real API client and `TbcRail`; it uses
 
 ## 60-second judging script
 
-1. Point out the simulator/model/confirmation labels. Click **ბარათის შენახვა**. No spending permission exists yet.
+1. Point out the simulator/model/confirmation labels. Click **ანგარიშის მიბმა**. No spending permission exists yet.
 2. Click **ახალი წესი**, enter exactly `სურსათზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, გადაჭარბებაზე უარი.` Review the bank-written summary: 500 total, 100 per order, food, expiry, agent_demo. In demo-button mode the first click discovers the fallback; the second visibly confirms it. Click **მზადაა** after the key reaches the agent.
 3. Open **აგენტი** and send `კვირის კალათა მიყიდე, მიწოდებიანად 100 ლარამდე.` In fixture mode the script compares the real shop-signed quotes: A 104.00, B 93.20 (88.20 goods + 5 delivery). It selects B; it does not pretend the bank declined A in this chat run.
 4. Open the payment. It says **თანხა დაბლოკილია**. The operator clicks **მიწოდების სიმულაცია და ჩამოჭრა**: the shop sends a signed delivery event, the bank captures, the screen says **გადახდილია**. Click **შემოწმება** for signature and payment/cart verification. No Solana seal is written.

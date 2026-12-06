@@ -17,7 +17,7 @@ export function PaymentBanner({ payment }: { payment: PaymentView }) {
     </div>
     <div className="payment-identity">
       <h3>{shopName(payment.shop_id ?? payment.cart?.shop_id ?? "")}</h3>
-      <span className="rail"><Icon name="card" size="sm" />{t.history.rail(payment.rail)}</span>
+      <span className="rail"><Icon name="wallet" size="sm" />{t.history.rail(payment.rail)}</span>
     </div>
     <p className="q-payment-amount"><BigMoney tetri={payment.amount_tetri} /></p>
   </div>;

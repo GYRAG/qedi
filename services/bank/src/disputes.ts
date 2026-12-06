@@ -1,4 +1,27 @@
-import { isHardReason, type DeliveryEvent, type DisputeDecision, type ReasonCode } from "@qedi/shared";
+import { isHardReason, type Cart, type DeliveryEvent, type DisputeDecision, type ReasonCode, type Receipt, type Rule } from "@qedi/shared";
+
+/** What the bank knows when it asks the dispute agent (src/ai, #40) to explain a recommendation. The outcome is fixed. */
+export interface DisputeCase {
+  payment_id: string;
+  complaint: string;
+  outcome: DisputeDecision["outcome"];
+  /** recommend()'s plain-code reasoning: the fallback whenever the agent fails. */
+  why: string;
+  facts: DisputeFacts;
+  evidence: string[];
+}
+
+/** The bank's evidence reads for one disputed payment, for the dispute agent's tools. */
+export interface DisputeReads {
+  rule(): Promise<Rule>;
+  cart(): Promise<Cart>;
+  receipts(): Promise<Receipt[]>;
+  deliveries(): Promise<{ hash: string; event: DeliveryEvent }[]>;
+  verifySeal(receipt_id: string): Promise<{ ok: boolean; merkle_root: string | null; solana_tx: string | null; seal: "finalized" | "pending" }>;
+}
+
+/** The dispute agent: writes the reasoning, never the outcome. */
+export type ExplainDispute = (c: DisputeCase, reads: DisputeReads) => Promise<{ reasoning: string; by?: "model" | "code" }>;
 
 // What the evidence shows about one disputed payment. The bank gathers it in plain code (bank.ts, gatherDispute).
 export interface DisputeFacts {

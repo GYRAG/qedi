@@ -61,3 +61,9 @@ export function dateTime(isoString: string): string {
 export function time(isoString: string): string {
   return parts(isoString).hm;
 }
+
+/** Presentation only: never expose the prefix of a stored funding identifier. */
+export function maskedAccount(masked: string): string {
+  const lastFour = masked.trim().match(/(\d{4})$/)?.[1];
+  return lastFour ? "•••• " + lastFour : "••••";
+}

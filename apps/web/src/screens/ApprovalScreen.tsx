@@ -3,7 +3,7 @@ import type { Decision } from "@qedi/shared";
 import { api, ApiError, passkeys, type ApprovalView } from "../api";
 import { PasskeyButton, PasskeyFallbackNote } from "../components/Passkey";
 import { RingPiece } from "../components/FoldedRing";
-import { BigMoney, Button, Chip, Empty, ErrorText, Glyph, Icon, Loading, Money, Notice, useAction, useLoad, useNow } from "../components/ui";
+import { BigMoney, Button, Chip, ErrorText, Glyph, Icon, Loading, Money, Notice, useAction, useLoad, useNow } from "../components/ui";
 import { gel, gelExact, time } from "../format";
 import { grantHash } from "../hash";
 import { assertionOf, explainConfirmError } from "../passkey";
@@ -76,7 +76,7 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
   };
 
   return (
-    <div className="narrow">
+    <div className="narrow approvals-screen">
       {results.map((r, i) => (
         <Notice key={i} tone={r.tone} icon={r.icon}>
           {r.text}
@@ -92,9 +92,12 @@ export function ApprovalScreen({ tick, onChange }: { tick: number; onChange: () 
       ))}
 
       {approvals.length === 0 && (
-        <Empty shape="stamp" color="var(--q-peach)">
-          {t.approvals.none}
-        </Empty>
+        <section className="approval-empty">
+          <div className="empty-art" aria-hidden="true"><img src="/art/qedi/approvals-clear.svg" width="144" height="88" alt="" /></div>
+          <div className="empty-copy"><h2>{t.approvals.none}</h2><p>{t.approvals.emptyNote}</p>
+            <a className="q-button" data-tone="ink" href="#agent">{t.approvals.backToAgent}<Icon name="arrow" /></a>
+          </div>
+        </section>
       )}
 
       {approvals.map((a) => (

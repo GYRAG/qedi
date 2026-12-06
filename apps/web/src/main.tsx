@@ -7,6 +7,7 @@ import { startTheme } from "./theme";
 // The team's design system: fonts (Mersad, Galio Bold), tokens, shapes, motion (docs/design-system).
 import "../../../docs/design-system/qedi-system.css";
 import "./app.css";
+import "./customer.css";
 
 // One app, two audiences: the customer at /, the bank's analysts at /console (Vite serves index.html for both).
 const isConsole = window.location.pathname.replace(/\/+$/, "") === "/console";
