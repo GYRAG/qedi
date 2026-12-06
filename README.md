@@ -2,11 +2,25 @@
 
 Qedi lets a customer give a shopping agent a spending rule in Georgian. The agent can buy groceries using a revocable key without seeing the customer's card. The bank checks the signed cart, including delivery fees, and reserves the budget before it sends a payment request.
 
-It is for a Georgian bank's cardholders who hand routine shopping, such as groceries and pharmacy orders, to an AI agent. Agents can find and compare products but stop at payment, and giving one a card number gives it unlimited authority. In Qedi the bank enforces the limits, not the agent: the agent never sees the card, and the customer can revoke its key at any time. Rules are written in Georgian, amounts are in GEL and tetri, the shop catalogs are Georgian, and payments go through a local bank's card checkout rather than a global provider such as Stripe.
+It is for a Georgian bank's cardholders who hand routine shopping, such as groceries and pharmacy orders, to an AI agent. Agents can find and compare products but stop at payment, and giving one a card number gives it unlimited authority. In Qedi the bank enforces the limits, not the agent: the agent never sees the card, and the customer can revoke its key at any time. Rules are written in Georgian, amounts are in GEL and tetri, the shop catalogs are Georgian, and payments use an adapter built for TBC Checkout.
 
 Built for the GAIA National AI Hackathon 2026. [Run the demo](#setup-and-run) · [How AI is used](#how-ai-is-used) · [Standards](#standards) · [System design](#system-design-and-source-map) · [Error scenarios](#error-scenarios) · [Real vs mock](#real-vs-mock)
 
 **Try it in Georgian:** `ორი ლიტრი რძე მიყიდე, მიწოდებიანად 100 ლარამდე.` The agent compares signed offers. In the demo catalog, two one-litre bottles from „ფოთოლი“ cost 8.20 GEL plus 5 GEL delivery. The 13.20 GEL hold becomes a captured payment when the operator simulates delivery.
+
+## TBC Checkout and the payment simulator
+
+Qedi is registered in the TBC Developers portal. We verified that the app shows **TBC E-Commerce — Enabled**. We have requested an isolated Checkout sandbox and test merchant access. A payment against TBC itself is still unverified. [TBC Checkout integration guide](https://developers.tbcbank.ge/docs/checkout-overview)
+
+In the recording demo, the shopping agent calls Qedi's bank over MCP. The bank checks the signed cart, reserves the budget in SQLite and calls the Checkout adapter. With `TBC_MODE=mock`, the adapter sends HTTP requests to the local payment simulator. The simulator uses a fictitious card and funds. The bank signs the resulting receipt.
+
+| What the customer does | What the simulator receives |
+| --- | --- |
+| Orders two bottles of milk for 13.20 GEL including delivery | One hold. The order shows **თანხა დაბლოკილია**. |
+| Simulates delivery, verifies the receipt and repeats the same task | One capture. The order shows **გადახდილია**. Repeating the task keeps the original payment, with one hold and one capture in total. |
+| Submits a 104 GEL cart under a 100 GEL hard limit | Zero holds. The bank declines the cart before dispatch. |
+
+After `npm ci`, run `npx tsx --test integration/smoke/mcp.test.mts` to check the payment boundary independently of the shopping model. The suite uses a 96 GEL purchase and also checks a lost response, retry and database reopen. [Simulator test](./integration/smoke/mcp.test.mts)
 
 ## Setup and run
 
