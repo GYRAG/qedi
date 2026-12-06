@@ -87,3 +87,13 @@ test("any customer route that answers SIGN_IN_REQUIRED tells the shell", async (
   await assert.rejects(liveApi.listRules());
   assert.equal(told, 1);
 });
+
+test("with the labelled demo button (--demo-confirmation) the bank's passkey refusal reads as 'off in this demo', with no English", async () => {
+  // The bank's own answer in that mode (services/bank/src/hackathon.ts), before any passkey prompt opens.
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ error: { code: "NOT_AVAILABLE", message: "Explicit local demo confirmation; no passkey verification" } }), { status: 501 });
+  const signIn = await liveApi.signInWithPasskey().catch((err: unknown) => err);
+  assert.equal(signInProblem(signIn), t.account.offSignIn);
+  const add = await liveApi.addPasskey().catch((err: unknown) => err);
+  assert.equal(addPasskeyProblem(add), t.account.offAdd);
+});

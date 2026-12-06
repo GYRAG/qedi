@@ -1,6 +1,7 @@
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useState } from "react";
 import { api, session } from "../api";
+import { useDemoInfo } from "../components/DemoMode";
 import { FoldedRing, RingPiece } from "../components/FoldedRing";
 import { ThemeSwitch } from "../components/ThemeSwitch";
 import { Button, Notice } from "../components/ui";
@@ -12,12 +13,14 @@ type Way = "passkey" | "demo";
 /**
  * Sign-in (prototype). The folded ring on cobalt carries the promise; both ways in sit together beside it:
  * the demo for a first-time visitor, the passkey for someone coming back. A failed passkey prompt says so
- * next to the passkey button and offers a retry, and the demo stays one press away.
+ * next to the passkey button and offers a retry, and the demo stays one press away. When the bank runs with the
+ * labelled demo button (`--demo-confirmation`), its passkey routes are off, so the passkey way says so instead.
  */
 export function SignInScreen({ notice }: { notice?: string }) {
   const [busy, setBusy] = useState<Way | undefined>(undefined);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const supported = api.mode === "mock" || browserSupportsWebAuthn();
+  const off = useDemoInfo()?.confirmation === "demo-button" || problem === t.account.offSignIn;
 
   const signIn = async (way: Way) => {
     setBusy(way);
@@ -82,10 +85,14 @@ export function SignInScreen({ notice }: { notice?: string }) {
 
           <div className="signin-way">
             <p className="signin-ask">{t.account.returning}</p>
-            <Button tone="ink" icon="lock" busy={busy === "passkey"} disabled={!!busy || !supported} onClick={() => signIn("passkey")}>
-              {t.account.withPasskey}
-            </Button>
-            {problem ? (
+            {off ? (
+              <p className="q-hint">{t.account.offSignIn}</p>
+            ) : (
+              <Button tone="ink" icon="lock" busy={busy === "passkey"} disabled={!!busy || !supported} onClick={() => signIn("passkey")}>
+                {t.account.withPasskey}
+              </Button>
+            )}
+            {off ? null : problem ? (
               <Notice tone="attention" icon="ask">
                 {problem}
                 {problem === t.account.cancelled && <p>{t.account.cancelledHint}</p>}

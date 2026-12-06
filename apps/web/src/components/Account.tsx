@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { CUSTOMER_ID } from "@qedi/shared";
 import { api, session as sessionStore, type SignedIn } from "../api";
-import { addPasskeyProblem, needsReauth, signInProblem } from "../session";
+import { addPasskeyProblem, needsReauth, passkeysOff, signInProblem } from "../session";
 import { t } from "../strings";
 import type { Tone } from "../view";
+import { useDemoInfo } from "./DemoMode";
 import { RingPiece } from "./FoldedRing";
 import { Button, Dialog, Facts, Icon, Notice } from "./ui";
 
@@ -30,6 +31,9 @@ function AccountPanel({ session }: { session: SignedIn }) {
   const [reauth, setReauth] = useState(false);
   const [busy, setBusy] = useState<"add" | "passkey" | "demo" | "out" | undefined>(undefined);
   const [message, setMessage] = useState<Message | undefined>(undefined);
+  // With the labelled demo button (`--demo-confirmation`) the bank's passkey routes are off: say so, offer nothing.
+  const [off, setOff] = useState(false);
+  const passkeysOffHere = useDemoInfo()?.confirmation === "demo-button" || off;
 
   async function add() {
     setBusy("add");
@@ -41,6 +45,7 @@ function AccountPanel({ session }: { session: SignedIn }) {
       setMessage({ tone: "positive", text: t.account.added });
     } catch (err) {
       if (needsReauth(err)) setReauth(true);
+      else if (passkeysOff(err)) setOff(true);
       else setMessage({ tone: "attention", text: addPasskeyProblem(err), retry: add });
     } finally {
       setBusy(undefined);
@@ -89,7 +94,9 @@ function AccountPanel({ session }: { session: SignedIn }) {
           <b>{t.account.methodPasskey}</b>
           <small>{t.account.passkeyCount(session.passkeys)}</small>
           <div className="account-method-body">
-            {reauth ? (
+            {passkeysOffHere ? (
+              <p className="q-hint">{t.account.offAdd}</p>
+            ) : reauth ? (
               <div className="account-step q-rise" role="group" aria-labelledby="reauth-title">
                 <h4 id="reauth-title">{t.account.reauthTitle}</h4>
                 <p className="q-hint">{t.account.reauthNote}</p>
