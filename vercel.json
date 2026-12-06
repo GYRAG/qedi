@@ -7,12 +7,12 @@
   "routes": [
     {
       "src": "/api/(.*)",
-      "dest": "https://QEDI_BACKEND_HOST/api/$1",
+      "dest": "https://qedi-backend-production.up.railway.app/api/$1",
       "transforms": [{ "type": "request.headers", "op": "set", "target": { "key": "x-qedi-proxy-secret" }, "args": "$QEDI_PROXY_SECRET", "env": ["QEDI_PROXY_SECRET"] }]
     },
     {
       "src": "/agent/(.*)",
-      "dest": "https://QEDI_BACKEND_HOST/agent/$1",
+      "dest": "https://qedi-backend-production.up.railway.app/agent/$1",
       "transforms": [{ "type": "request.headers", "op": "set", "target": { "key": "x-qedi-proxy-secret" }, "args": "$QEDI_PROXY_SECRET", "env": ["QEDI_PROXY_SECRET"] }]
     },
     { "handle": "filesystem" },
