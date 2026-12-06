@@ -4,7 +4,8 @@
 //
 //   - only requests that came through Vercel (a shared secret header Vercel sets on every rewrite);
 //   - a page's Origin must be one of the demo's sites; the bank then sees its usual local origin;
-//   - every route needs the demo customer's session, except signing in;
+//   - every route needs the demo customer's session, except signing in and the console's reads, which the
+//     bank itself leaves open;
 //   - operator and simulator controls need the operator token, so a visitor can't use them;
 //   - routes that call Claude have a per-visitor and a daily limit.
 //
@@ -25,6 +26,12 @@ export const ROUTES: Route[] = [
   { method: "POST", path: "/api/webauthn/login/verify", target: "bank", access: "public" },
   { method: "GET", path: "/api/demo", target: "bank", access: "public" },
   { method: "GET", path: "/api/demo/stats", target: "bank", access: "public" },     // MOCK: the simulator's request counters
+  // the console's reads, open in the bank too (one demo customer, simulated payments only)
+  { method: "GET", path: "/api/payments", target: "bank", access: "public" },
+  { method: "GET", path: "/api/shops", target: "bank", access: "public" },
+  { method: "GET", path: "/api/disputes", target: "bank", access: "public" },
+  { method: "GET", path: "/api/receipts/:id/verify", target: "bank", access: "public" },
+  { method: "GET", path: "/api/events", target: "bank", access: "public" },
   // the customer app
   { method: "GET", path: "/api/cards", target: "bank", access: "session" },
   { method: "POST", path: "/api/cards/save", target: "bank", access: "session" },
@@ -36,24 +43,20 @@ export const ROUTES: Route[] = [
   { method: "POST", path: "/api/tasks", target: "bank", access: "session" },
   { method: "GET", path: "/api/approvals", target: "bank", access: "session" },
   { method: "POST", path: "/api/approvals/:id", target: "bank", access: "session" },
-  { method: "GET", path: "/api/payments", target: "bank", access: "session" },
   { method: "POST", path: "/api/payments/:id/cancel", target: "bank", access: "session" },
-  { method: "GET", path: "/api/receipts/:id/verify", target: "bank", access: "session" },
-  { method: "GET", path: "/api/disputes", target: "bank", access: "session" },
   { method: "POST", path: "/api/disputes", target: "bank", access: "session", model: true },
-  { method: "GET", path: "/api/shops", target: "bank", access: "session" },
-  { method: "GET", path: "/api/events", target: "bank", access: "session" },
   { method: "POST", path: "/api/webauthn/register/options", target: "bank", access: "session" },
   { method: "POST", path: "/api/webauthn/register/verify", target: "bank", access: "session" },
   { method: "POST", path: "/api/webauthn/sign/options", target: "bank", access: "session" },
-  // MOCK: the simulator's labeled demo controls the customer app shows (simulated delivery, receipt check)
+  // MOCK: the simulator's labeled demo controls the customer app shows (simulated delivery, receipt check, and
+  // the next payment's scenario). Like the one demo customer, the simulator is shared by every visitor.
   { method: "GET", path: "/api/demo/receipts/:id/verify", target: "bank", access: "session" },
   { method: "POST", path: "/api/demo/payments/:id/deliver", target: "bank", access: "session" },
-  // operator and simulator controls: never open to visitors
+  { method: "POST", path: "/api/demo/next", target: "bank", access: "session" },
+  // analyst actions and the simulator's evidence lookup: never open to visitors
   { method: "POST", path: "/api/payments/:id/reconcile", target: "bank", access: "operator" },
   { method: "POST", path: "/api/shops/:id/unflag", target: "bank", access: "operator" },
   { method: "POST", path: "/api/disputes/:id/confirm", target: "bank", access: "operator" },
-  { method: "POST", path: "/api/demo/next", target: "bank", access: "operator" },
   { method: "GET", path: "/api/demo/payments/:id/evidence", target: "bank", access: "operator" },
   // the demo agent, under /agent like the Vite proxy (the prefix is removed before forwarding)
   { method: "GET", path: "/agent/identity", target: "agent", access: "session" },

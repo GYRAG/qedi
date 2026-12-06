@@ -9,6 +9,7 @@ test("only listed routes pass, with the agent's prefix removed and the query kep
   assert.equal(matchRoute("POST", "/agent/chat")?.forwardPath, "/chat");
   assert.equal(matchRoute("POST", "/agent/chat/reset")?.forwardPath, "/chat/reset");
   assert.equal(matchRoute("POST", "/api/payments/pay_1/cancel")?.route.access, "session");
+  assert.equal(matchRoute("POST", "/api/demo/next")?.route.access, "session");
   for (const [method, target] of [
     ["POST", "/mcp"], ["GET", "/mcp"], ["POST", "/shop-events"], ["POST", "/tbc/callback"], ["GET", "/health"],
     ["POST", "/admin/next"], ["GET", "/agent/health"], ["DELETE", "/api/rules"], ["GET", "/api/rules/draft"],
@@ -24,15 +25,17 @@ test("an encoded id must stay one plain segment", () => {
     assert.equal(matchRoute("POST", `/api/payments/${id}/cancel`), undefined, id);
 });
 
-test("operator and simulator controls are never open to a visitor's session", () => {
+test("analyst actions are never open to a visitor's session, and only sign-in and the console's reads are open", () => {
   const operator = ROUTES.filter(r => r.access === "operator").map(r => `${r.method} ${r.path}`).sort();
   assert.deepEqual(operator, [
-    "GET /api/demo/payments/:id/evidence", "POST /api/demo/next", "POST /api/disputes/:id/confirm",
+    "GET /api/demo/payments/:id/evidence", "POST /api/disputes/:id/confirm",
     "POST /api/payments/:id/reconcile", "POST /api/shops/:id/unflag",
   ]);
   const open = ROUTES.filter(r => r.access === "public").map(r => `${r.method} ${r.path}`).sort();
-  assert.deepEqual(open, ["GET /api/demo", "GET /api/demo/stats", "GET /api/session", "POST /api/session/demo", "POST /api/session/signout",
+  assert.deepEqual(open, ["GET /api/demo", "GET /api/demo/stats", "GET /api/disputes", "GET /api/events", "GET /api/payments",
+    "GET /api/receipts/:id/verify", "GET /api/session", "GET /api/shops", "POST /api/session/demo", "POST /api/session/signout",
     "POST /api/webauthn/login/options", "POST /api/webauthn/login/verify"]);
+  assert.equal(new Set(ROUTES.map(r => `${r.method} ${r.path}`)).size, ROUTES.length, "each route listed once");
   assert.deepEqual(ROUTES.filter(r => r.model).map(r => `${r.method} ${r.path}`).sort(),
     ["POST /agent/chat", "POST /api/disputes", "POST /api/rules/draft"]);
 });

@@ -16,9 +16,9 @@ The gateway is the backend's only public port. A request passes only if:
 1. **It came through Vercel.** Vercel sets the `x-qedi-proxy-secret` header on every forwarded request (`vercel.json`); a visitor can't set or override it. Anything else gets 403.
 2. **Its route is listed** in `gateway.ts`. `/mcp`, `/shop-events`, `/tbc/callback` and the shops' and simulator's `/admin` routes stay on `127.0.0.1`.
 3. **The page is one of the demo's sites** (`QEDI_PUBLIC_ORIGINS`). The bank then sees its usual local origin, so its own check keeps working. The host's `x-forwarded-host` can't be used for this: Railway's edge replaces it.
-4. **The visitor is signed in** to the demo, except for signing in itself, `GET /api/demo` and the simulator's request counters.
-5. **Operator and simulator controls carry the operator token** (`x-qedi-operator-token`): reconcile, unflag, dispute confirm, the simulator's failure switch and its evidence lookup. Without `QEDI_OPERATOR_TOKEN` set they are closed.
-6. **Routes that call Claude are within the limits**: the agent chat, rule drafting and dispute filing. The defaults are 15 calls per visitor per hour and 60 a day for everyone, and the day's count survives restarts. A visitor is told apart by the address Vercel forwards, which a visitor can sometimes forge, so only the daily limit is firm.
+4. **The visitor is signed in** to the demo, except for signing in itself, `GET /api/demo`, the simulator's request counters and the console's reads (payments, shops, disputes, receipt checks, the event feed), which the bank leaves open too. The customer app's demo panel, which picks the simulator's next scenario, needs only a session: like the one demo customer, the simulator is shared by every visitor.
+5. **Analyst actions carry the operator token** (`x-qedi-operator-token`): reconcile, unflag, dispute confirm and the simulator's evidence lookup. Without `QEDI_OPERATOR_TOKEN` set they are closed.
+6. **Routes that call Claude are within the limits**: the agent chat, rule drafting and dispute filing. The defaults are 15 calls per visitor per hour and 60 a day for everyone, and the day's count survives restarts. A visitor is told apart by the address Vercel forwards, which a visitor can sometimes forge, so only the daily limit is firm. Past a limit the answer is 429 `DEMO_VISITOR_LIMIT` or `DEMO_DAILY_LIMIT`, with `Retry-After`. Without `ANTHROPIC_API_KEY` nothing calls Claude, so nothing is counted.
 
 Passkeys are bound to `http://localhost:5173` (AGENTS.md §5), so the hosted demo confirms rules and approvals with the app's labeled demo button (`QEDI_DEMO_CONFIRMATION=1`, set by `server.mts`).
 
@@ -61,7 +61,7 @@ Check the backend with `GET https://<backend>/health`.
 $env:QEDI_ALLOW_DIRECT = "1"; $env:QEDI_PERSIST_DIR = "$PWD\..\qedi-persist"; npx tsx deploy/server.mts
 ```
 
-`QEDI_ALLOW_DIRECT=1` accepts requests without Vercel in front. Use it only on your own machine.
+`QEDI_ALLOW_DIRECT=1` accepts requests without Vercel in front, so the gateway then listens on `127.0.0.1` only.
 
 ## Known limits
 

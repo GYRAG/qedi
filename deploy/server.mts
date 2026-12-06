@@ -57,11 +57,20 @@ await import("../services/bank/src/index.ts");
 await import("../services/shops/src/index.ts");
 await import("../services/agent/src/index.ts");
 
+/** A whole-number setting, or its default when unset. A typo stops the start instead of lifting a limit. */
+function wholeNumber(name: string, fallback: number): number {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`${name} must be a whole number`);
+  return n;
+}
+
 const budgetFile = join(repo, "data", "model-budget.json");
 const budget = new ModelBudget(
   {
-    perVisitorPerHour: Number(process.env.QEDI_MODEL_CALLS_PER_VISITOR_HOUR ?? 15),
-    perDay: Number(process.env.QEDI_MODEL_CALLS_PER_DAY ?? 60),
+    perVisitorPerHour: wholeNumber("QEDI_MODEL_CALLS_PER_VISITOR_HOUR", 15),
+    perDay: wholeNumber("QEDI_MODEL_CALLS_PER_DAY", 60),
   },
   existsSync(budgetFile) ? JSON.parse(readFileSync(budgetFile, "utf8")) as ModelBudgetState : undefined,
   s => writeFileSync(budgetFile, JSON.stringify(s)),
@@ -73,11 +82,13 @@ const commit = process.env.QEDI_COMMIT ?? process.env.RAILWAY_GIT_COMMIT_SHA ?? 
 const source = createHash("sha256")
   .update(readFileSync(new URL("./gateway.ts", import.meta.url))).update(readFileSync(new URL("./server.mts", import.meta.url)))
   .digest("hex").slice(0, 12);
-const send = (res: ServerResponse, status: number, body: unknown) => {
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+const send = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
   res.end(JSON.stringify(body));
 };
-const fail = (res: ServerResponse, status: number, code: string, message: string) => send(res, status, { error: { code, message } });
+const fail = (res: ServerResponse, status: number, code: string, message: string, headers?: Record<string, string>) =>
+  send(res, status, { error: { code, message } }, headers);
+const secondsToNextUtcDay = () => Math.ceil((new Date().setUTCHours(24, 0, 0, 0) - Date.now()) / 1000);
 
 /** Whether this cookie is a signed-in customer session, asked of the bank itself. */
 async function signedIn(cookie: string | undefined): Promise<boolean> {
@@ -104,11 +115,27 @@ function forward(req: IncomingMessage, res: ServerResponse, target: "bank" | "ag
     res.writeHead(upRes.statusCode ?? 502, out);
     upRes.pipe(res);
   });
-  up.on("error", () => { if (!res.headersSent) fail(res, 502, "UPSTREAM_UNAVAILABLE", "The demo service didn't answer; check the payment's status before trying again"); else res.destroy(); });
+  let tooLarge = false;
+  up.on("error", () => {
+    if (tooLarge) return;
+    if (!res.headersSent) fail(res, 502, "UPSTREAM_UNAVAILABLE", "The demo service didn't answer; check the payment's status before trying again");
+    else res.destroy();
+  });
   // A visitor who leaves doesn't stop a payment: the agent finishes the task and keeps its result for a replay.
   res.on("close", () => { if (!res.writableFinished) up.destroy(); });
+  // A GET carries no body (the handler refuses one), so nothing is read from the visitor after the reply starts.
+  if (req.method === "GET") { req.resume(); up.end(); return; }
   let size = 0;
-  req.on("data", (chunk: Buffer) => { size += chunk.length; if (size > MAX_BODY) { up.destroy(); fail(res, 413, "TOO_LARGE", "Request too large"); req.destroy(); } });
+  req.on("data", (chunk: Buffer) => {
+    size += chunk.length;
+    if (size <= MAX_BODY || tooLarge) return;
+    tooLarge = true;
+    req.unpipe(up); up.destroy();
+    // The upstream may have answered already (a streamed reply); then the only way to stop is to close the connection.
+    if (res.headersSent) { res.destroy(); req.destroy(); return; }
+    fail(res, 413, "TOO_LARGE", "Request too large", { connection: "close" });
+    res.once("finish", () => req.destroy());
+  });
   req.pipe(up);
 }
 
@@ -123,15 +150,20 @@ const server = createServer(async (req, res) => {
     if (!match) return fail(res, 404, "NOT_FOUND", "Unknown route");
     if (!originAllowed(req.headers, PUBLIC_ORIGINS)) return fail(res, 403, "ORIGIN_NOT_ALLOWED", "Requests come from the Qedi app only");
     if (Number(req.headers["content-length"] ?? 0) > MAX_BODY) return fail(res, 413, "TOO_LARGE", "Request too large");
+    if (method === "GET" && (req.headers["transfer-encoding"] !== undefined || Number(req.headers["content-length"] ?? 0) > 0))
+      return fail(res, 400, "BAD_REQUEST", "A GET request has no body");
     const { route } = match;
     if (route.access === "operator" && !secretMatches(req.headers["x-qedi-operator-token"], OPERATOR_TOKEN))
       return fail(res, 403, "OPERATOR_ONLY", "An operator action: not open on the public demo");
     if (route.access === "session" && !(await signedIn(req.headers.cookie)))
       return fail(res, 401, "SIGN_IN_REQUIRED", "Sign in first");
-    if (route.model) {
+    // The limits guard the Claude spend, so without a key (the offline fixture) there is nothing to count.
+    if (route.model && process.env.ANTHROPIC_API_KEY) {
       const verdict = budget.take(visitorOf(req.headers, req.socket.remoteAddress));
-      if (verdict === "daily_limit") return fail(res, 429, "DEMO_LIMIT", "The live demo's daily limit is used up. Try again tomorrow");
-      if (verdict === "visitor_limit") return fail(res, 429, "DEMO_LIMIT", "Too many requests from this visitor. Try again within the hour");
+      if (verdict === "daily_limit")
+        return fail(res, 429, "DEMO_DAILY_LIMIT", "The live demo's daily limit is used up. Try again tomorrow (UTC)", { "retry-after": String(secondsToNextUtcDay()) });
+      if (verdict === "visitor_limit")
+        return fail(res, 429, "DEMO_VISITOR_LIMIT", "Too many requests from this visitor. Try again within the hour", { "retry-after": "3600" });
     }
     forward(req, res, route.target, match.forwardPath);
   } catch {
@@ -140,8 +172,10 @@ const server = createServer(async (req, res) => {
 });
 
 const port = Number(process.env.PORT ?? 8080);
-server.listen(port, "0.0.0.0", () => {
-  console.log(JSON.stringify({ gateway: `0.0.0.0:${port}`, commit, source, tbc_mode: process.env.TBC_MODE, agent_mode: process.env.AGENT_MODE,
+// Without Vercel in front (a local test) the gateway checks no secret, so it answers this machine only.
+const host = ALLOW_DIRECT ? "127.0.0.1" : "0.0.0.0";
+server.listen(port, host, () => {
+  console.log(JSON.stringify({ gateway: `${host}:${port}`, commit, source, tbc_mode: process.env.TBC_MODE, agent_mode: process.env.AGENT_MODE,
     demo_confirmation: true, persistent: Boolean(persist), via_vercel_only: !ALLOW_DIRECT, operator_routes: OPERATOR_TOKEN ? "token" : "closed" }));
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); process.exit(0); });

@@ -9,3 +9,4 @@ node_modules
 **/dist
 integration/smoke/output
 .claude
+.vercel
