@@ -136,6 +136,17 @@ test("once the account has a passkey, the demo button can't add another: only a 
   assert.equal((await b.get("/api/session")).json().passkeys, 2);
 });
 
+test("the session check fails closed: a route that isn't listed as open needs a session", async () => {
+  const { app } = buildApp(makeDeps().deps);
+  app.get("/api/added-later", async () => ({ ok: true }));
+  const out = browser(app);
+  assert.equal((await out.get("/api/added-later")).json().error.code, "SIGN_IN_REQUIRED");
+  assert.equal((await out.post("/api/cards/rec_x/remove")).json().error.code, "SIGN_IN_REQUIRED");
+  assert.equal((await out.get("/api/payments")).statusCode, 200);   // the console's list stays open
+  assert.equal((await out.get("/api/no-such-route")).statusCode, 404);
+  assert.equal((await (await signedIn(app)).get("/api/added-later")).statusCode, 200);
+});
+
 test("the account comes from the verified passkey, not from the browser", async () => {
   const k = makeDeps();
   const { app } = buildApp(k.deps);
