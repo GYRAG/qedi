@@ -29,10 +29,17 @@ const jsonInit = (method: "GET" | "POST", body?: unknown, signal?: AbortSignal):
   signal,
 });
 
+// The app shell listens, so a session that ended (expired, signed out elsewhere) shows the sign-in screen.
+const signInListeners = new Set<() => void>();
+
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, jsonInit(method, body));
   const data: unknown = await res.json().catch(() => null);
-  if (!res.ok) throw errorOf(res, data, `${method} ${path}`);
+  if (!res.ok) {
+    const err = errorOf(res, data, `${method} ${path}`);
+    if (err.code === "SIGN_IN_REQUIRED") signInListeners.forEach((listener) => listener());
+    throw err;
+  }
   return data as T;
 }
 
@@ -44,19 +51,36 @@ const post = <T>(path: string, body: unknown = {}) => call<T>("POST", path, body
 const PASSKEY_FLAG = "qedi.passkey.registered";
 
 export const passkeyRegistered = (): boolean => localStorage.getItem(PASSKEY_FLAG) === "1";
+/** Since sign-in, the bank says how many passkeys the account has; the flag follows it. */
+export const rememberPasskey = (on: boolean): void => (on ? localStorage.setItem(PASSKEY_FLAG, "1") : localStorage.removeItem(PASSKEY_FLAG));
 
 const passkeyClient: PasskeyClient = {
   post,
   create: (options) => startRegistration({ optionsJSON: options as PublicKeyCredentialCreationOptionsJSON }),
   get: (options) => startAuthentication({ optionsJSON: options as PublicKeyCredentialRequestOptionsJSON }),
-  flag: {
-    get: passkeyRegistered,
-    set: (on) => (on ? localStorage.setItem(PASSKEY_FLAG, "1") : localStorage.removeItem(PASSKEY_FLAG)),
-  },
+  flag: { get: passkeyRegistered, set: rememberPasskey },
 };
 
 export const liveApi: QediApi = {
   mode: "live",
+
+  session: () => get("/api/session"),
+  signInDemo: () => post("/api/session/demo"),
+  async signInWithPasskey() {
+    const options = await post<PublicKeyCredentialRequestOptionsJSON>("/api/webauthn/login/options");
+    return post("/api/webauthn/login/verify", await startAuthentication({ optionsJSON: options }));
+  },
+  signOut: () => post("/api/session/signout"),
+  async addPasskey() {
+    const options = await post<PublicKeyCredentialCreationOptionsJSON>("/api/webauthn/register/options");
+    const added = await post<{ ok: boolean; credential_id: string }>("/api/webauthn/register/verify", await startRegistration({ optionsJSON: options }));
+    rememberPasskey(true);
+    return added;
+  },
+  onSignInRequired(listener) {
+    signInListeners.add(listener);
+    return () => signInListeners.delete(listener);
+  },
 
   listCards: () => get("/api/cards"),
   saveCard: () => post("/api/cards/save"),

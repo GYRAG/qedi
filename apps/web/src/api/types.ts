@@ -125,8 +125,26 @@ export interface DisputeView extends DisputeDecision {
   created_at: string;
 }
 
+/** GET /api/session (prototype sign-in, not in AGENTS.md §5 yet). */
+export type SessionView =
+  | { signed_in: false }
+  | { signed_in: true; customer_id: string; method: "demo" | "passkey"; fresh_until: string; passkeys: number };
+export type SignedIn = Extract<SessionView, { signed_in: true }>;
+
 export interface QediApi {
   readonly mode: "mock" | "live";
+
+  // Sign-in (prototype). Every customer route answers 401 SIGN_IN_REQUIRED without a session.
+  session(): Promise<SessionView>;
+  /** MOCK: the demo customer's sign-in button. Real: the bank's own sign-in (or TBC ID, PLAN.md §6). */
+  signInDemo(): Promise<SessionView>;
+  /** The browser's passkey prompt, then the bank's check; the bank opens a session for the passkey's account. */
+  signInWithPasskey(): Promise<SessionView>;
+  signOut(): Promise<{ ok: boolean }>;
+  /** Adds a passkey to the signed-in account. Without a sign-in in the last 5 minutes: 401 REAUTH_REQUIRED. */
+  addPasskey(): Promise<{ ok: boolean; credential_id: string }>;
+  /** Called when the bank says the session is gone (401 SIGN_IN_REQUIRED). Returns a function that stops listening. */
+  onSignInRequired(listener: () => void): () => void;
 
   listCards(): Promise<SavedCard[]>;
   saveCard(): Promise<{ approval_url: string }>;

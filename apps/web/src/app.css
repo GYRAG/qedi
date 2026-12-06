@@ -587,3 +587,24 @@ main.wrap { padding-bottom: 72px; }
 /* Scroll the review content instead of compressing its allowance card at short widths. */
 .setup-review-scroll { display: flex; flex-direction: column; }
 .setup-review-scroll > * { flex-shrink: 0; }
+
+/* Sign-in and the account dialog (prototype). One calm column on the paper, under the app's own header. */
+.signin { display: grid; justify-items: center; padding-top: clamp(40px, 11vh, 120px); padding-bottom: 64px; }
+.signin-card { width: 100%; max-width: 460px; display: grid; gap: 18px; }
+.signin-card h1 { font: 700 clamp(34px, 4.4vw, 50px)/1.12 var(--q-display-font); letter-spacing: .01em; }
+.signin-lead { color: var(--q-muted); font-size: 17px; line-height: 1.6; margin-top: -6px; }
+.signin-actions { display: grid; gap: 10px; margin: 8px 0 6px; }
+.signin-actions .q-button { width: 100%; justify-content: center; }
+.signin-card .q-hint { line-height: 1.55; }
+.signin-card .notice .row-actions { margin-top: 10px; }
+.account-button { padding-inline: 16px; }
+.account { display: grid; gap: 18px; min-width: min(420px, 100%); }
+.account-step { display: grid; gap: 6px; }
+.account-step h3 { font: 700 18px/1.3 var(--q-display-font); letter-spacing: .01em; }
+.account-step .row-actions { margin-top: 10px; }
+.account .notice .row-actions { margin-top: 10px; }
+.account-foot { margin-top: 6px; }
+@media (max-width: 720px) {
+  .signin { padding-top: 28px; }
+  .signin-card { gap: 16px; }
+}
