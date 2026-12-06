@@ -39,9 +39,6 @@ For the live shopping agent, set `ANTHROPIC_API_KEY` in the server environment f
 3. Open **აგენტი** and send the milk request above. Open **შეკვეთის ნახვა**. Check the goods, delivery and held amount before pressing **მიწოდების სიმულაცია და ჩამოჭრა**. Open the receipt and verify it. Returning to chat and repeating the same task reuses the payment.
 4. For an offline rehearsal use `npm.cmd run demo -- --fixture --demo-confirmation` and send `კვირის კალათა მიყიდე, მიწოდებიანად 100 ლარამდე.` This scripts the agent and rule draft. The bank, shop signatures, MCP and HTTP payment simulator still run.
 
-### GAIA submission
-
-The [organizer's brief and submission form](https://www.aiassociation.ge/ai-hackathon) request a public GitHub repository and a two-minute video. The hosted demo link is optional. This repository provides the local customer website. Video is the next submission step.
 
 | Repository requirement | Where to check it |
 |---|---|
