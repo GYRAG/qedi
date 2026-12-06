@@ -122,9 +122,13 @@ export function originAllowed(headers: Record<string, string | string[] | undefi
   return allowed.some(a => (typeof a === "string" ? a === origin : a.test(origin)));
 }
 
-/** The visitor's IP as Vercel forwarded it (the first x-forwarded-for entry), for the per-visitor limit. */
+/**
+ * The visitor's IP, for the per-visitor limit. Vercel sends it as x-vercel-forwarded-for. On the way to the
+ * backend x-forwarded-for starts with Vercel's own outgoing address instead, shared by many visitors.
+ */
 export function visitorOf(headers: Record<string, string | string[] | undefined>, socketAddress = "unknown"): string {
-  return first(headers["x-forwarded-for"])?.split(",")[0]?.trim() || first(headers["x-real-ip"]) || socketAddress;
+  const firstEntry = (h: string) => first(headers[h])?.split(",")[0]?.trim();
+  return firstEntry("x-vercel-forwarded-for") || firstEntry("x-forwarded-for") || first(headers["x-real-ip"]) || socketAddress;
 }
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);

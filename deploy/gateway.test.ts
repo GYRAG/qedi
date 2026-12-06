@@ -62,7 +62,8 @@ test("a page may call only from one of the demo's sites", () => {
   assert.throws(() => parseOrigins("http://*-team.vercel.app"), /Unsupported/);
 });
 
-test("the visitor is the first forwarded address", () => {
+test("the visitor is the address Vercel saw, not Vercel's own outgoing address", () => {
+  assert.equal(visitorOf({ "x-vercel-forwarded-for": "198.51.100.4", "x-forwarded-for": "76.76.21.1, 100.64.0.2", "x-real-ip": "76.76.21.1" }), "198.51.100.4");
   assert.equal(visitorOf({ "x-forwarded-for": "203.0.113.7, 76.76.21.1" }), "203.0.113.7");
   assert.equal(visitorOf({ "x-real-ip": "203.0.113.8" }), "203.0.113.8");
   assert.equal(visitorOf({}, "10.0.0.1"), "10.0.0.1");

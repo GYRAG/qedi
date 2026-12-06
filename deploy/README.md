@@ -48,6 +48,13 @@ npx vercel deploy
 
 Check the backend with `GET https://<backend>/health`.
 
+## Custom domain
+
+`qedi.llc.ge` is added to the Vercel project but not served yet. It needs two DNS records:
+
+- An `A` record for `qedi.llc.ge` with the address the project's **Settings > Domains** shows. A CNAME can't sit at the top of the domain's own zone.
+- Vercel's ownership check: a `TXT` record at `_vercel.llc.ge`. Vercel treats `llc.ge` as the domain's apex, but `llc.ge` belongs to the `.ge` registry, so the domain's owner can't add records there. Until Vercel verifies the domain another way, the demo stays on `https://qedi.vercel.app`.
+
 ## Run it locally
 
 ```powershell
