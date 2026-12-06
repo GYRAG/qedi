@@ -10,7 +10,7 @@ const CATEGORY_KA: Record<Category, string> = {
 
 // The names the customer app shows (shopName in apps/web/src/strings.ts); an unknown id shows as itself.
 // ponytail: a copy of the app's list. One list in packages/shared once the summary moves there (#10).
-const SHOP_KA: Record<string, string> = { shop_a: "მაღაზია A", shop_b: "მაღაზია B", shop_c: "მაღაზია C" };
+const SHOP_KA: Record<string, string> = { shop_a: "სუპერმარკეტი „ბაზარი“", shop_b: "მარკეტი „ფოთოლი“", shop_c: "„ექსპრეს მარკეტი“" };
 
 const tbilisiDate =(iso: string) => new Date(Date.parse(iso) + 4 * 3600_000).toISOString().slice(0, 10);
 
