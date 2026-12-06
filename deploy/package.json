@@ -1,0 +1,12 @@
+{
+  "name": "@qedi/deploy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx server.mts",
+    "check": "tsc --noEmit -p . && tsx --test gateway.test.ts"
+  },
+  "dependencies": {
+    "@qedi/shared": "*"
+  }
+}
