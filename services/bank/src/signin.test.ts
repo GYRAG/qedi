@@ -39,8 +39,8 @@ test("a passkey added from a fresh session signs the customer back in to the sam
   assert.equal(options.rp.id, "localhost");
   assert.deepEqual((await b.post("/api/webauthn/register/verify", passkey.register(options))).json(), { ok: true, credential_id: passkey.id });
   assert.equal((await b.get("/api/session")).json().passkeys, 1);
-  // The same passkey isn't offered for adding twice.
-  assert.deepEqual((await b.post("/api/webauthn/register/options")).json().excludeCredentials.map((c: { id: string }) => c.id), [passkey.id]);
+  // The demo button added the first passkey; another needs a passkey sign-in (tested below).
+  assert.equal((await b.post("/api/webauthn/register/options")).json().error.code, "REAUTH_REQUIRED");
 
   assert.deepEqual((await b.post("/api/session/signout")).json(), { ok: true });
   assert.equal(b.cookie, undefined);
@@ -117,13 +117,32 @@ test("adding a passkey needs a sign-in in the last 5 minutes, and only the sessi
   assert.equal((await b.get("/api/session")).json().passkeys, 0);
 });
 
+test("once the account has a passkey, the demo button can't add another: only a passkey sign-in can", async () => {
+  const { app } = buildApp(makeDeps().deps);
+  const early = await signedIn(app);   // options issued before the customer's first passkey
+  const earlyOptions = (await early.post("/api/webauthn/register/options")).json();
+  const { passkey } = await withPasskey(app);
+
+  const intruder = softwarePasskey();
+  assert.equal((await early.post("/api/webauthn/register/verify", intruder.register(earlyOptions))).json().error.code, "REAUTH_REQUIRED");
+  assert.equal((await (await signedIn(app)).post("/api/webauthn/register/options")).json().error.code, "REAUTH_REQUIRED");
+
+  const b = browser(app);
+  assert.equal((await b.post("/api/webauthn/login/verify", passkey.sign((await b.post("/api/webauthn/login/options")).json()))).statusCode, 200);
+  const second = softwarePasskey();
+  const options = (await b.post("/api/webauthn/register/options")).json();
+  assert.deepEqual(options.excludeCredentials.map((c: { id: string }) => c.id), [passkey.id]);   // the same passkey isn't offered twice
+  assert.deepEqual((await b.post("/api/webauthn/register/verify", second.register(options))).json(), { ok: true, credential_id: second.id });
+  assert.equal((await b.get("/api/session")).json().passkeys, 2);
+});
+
 test("the account comes from the verified passkey, not from the browser", async () => {
   const k = makeDeps();
   const { app } = buildApp(k.deps);
   // Another customer's passkey, added straight through the passkey store (the demo has one sign-in button only).
   const store = createPasskeys(k.deps.db, k.deps.now!);
   const theirs = softwarePasskey();
-  const owner = { id: "session_of_cus_other", customer_id: "cus_other" };
+  const owner = { id: "session_of_cus_other", customer_id: "cus_other", method: "demo" as const };
   await store.registerVerify(theirs.register(await store.registerOptions(owner)), owner);
 
   const b = await signedIn(app);   // this browser was the demo customer

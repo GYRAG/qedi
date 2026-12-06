@@ -19,7 +19,7 @@ const TTL_MS = 5 * 60_000;
 const SignInput = z.strictObject({ purpose: z.enum(["rule", "approval"]), hash: z.string().regex(/^[a-f0-9]{64}$/) });
 type PasskeyRow = { id: string; customer_id: string; public_key: Buffer; counter: number; transports: string };
 /** The session a passkey is added from: the caller has checked it signed in within the last 5 minutes. */
-type Owner = { id: string; customer_id: string };
+type Owner = { id: string; customer_id: string; method: "demo" | "passkey" };
 
 /** A verified assertion that hasn't been used yet. `use()` spends it inside the caller's transaction. */
 export type Confirmation = { challenge: string; credential_id: string; counter: number; assertion: unknown };
@@ -44,8 +44,16 @@ export function createPasskeys(db: Db, now: () => Date) {
     if (r.changes !== 1) throw invalid();
   }
 
+  // MOCK, as before: the demo button may add the account's first passkey. After that only a passkey sign-in adds
+  // another; otherwise anyone who can press the demo button could add their own and approve payments with it.
+  function mayAdd(owner: Owner) {
+    if (owner.method !== "passkey" && credentials(owner.customer_id).length)
+      throw new BankError(401, "REAUTH_REQUIRED", "Sign in with your passkey to add another");
+  }
+
   /** Options to add a passkey to the signed-in customer's account. The challenge is bound to that session. */
   async function registerOptions(owner: Owner) {
+    mayAdd(owner);
     const options = await generateRegistrationOptions({
       rpName: "Qedi", rpID: RP_ID, userName: owner.customer_id, userID: new TextEncoder().encode(owner.customer_id),
       attestationType: "none",
@@ -67,6 +75,7 @@ export function createPasskeys(db: Db, now: () => Date) {
     const { credential } = v.registrationInfo;
     db.transaction(() => {
       spend(decodeClientDataJSON(response.response.clientDataJSON).challenge, credential.id, null, "registration");
+      mayAdd(owner);   // again here: a passkey may have been added since these options were issued
       if (db.prepare("SELECT 1 FROM passkeys WHERE id = ?").get(credential.id)) throw new BankError(409, "PASSKEY_EXISTS", "This passkey is already added");
       db.prepare("INSERT INTO passkeys (id, customer_id, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)")
         .run(credential.id, owner.customer_id, Buffer.from(credential.publicKey), credential.counter, JSON.stringify(credential.transports ?? []), iso());
