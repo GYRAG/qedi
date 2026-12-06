@@ -33,6 +33,18 @@ export function consoleStatus(p: Parameters<typeof paymentStatus>[0]): StatusVie
 
 export const consoleReason = (code: ReasonCode): string => consoleText.reasons[code] ?? reasonLabel(code);
 
+/**
+ * The shop-data filter's reason ("rules: instruction_to_agent in shop_c (cheese_imeruli_1kg, coffee_250g)") in Georgian:
+ * what it found, in which listings, and which layer found it. Anything else shows as the bank wrote it.
+ */
+export function flagReasonText(reason: string): string {
+  const m = /^(rules|model): (\w+) in \S+ \((.+)\)$/.exec(reason);
+  const f = consoleText.flagged;
+  if (!m) return reason;
+  const [, by, kind, products] = m as unknown as [string, "rules" | "model", string, string];
+  return [f.kinds[kind as keyof typeof f.kinds] ?? kind, products, f.by[by]].join(" · ");
+}
+
 export interface EventView {
   title: string;
   /** Short facts from the event's allowlisted data: amount, shop, rail, from → to. */
@@ -73,7 +85,7 @@ export function eventView(e: AuditEvent): EventView {
       return { title: declined ? k.declined : k.decided(stateName(d.state)), facts, reasons, tone: declined ? "negative" : d.state === "pending_approval" ? "attention" : "positive" };
     }
     case "filter.flagged":
-      return { title: k.flagged, facts: typeof d.reason === "string" ? [...facts, d.reason] : facts, reasons: [], tone: "attention" };
+      return { title: k.flagged, facts: typeof d.reason === "string" ? [...facts, flagReasonText(d.reason)] : facts, reasons: [], tone: "attention" };
     case "approval.answered":
       return { title: d.approve === true ? k.approvalYes : k.approvalNo, facts, reasons, tone: "neutral" };
     case "dispute.recommended":

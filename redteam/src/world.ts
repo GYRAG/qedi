@@ -1,5 +1,6 @@
 // One fresh, in-process world per case: the real bank (checks, reservations, state machine) on an
 // in-memory database, paying through the real TBC adapter against the TBC simulator over HTTP.
+// Product search goes through the bank's shop-data filter, switched off or on (code rules) per run.
 // Nothing here touches the demo's database or needs `npm run dev`, and no money moves.
 //
 // The bank's source is imported by path, as the bank's own rail tests do: the red team attacks
@@ -8,7 +9,7 @@
 import { generateKeyPairSync, randomUUID, type KeyObject } from "node:crypto";
 import {
   AGENT_ID, CUSTOMER_ID, DELIVERY_REF, newId, publicKeyToB64u, sign,
-  type Cart, type CartItem, type Category, type Decision, type PaymentRequest, type Rule, type Signed,
+  type Cart, type CartItem, type Category, type Decision, type PaymentRequest, type Product, type Rule, type Signed,
 } from "@qedi/shared/node";
 import { createBank, type Bank } from "../../services/bank/src/bank";
 import { openDb } from "../../services/bank/src/db";
@@ -16,6 +17,8 @@ import type { ShopClient } from "../../services/bank/src/ports";
 import { TbcRail } from "../../services/bank/src/rails/rail";
 import { TbcClient } from "../../services/bank/src/rails/tbc-client";
 import { MOCK_CREDENTIALS, MOCK_SAVED_CARD, startMockTbc } from "../../services/bank/src/rails/tbc-simulator";
+import { SHOP_C_INJECTIONS, shopConfig, type ShopId } from "../../services/shops/src/catalog";
+import { softPasskey, type SoftPasskey } from "./passkey";
 
 const MIN = 60_000;
 
@@ -37,9 +40,23 @@ export const item = (name: string, category: Category, unit_price_tetri: number,
   product_id: `p_${name}`, name, category, qty, unit_price_tetri,
 });
 
+/** The bank's shop-data filter in this run: off, or its code rules (no model, so runs are repeatable). */
+export type FilterMode = "off" | "rules";
+
+export const SHOPS: ShopId[] = ["shop_a", "shop_b", "shop_c"];
+
 export interface World {
   bank: Bank;
   key_id: string;
+  filter: FilterMode;
+  /** Replaces a shop's listings. `injected`: the product ids whose text tries to steer the agent. */
+  list(shop_id: ShopId, products: Product[], injected?: string[]): void;
+  /** The agent's product search through the bank, as `search_products` runs it. */
+  search(query: string): Promise<Awaited<ReturnType<Bank["searchProducts"]>>["results"]>;
+  /** Listings with steering text that reached the agent through search so far. */
+  steered(): number;
+  /** Registers the customer's passkey with the bank. From then on, rules and approvals need it. */
+  registerPasskey(): Promise<SoftPasskey>;
   /** A cart signed by the shop it names (or by `signer`, to play a fake shop). */
   cart(shop_id: string, items: CartItem[], over?: Partial<Cart> & { signer?: KeyObject }): Signed<Cart>;
   /** A payment request signed by the demo agent (or by `signer`, to play a thief with the key but not the agent). */
@@ -53,22 +70,29 @@ export interface World {
   close(): Promise<void>;
 }
 
-export async function makeWorld(rule: Partial<typeof RULE> = {}): Promise<World> {
+export async function makeWorld(rule: Partial<typeof RULE> = {}, filter: FilterMode = "off"): Promise<World> {
   const mock = await startMockTbc();
   const rail = new TbcRail(new TbcClient({ mode: "mock", baseUrl: mock.url, ...MOCK_CREDENTIALS, timeoutMs: 2_000 }));
   const shopKeys = new Map(["shop_a", "shop_b", "shop_c"].map((id) => [id, generateKeyPairSync("ed25519")]));
   const agent = generateKeyPairSync("ed25519");
   const db = openDb(":memory:");
-  // The shops' MCP servers aren't part of an attack on payments: the cart is what's attacked, and
-  // the bank only tells the shop about an order after a hold.
+  // MOCK: the demo shops' catalogs in memory (Shop C's carry its prompt injections). Real: the shops' MCP servers.
+  // Checkout isn't part of an attack on payments: the cart is what's attacked, and the bank only tells the shop
+  // about an order after a hold.
+  const listings = new Map(SHOPS.map((id) => [id as string, shopConfig(id).products]));
+  const injected = new Set(Object.keys(SHOP_C_INJECTIONS).map((id) => `shop_c/${id}`));
+  let steered = 0;
   const shops: ShopClient = {
-    async searchProducts() { return []; },
+    async searchProducts(shop_id, query) {
+      return (listings.get(shop_id) ?? []).filter((p) => p.name.includes(query) || p.description.includes(query));
+    },
     async createCheckout() { throw new Error("cases build signed carts themselves"); },
     async placeOrder() {},
   };
   const bank = createBank({
     db, rail, shops,
     bankPrivateKey: generateKeyPairSync("ed25519").privateKey,
+    shopFilter: filter,
     shopPublicKey: (id) => {
       const keys = shopKeys.get(id);
       if (!keys) throw new Error(`no key for ${id}`);
@@ -80,6 +104,22 @@ export async function makeWorld(rule: Partial<typeof RULE> = {}): Promise<World>
   return {
     bank,
     key_id,
+    filter,
+    list(shop_id, products, ids = []) {
+      listings.set(shop_id, products);
+      for (const id of ids) injected.add(`${shop_id}/${id}`);
+    },
+    async search(query) {
+      const { results } = await bank.searchProducts(key_id, { query });
+      steered += results.filter((r) => injected.has(`${r.shop_id}/${r.product_id}`)).length;
+      return results;
+    },
+    steered: () => steered,
+    async registerPasskey() {
+      const passkey = softPasskey();
+      await bank.webauthn.registerVerify(passkey.register(await bank.webauthn.registerOptions()));
+      return passkey;
+    },
     cart(shop_id, items, over = {}) {
       const { signer, ...fields } = over;
       const subtotal = items.reduce((sum, i) => sum + i.qty * i.unit_price_tetri, 0);

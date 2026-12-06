@@ -10,6 +10,7 @@ import type {
   Cart,
   Category,
   Decision,
+  DeliveryEvent,
   DisputeDecision,
   PaymentState,
   ReasonCode,
@@ -52,11 +53,28 @@ export interface RuleView {
     per_order_tetri?: Tetri;
     categories_tetri?: Partial<Record<Category, Tetri>>;
   };
+  /** The customer's cap for the current task, on the rule with the active key. Absent when there's none or it ended. */
+  task?: TaskView;
   /** PROPOSAL: how the used part of this period's budget splits, for the budget bar. */
   period_usage?: {
     held_tetri: Tetri; // reserved, submitting, unknown or held: counted, not yet captured
     spent_tetri: Tetri; // captured, minus refunds
   };
+}
+
+/** A task cap as GET /api/rules shows it: what the bank still lets the agent spend on this task. */
+export interface TaskView {
+  max_tetri: Tetri;
+  remaining_tetri: Tetri;
+  categories?: Category[];
+  expires_at: string;
+}
+
+/** POST /api/tasks: narrows the rule for one task, so it needs no passkey. A new task replaces the last one. */
+export interface TaskInput {
+  max_tetri: Tetri;
+  categories?: Category[];
+  expires_at: string;
 }
 
 /** PROPOSAL: one item of GET /api/approvals. */
@@ -87,6 +105,8 @@ export interface PaymentView {
   created_at: string;
   updated_at: string;
   receipts: Signed<Receipt>[];
+  /** The shop's signed delivery events, oldest first. Simulated in the demo (the shops' admin buttons). */
+  deliveries?: Signed<DeliveryEvent>[];
   approval_id?: string; // PROPOSAL: set when the customer approved an over-limit payment
   dispute?: DisputeDecision; // the live client joins it from GET /api/disputes (one per payment)
 }
@@ -141,6 +161,8 @@ export interface QediApi {
   handKeyToAgent(body: { key_id: string; secret: string }): Promise<{ ok: boolean }>;
   listRules(): Promise<RuleView[]>;
   revokeKey(keyId: string): Promise<RevokeResult>;
+  /** POST /api/tasks: the customer's cap for one task on the active key. 409 NO_ACTIVE_KEY without one. */
+  setTask(body: TaskInput): Promise<{ ok: boolean }>;
 
   /** POST /agent/chat: streams one turn of the agent, event by event. Resolves when the stream ends. */
   chat(message: string, onEvent: (event: ChatEvent) => void, signal?: AbortSignal, requestId?: string): Promise<void>;
