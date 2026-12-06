@@ -456,7 +456,7 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     draftRule(text) {
       // MOCK: always the same rule. Real: A's rule converter (Claude) drafts it, B's code validates it.
       if (text.trim().length < 12) {
-        return reply({ needs_clarification: "რამდენის დახარჯვა შეუძლია ასისტენტს, რაში და რა პერიოდში?" });
+        return reply({ needs_clarification: "რამდენის დახარჯვა შეუძლია აგენტს, რაზე და რა პერიოდში?" });
       }
       const drafted = makeRule(0);
       return reply({ rule: drafted, summary: mockSummary(drafted), rule_hash: "mock_rule_hash" });
@@ -625,5 +625,15 @@ export function createMockApi({ now = () => new Date(), delay = 200 }: MockOptio
     },
 
     listShops: () => reply(["shop_a", "shop_b", "shop_c"].map((shop_id) => ({ shop_id, flagged: flags.get(shop_id) ?? null }))),
+
+    // MOCK: the in-browser preview is always signed in as the demo customer. Real: the bank's session routes.
+    session: () => reply(mockSession),
+    signInDemo: () => reply(mockSession),
+    signInWithPasskey: () => reply({ ...mockSession, method: "passkey" as const }),
+    signOut: () => reply({ ok: true }),
+    addPasskey: () => reply({ ok: true, credential_id: "mock_passkey" }),
+    onSignInRequired: () => () => undefined,
   };
 }
+
+const mockSession = { signed_in: true as const, customer_id: "cus_demo", method: "demo" as const, fresh_until: "2099-01-01T00:00:00.000Z", passkeys: 0 };

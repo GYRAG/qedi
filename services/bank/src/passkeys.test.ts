@@ -1,53 +1,16 @@
 import assert from "node:assert/strict";
-import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { test } from "node:test";
-import { isoCBOR } from "@simplewebauthn/server/helpers";
 import { hashOf } from "@qedi/shared/node";
 import { createBank } from "./bank";
+import { softwarePasskey } from "./test-passkey";
 import { MIN, T0, baseRule, item, makeDeps, setup } from "./test-helpers";
 
-// A software passkey: what a browser and an authenticator send, built by hand (P-256, "none" attestation).
-function authenticator(origin = "http://localhost:5173") {
-  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const { x, y } = publicKey.export({ format: "jwk" });
-  const credId = randomBytes(16);
-  const b64u = (b: Uint8Array) => Buffer.from(b).toString("base64url");
-  const sha = (b: Uint8Array | string) => createHash("sha256").update(b).digest();
-  const bytes = (b: Buffer) => new Uint8Array(b);
-  let counter = 0;
-  const authData = (flags: number, rest = Buffer.alloc(0)) => {
-    const c = Buffer.alloc(4); c.writeUInt32BE(++counter);
-    return Buffer.concat([sha("localhost"), Buffer.from([flags]), c, rest]);
-  };
-  const clientData = (type: string, challenge: string) => Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
-  const UP = 0x01, UV = 0x04, AT = 0x40;
-  return {
-    register(options: { challenge: string }) {
-      const cose = isoCBOR.encode(new Map<number, number | Uint8Array>([
-        [1, 2], [3, -7], [-1, 1], [-2, bytes(Buffer.from(x!, "base64url"))], [-3, bytes(Buffer.from(y!, "base64url"))],
-      ]));
-      const len = Buffer.alloc(2); len.writeUInt16BE(credId.length);
-      const ad = authData(UP | UV | AT, Buffer.concat([Buffer.alloc(16), len, credId, Buffer.from(cose)]));
-      const attestation = isoCBOR.encode(new Map<string, string | Uint8Array | Map<string, never>>([["fmt", "none"], ["attStmt", new Map<string, never>()], ["authData", bytes(ad)]]));
-      return {
-        id: b64u(credId), rawId: b64u(credId), type: "public-key", clientExtensionResults: {},
-        response: { clientDataJSON: b64u(clientData("webauthn.create", options.challenge)), attestationObject: b64u(attestation), transports: ["internal"] },
-      };
-    },
-    sign(options: { challenge: string }, verified = true) {
-      const ad = authData(verified ? UP | UV : UP);
-      const cd = clientData("webauthn.get", options.challenge);
-      return {
-        id: b64u(credId), rawId: b64u(credId), type: "public-key", clientExtensionResults: {},
-        response: { clientDataJSON: b64u(cd), authenticatorData: b64u(ad), signature: b64u(sign("sha256", Buffer.concat([ad, sha(cd)]), privateKey)) },
-      };
-    },
-  };
-}
-
+/** Signs the demo customer in and adds a passkey from that fresh session. */
 async function registerPasskey(bank: ReturnType<typeof createBank>) {
-  const passkey = authenticator();
-  assert.deepEqual(await bank.webauthn.registerVerify(passkey.register(await bank.webauthn.registerOptions())), { ok: true });
+  const passkey = softwarePasskey();
+  const { session } = bank.account.demoSignIn();
+  const added = await bank.webauthn.registerVerify(session, passkey.register(await bank.webauthn.registerOptions(session)));
+  assert.deepEqual(added, { ok: true, credential_id: passkey.id });
   return passkey;
 }
 
@@ -59,7 +22,7 @@ test("once the customer has a passkey, a rule needs it, over the exact grant sho
 
   await assert.rejects(options(), { code: "NO_PASSKEY" });
   const passkey = await registerPasskey(bank);
-  await assert.rejects(bank.webauthn.registerOptions(), { code: "PASSKEY_EXISTS" });   // nobody else adds a passkey
+  await assert.rejects(bank.webauthn.registerOptions(undefined), { code: "SIGN_IN_REQUIRED" });   // nobody signed out adds a passkey
 
   await assert.rejects(bank.confirmRule(grant), { code: "PASSKEY_REQUIRED" });
   assert.throws(() => bank.createRule(grant), { code: "PASSKEY_REQUIRED" });

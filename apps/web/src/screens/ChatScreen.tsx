@@ -4,10 +4,12 @@ import { applyEvent, endTurn, movedOn, type ChatItem, type ChatTurn } from "../c
 import { Button, ErrorText, Icon, Notice, errorText, useAction, useLoad } from "../components/ui";
 import { CartBreakdown } from "../components/PaymentSummary";
 import { RepeatOutcome, AnswerText } from "../components/ChatOutcome";
+import { OfferComparison } from "../components/Offers";
+import { comparisonOf } from "../offers";
 import { TaskCap } from "../components/TaskCap";
 import { gel } from "../format";
 import { reasonLabel, shopName, t } from "../strings";
-import { decisionView, paymentStatus } from "../view";
+import { decisionView, itemCount, paymentStatus } from "../view";
 
 // The transcript lives outside the screen, so it survives switching tabs while the agent works.
 let turns: ChatTurn[] = [];
@@ -151,6 +153,10 @@ export function ChatScreen({ tick, onChange }: { tick: number; onChange: () => v
 function Turn({ turn, payments, rules, repeated }: { turn: ChatTurn; payments: PaymentView[]; rules: RuleView[]; repeated: boolean }) {
   const hasPayment = turn.items.some(item => item.kind === "decision" && payments.some(p => p.id === item.decision.payment_id));
   const historical = turn.items.some(item => item.kind === "decision" && payments.some(p => p.id === item.decision.payment_id && movedOn(item.decision.status, p.state)));
+  // The offers sit between the agent's steps and the bank's decision, and fill in as the agent gets each cart.
+  const comparison = comparisonOf(turn);
+  const steps = turn.items.filter(item => item.kind === "step");
+  const rest = turn.items.filter(item => item.kind !== "step" && !(repeated && hasPayment && item.kind === "decision"));
   return (
     <li className="chat-turn">
       <p className="chat-you">
@@ -159,8 +165,10 @@ function Turn({ turn, payments, rules, repeated }: { turn: ChatTurn; payments: P
       </p>
       <div className="chat-agent">
         {repeated && !hasPayment && <p className="chat-replay" role="status"><Icon name="return" size="sm" />{t.chat.replayed}</p>}
-        {turn.state !== "running" && turn.items.some(item => item.kind === "step") && <details className="q-disclosure chat-trace"><summary>{t.chat.steps}</summary>{turn.items.filter(item => item.kind === "step").map((item, i) => <Item key={i} item={item} payments={payments} />)}</details>}
-        {turn.items.filter(item => (item.kind !== "step" || turn.state === "running") && !(repeated && hasPayment && item.kind === "decision")).map((item, i) => (
+        {turn.state !== "running" && steps.length > 0 && <details className="q-disclosure chat-trace"><summary>{t.chat.steps}</summary>{steps.map((item, i) => <Item key={i} item={item} payments={payments} />)}</details>}
+        {turn.state === "running" && steps.map((item, i) => <Item key={i} item={item} payments={payments} />)}
+        {comparison.offers.length > 0 && <OfferComparison id={`offers-${turn.id}`} comparison={comparison} overLimit={rules[0]?.rule.over_limit} />}
+        {rest.map((item, i) => (
           (repeated || historical) && item.kind === "answer" ? <details key={i} className="q-disclosure"><summary>{t.chat.savedAnswer}</summary><Item item={item} payments={payments} /></details> : <Item key={i} item={item} payments={payments} />
         ))}
         {repeated && turn.state === "done" && <RepeatOutcome turn={turn} payments={payments} rules={rules} />}
@@ -212,7 +220,12 @@ function Item({ item, payments }: { item: ChatItem; payments: PaymentView[] }) {
             {payment && <span className="chat-amount">{gel(payment.amount_tetri)}</span>}
           </header>
           {payment?.shop_id && <p className="chat-shop">{shopName(payment.shop_id)}</p>}
-          {payment?.cart && <CartBreakdown cart={payment.cart} />}
+          {payment?.cart && (
+            <details className="q-disclosure chat-basket">
+              <summary>{t.chat.basketItems(itemCount(payment.cart))}</summary>
+              <CartBreakdown cart={payment.cart} />
+            </details>
+          )}
           {/* A declined payment's note is its first reason, which the list below already names. */}
           {shown.note && !d.reasons.some((r) => reasonLabel(r) === shown.note) && <p>{shown.note}</p>}
           {d.reasons.length > 0 && (

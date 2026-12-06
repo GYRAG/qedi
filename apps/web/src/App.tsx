@@ -1,14 +1,17 @@
 import { DemoMode } from './components/DemoMode';
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
-import { api } from "./api";
+import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { api, session as sessionStore, type SignedIn } from "./api";
+import { AccountButton } from "./components/Account";
+import { ThemeSwitch } from "./components/ThemeSwitch";
 import { usePasskeyStatus } from "./components/Passkey";
-import { Icon, Shape, useLoad } from "./components/ui";
+import { Icon, Loading, Shape, useLoad } from "./components/ui";
 import { date } from "./format";
 import type { IconName, ShapeName } from "./icons";
 import { ApprovalScreen } from "./screens/ApprovalScreen";
 import { ChatScreen } from "./screens/ChatScreen";
 import { HistoryScreen } from "./screens/HistoryScreen";
 import { RulesScreen } from "./screens/RulesScreen";
+import { SignInScreen } from "./screens/SignInScreen";
 import { t } from "./strings";
 
 const TABS = ["rules", "agent", "approvals", "history"] as const;
@@ -31,7 +34,18 @@ const route = (): { tab: Tab; param?: string } => {
   return { tab, param: param ? decodeURIComponent(param) : undefined };
 };
 
+/** The customer app, behind sign-in (prototype): the bank's session decides which screen shows. */
 export function App() {
+  const state = useSyncExternalStore(sessionStore.subscribe, sessionStore.get);
+  useEffect(() => {
+    void sessionStore.refresh();
+  }, []);
+  if (state.status === "loading") return <div className="app q-surface"><main className="wrap"><Loading /></main></div>;
+  if (state.status === "signed-out") return <SignInScreen notice={state.notice} />;
+  return <CustomerApp session={state.session} />;
+}
+
+function CustomerApp({ session }: { session: SignedIn }) {
   const [{ tab, param }, setRoute] = useState(route);
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((n) => n + 1), []);
@@ -97,6 +111,8 @@ export function App() {
                 {t.passkey.protected}
               </span>
             )}
+            <ThemeSwitch />
+            <AccountButton session={session} />
           </span>
         </div>
       </header>

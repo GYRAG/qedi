@@ -32,11 +32,14 @@ export interface PasskeyGate {
   confirm(purpose: PasskeyPurpose, hash: string): Promise<Confirmed | null>;
   /** The bank asked for a passkey (401 PASSKEY_REQUIRED): stop offering the plain button. */
   requirePasskey(): void;
+  /** The signed-in account has a passkey or not, as the bank says (GET /api/session). */
+  sync(registered: boolean): void;
 }
 
 export function createPasskeyGate(
   api: Pick<QediApi, "mode" | "confirmWithPasskey">,
   registered: () => boolean,
+  remember: (registered: boolean) => void = () => undefined,
 ): PasskeyGate {
   let status: PasskeyStatus = api.mode === "mock" ? "demo" : registered() ? "ready" : "unknown";
   const listeners = new Set<() => void>();
@@ -67,6 +70,11 @@ export function createPasskeyGate(
     },
     requirePasskey() {
       if (status === "missing") set("unknown");
+    },
+    sync(on) {
+      if (status === "demo") return;
+      remember(on);
+      set(on ? "ready" : "unknown");
     },
   };
 }

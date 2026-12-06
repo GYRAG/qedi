@@ -6,6 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { DELIVERY_REF, type Cart, type Decision, type Signed } from "@qedi/shared/node";
 import { buildApp } from "./app";
 import { baseRule, makeDeps } from "./test-helpers";
+import { signedIn } from "./test-passkey";
 
 test("end to end over HTTP and MCP: rule, key, cart, payment", async () => {
   const k = makeDeps();
@@ -13,8 +14,10 @@ test("end to end over HTTP and MCP: rule, key, cart, payment", async () => {
   await app.listen({ host: "127.0.0.1", port: 0 });
   const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
   try {
+    const signIn = await fetch(base + "/api/session/demo", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const cookie = signIn.headers.get("set-cookie")!.split(";")[0];
     const created = await fetch(base + "/api/rules", {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST", headers: { "content-type": "application/json", cookie },
       body: JSON.stringify({ rule: baseRule, agent_id: "agent_demo", agent_public_key: k.agentPublicKey }),
     });
     assert.equal(created.status, 200);
@@ -62,21 +65,23 @@ test("/tbc/callback answers 200 to anything, as TBC asks", async () => {
 
 test("approval routes are mounted", async () => {
   const { app } = buildApp(makeDeps().deps);
-  const list = await app.inject({ method: "GET", url: "/api/approvals" });
+  const b = await signedIn(app);
+  const list = await b.get("/api/approvals");
   assert.deepEqual([list.statusCode, list.json()], [200, []]);
-  const answer = await app.inject({ method: "POST", url: "/api/approvals/appr_none", payload: { approve: true } });
+  const answer = await b.post("/api/approvals/appr_none", { approve: true });
   assert.deepEqual([answer.statusCode, answer.json().error.code], [404, "NOT_FOUND"]);
 });
 
 test("cancel and shop-event routes are mounted", async () => {
   const { app } = buildApp(makeDeps().deps);
-  const cancel = await app.inject({ method: "POST", url: "/api/payments/pay_none/cancel" });
+  const b = await signedIn(app);
+  const cancel = await b.post("/api/payments/pay_none/cancel");
   assert.deepEqual([cancel.statusCode, cancel.json().error.code], [404, "NOT_FOUND"]);
   const event = await app.inject({ method: "POST", url: "/shop-events", payload: { junk: true } });
   assert.deepEqual([event.statusCode, event.json().error.code], [400, "INVALID_REQUEST"]);
   const shops = await app.inject({ method: "GET", url: "/api/shops" });
   assert.deepEqual([shops.statusCode, shops.json().length], [200, 3]);
-  const task = await app.inject({ method: "POST", url: "/api/tasks", payload: { max_tetri: 6_000, expires_at: "2099-01-01T00:00:00.000Z" } });
+  const task = await b.post("/api/tasks", { max_tetri: 6_000, expires_at: "2099-01-01T00:00:00.000Z" });
   assert.deepEqual([task.statusCode, task.json().error.code], [409, "NO_ACTIVE_KEY"]);
 });
 
@@ -84,7 +89,7 @@ test("dispute routes are mounted", async () => {
   const { app } = buildApp(makeDeps().deps);
   const list = await app.inject({ method: "GET", url: "/api/disputes" });
   assert.deepEqual([list.statusCode, list.json()], [200, []]);
-  const file = await app.inject({ method: "POST", url: "/api/disputes", payload: { payment_id: "pay_none", text: "Never delivered" } });
+  const file = await (await signedIn(app)).post("/api/disputes", { payment_id: "pay_none", text: "Never delivered" });
   assert.deepEqual([file.statusCode, file.json().error.code], [404, "NOT_FOUND"]);
   const confirm = await app.inject({ method: "POST", url: "/api/disputes/disp_none/confirm", payload: { confirm: true } });
   assert.deepEqual([confirm.statusCode, confirm.json().error.code], [404, "NOT_FOUND"]);

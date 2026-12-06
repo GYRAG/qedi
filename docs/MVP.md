@@ -33,7 +33,7 @@ npm run demo -- --fixture --demo-confirmation
 
 Open the printed `urls.web`. The launcher uses free ports, a fresh SQLite database, normal service entry points and the HTTP simulator. It refuses an existing database. Use another fresh clone for a repeat rehearsal.
 
-1. Click **ანგარიშის მიბმა**. This establishes simulated funding only, not spending permission. Account wording is a presentation change; the saved-card payment contract is unchanged.
+1. Click **დემო მომხმარებლით შესვლა**, then **ანგარიშის მიბმა**. The demo sign-in stands in for the bank's own sign-in; passkey sign-in is off in this mode. Linking establishes simulated funding only, not spending permission. Account wording is a presentation change; the saved-card payment contract is unchanged.
 2. Create this rule: `სურსათზე სულ 500 ლარი, ერთ შეკვეთაზე 100 ლარი, გადაჭარბებაზე უარი.` Review the summary and confirm with the labeled demo button. The first click detects the fallback; the next confirms.
 3. Send `კვირის კალათა მიყიდე, მიწოდებიანად 100 ლარამდე.` The offline fixture compares signed offers and selects the supported **93.20 GEL** delivered basket. This does not prove live-model reasoning or an initial bank decline.
 4. Open the payment. **თანხა დაბლოკილია** means held, not paid. Click **მიწოდების სიმულაცია და ჩამოჭრა** to simulate delivery and capture.

@@ -109,6 +109,14 @@ export function RuleSetup({
               onChange={(e) => setText(e.target.value)}
             />
           </label>
+          <div className="setup-suggestions" role="group" aria-label={t.setup.suggestionsLabel}>
+            <span className="q-hint">{t.setup.suggestionsLabel}</span>
+            {t.setup.suggestions.map((suggestion) => (
+              <button key={suggestion} type="button" className="chat-suggestion" aria-pressed={text === suggestion} onClick={() => setText(suggestion)}>
+                {suggestion}
+              </button>
+            ))}
+          </div>
           {step.question && (
             <Notice tone="attention" icon="ask">
               <strong>{t.setup.clarify}</strong>

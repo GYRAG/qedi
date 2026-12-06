@@ -78,13 +78,13 @@ export function ruleLines(rule: Rule): RuleLine[] {
   if (rule.per_order_max_tetri !== undefined) {
     lines.push({ icon: "cart", label: t.rule.perOrder, value: `${gel(rule.per_order_max_tetri)}-მდე, ${t.rule.perOrderNote}` });
   }
+  lines.push({ icon: "ask", label: t.rule.overLimit, value: t.rule.overLimitValue[rule.over_limit] });
   lines.push({ icon: "tag", label: t.rule.categories, value: rule.categories.map((c) => categoryName[c]).join(", ") });
   for (const [category, budget] of Object.entries(rule.category_budgets_tetri ?? {})) {
     if (budget === undefined) continue;
     lines.push({ icon: "tag", label: t.rule.categoryBudget(categoryName[category as Category]), value: gel(budget) });
   }
   lines.push({ icon: "store", label: t.rule.shops, value: rule.shops.map(shopName).join(", ") });
-  lines.push({ icon: "ask", label: t.rule.overLimit, value: t.rule.overLimitValue[rule.over_limit] });
   lines.push({ icon: "clock", label: t.rule.expires, value: date(rule.expires_at) });
   if (rule.funding.kind === "tbc_saved_card") {
     lines.push({ icon: "wallet", label: t.rule.card, value: maskedAccount(rule.funding.masked) });

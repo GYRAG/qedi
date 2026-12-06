@@ -5,7 +5,7 @@ import type { Decision, PaymentState, ReasonCode } from "@qedi/shared";
 import type { ChatEvent } from "./api/types";
 
 export type ChatItem =
-  | { kind: "step"; text: string }
+  | { kind: "step"; text: string; data?: unknown } // data: the tool call or result the agent reported, for the offers view
   | { kind: "decision"; decision: Decision }
   | { kind: "answer"; text: string }
   | { kind: "error"; text: string };
@@ -44,7 +44,7 @@ export function applyEvent(turn: ChatTurn, event: ChatEvent): ChatTurn {
   if (turn.state !== "running") return turn; // nothing counts after the turn ended
   switch (event.type) {
     case "step":
-      return { ...turn, items: [...turn.items, { kind: "step", text: event.text }] };
+      return { ...turn, items: [...turn.items, { kind: "step", text: event.text, ...(event.data !== undefined ? { data: event.data } : {}) }] };
     case "decision": {
       // The Decision, not the agent's sentence: its reasons are shown in Georgian, and it links to the payment.
       const decision = decisionOf(event.data);

@@ -12,6 +12,7 @@ import type { Db } from "./db";
 import { recommend, type DisputeCase, type DisputeFacts, type DisputeReads, type ExplainDispute } from "./disputes";
 import { createPasskeys, type Confirmation } from "./passkeys";
 import { BankError, type HoldResult, type Rail, type ShopClient } from "./ports";
+import { createSessions, type Session } from "./sessions";
 import { judgeHold, type ChangeResult } from "./rails/rail";
 import { summarize } from "./summary";
 
@@ -157,6 +158,7 @@ export function createBank(deps: BankDeps) {
   const iso = () => now().toISOString();
   const railTimeoutMs = deps.railTimeoutMs ?? 15_000;
   const passkeys = createPasskeys(db, now);
+  const sessions = createSessions(db, now);
   const passkeyRequired = () => new BankError(401, "PASSKEY_REQUIRED", "Confirm with your passkey");
 
   const getKey = (id: string) => db.prepare("SELECT * FROM keys WHERE id = ?").get(id) as KeyRow | undefined;
@@ -1095,10 +1097,54 @@ export function createBank(deps: BankDeps) {
   const onEvent = (listener: (e: AuditEvent) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 
   // WebAuthn routes. An approval's challenge can only be issued for the grant of an approval that's waiting.
+  // A passkey is added only from a session that signed in within the last 5 minutes, to that session's account.
   const webauthn = {
-    registerOptions: passkeys.registerOptions,
-    registerVerify: passkeys.registerVerify,
+    async registerOptions(s: Session | undefined) {
+      return passkeys.registerOptions(sessions.requireFresh(s));
+    },
+    async registerVerify(s: Session | undefined, body: unknown) {
+      const owner = sessions.requireFresh(s);
+      const added = await passkeys.registerVerify(body, owner);
+      inTx(() => audit("passkey.added", owner.customer_id, undefined, { signed_in_with: owner.method }));
+      return added;
+    },
     signOptions: (body: unknown) => passkeys.signOptions(body, hash => listApprovals().some(a => hashOf(a.grant) === hash)),
+  };
+
+  // Customer sign-in (prototype, not in AGENTS.md §5 yet). Sessions carry no secrets in audit events.
+  const account = {
+    find: sessions.find,
+    status(s?: Session) {
+      return s
+        ? { signed_in: true as const, customer_id: s.customer_id, method: s.method, fresh_until: sessions.freshUntil(s), passkeys: passkeys.count(s.customer_id) }
+        : { signed_in: false as const };
+    },
+    // MOCK: one button signs in the demo customer. Real: the bank's own sign-in (or TBC ID, PLAN.md §6).
+    demoSignIn() {
+      return inTx(() => {
+        const started = sessions.start(CUSTOMER_ID, "demo");
+        audit("session.started", CUSTOMER_ID, undefined, { method: "demo" });
+        return started;
+      });
+    },
+    passkeyOptions: () => passkeys.loginOptions(),
+    /** Verifies the assertion, spends its challenge and starts a session for the credential's account, in one transaction. */
+    async passkeySignIn(assertion: unknown) {
+      const checked = await passkeys.loginCheck(assertion);
+      return inTx(() => {
+        passkeys.use(checked, checked.credential_id, "sign-in");
+        const started = sessions.start(checked.customer_id, "passkey", checked.credential_id);
+        audit("session.started", checked.customer_id, undefined, { method: "passkey" });
+        return started;
+      });
+    },
+    signOut(token?: string) {
+      inTx(() => {
+        const ended = sessions.end(token);
+        if (ended) audit("session.ended", ended.customer_id, undefined, { method: ended.method });
+      });
+      return { ok: true };
+    },
   };
 
   recover();
@@ -1106,7 +1152,7 @@ export function createBank(deps: BankDeps) {
   return {
     draft, createRule, confirmRule, listRules, listApprovals, answerApproval, revokeKey, keyForSecret, limits, setTask, searchProducts, createCart,
     requestPayment, reserve, submit, paymentStatus, reconcile, reconcileChecked, listPayments,
-    cancelHold: (paymentId: string) => changeHold(paymentId, "cancel"), shopEvent, webauthn,
+    cancelHold: (paymentId: string) => changeHold(paymentId, "cancel"), shopEvent, webauthn, account,
     flagShop, unflagShop, listShops, sealNow, verifyReceipt, fileDispute, confirmDispute, listDisputes, onEvent, recentEvents,
   };
 }

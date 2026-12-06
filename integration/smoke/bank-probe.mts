@@ -14,8 +14,11 @@ const noCallback = process.argv.includes('--drop-no-callback');
 const reconcileHeld = process.argv.includes('--reconcile-held');
 assert.ok(!(drop && noCallback), 'Choose --drop or --drop-no-callback');
 assert.ok(!reconcileHeld || noCallback, '--reconcile-held requires --drop-no-callback');
+// Customer routes need a signed-in session (prototype sign-in): the demo button, once.
+let cookie = '';
 async function json(url: string, body?: unknown) {
-  const r = await fetch(url, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!cookie && url.startsWith(urls.bank)) cookie = (await fetch(urls.bank + '/api/session/demo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).headers.get('set-cookie')!.split(';')[0];
+  const r = await fetch(url, body === undefined ? { headers: { cookie } } : { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
   assert.equal(r.status, 200); return await r.json() as any;
 }
 assert.equal((await json(urls.bank + '/api/payments')).length, 0, 'Use a fresh bank');

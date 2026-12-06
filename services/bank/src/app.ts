@@ -1,13 +1,53 @@
 import { registerHackathon } from './hackathon';
-import Fastify from "fastify";
+import Fastify, { type FastifyRequest } from "fastify";
+import { PORTS, URLS } from "@qedi/shared/node";
 import { createBank, type BankDeps } from "./bank";
 import { registerMcp } from "./mcp";
 import { BankError } from "./ports";
 import { tbcCallback } from "./rails/callback";
+import { SESSION_TTL_MS } from "./sessions";
+
+// Every /api route needs the customer's session except these, so a new route stays closed until it's listed here.
+// ponytail: the console has no sign-in yet, so its routes and the lists it reads are open. Give it one before real use.
+const OPEN_ROUTES = new Set([
+  // signing in and out
+  "GET /api/session", "POST /api/session/demo", "POST /api/session/signout",
+  "POST /api/webauthn/login/options", "POST /api/webauthn/login/verify",
+  // the console
+  "GET /api/payments", "POST /api/payments/:id/reconcile", "GET /api/shops", "POST /api/shops/:id/unflag",
+  "GET /api/disputes", "POST /api/disputes/:id/confirm", "GET /api/receipts/:id/verify", "GET /api/events",
+  // MOCK: the simulator's demo controls (hackathon.ts). Real: there are none.
+  "GET /api/demo", "GET /api/demo/receipts/:id/verify", "POST /api/demo/next", "GET /api/demo/stats",
+  "GET /api/demo/payments/:id/evidence", "POST /api/demo/payments/:id/deliver",
+]);
 
 export function buildApp(deps: BankDeps) {
   const bank = createBank(deps);
   const app = Fastify();
+
+  // The session token lives in an HttpOnly, SameSite=Strict cookie. Its name carries the web port, so two local
+  // Qedi instances on different ports don't overwrite each other's cookie (cookies ignore ports).
+  const COOKIE = `qedi_session_${PORTS.web}`;
+  const tokenOf = (req: FastifyRequest) => {
+    for (const part of (req.headers.cookie ?? "").split(";")) {
+      const eq = part.indexOf("=");
+      if (eq > 0 && part.slice(0, eq).trim() === COOKIE) return part.slice(eq + 1).trim() || undefined;
+    }
+    return undefined;
+  };
+  const sessionOf = (req: FastifyRequest) => bank.account.find(tokenOf(req));
+  const cookie = (token: string, maxAgeS: number) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeS}`;
+
+  app.addHook("onRequest", async (req, reply) => {
+    if (!req.url.startsWith("/api/")) return;
+    // A page on another origin can't post to the bank, other localhost ports included (they count as the same site).
+    const origin = req.headers.origin;
+    if (req.method === "POST" && origin && origin !== URLS.web)
+      return reply.code(403).send({ error: { code: "ORIGIN_NOT_ALLOWED", message: "Requests come from the Qedi app only" } });
+    const route = req.routeOptions.url;   // undefined for an unknown path, which answers 404
+    if (route && !OPEN_ROUTES.has(`${req.method} ${route}`) && !sessionOf(req))
+      return reply.code(401).send({ error: { code: "SIGN_IN_REQUIRED", message: "Sign in first" } });
+  });
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof BankError) return reply.code(err.status).send({ error: { code: err.code, message: err.message } });
@@ -36,9 +76,29 @@ export function buildApp(deps: BankDeps) {
   app.post("/api/disputes", async req => bank.fileDispute(req.body));
   app.post<Id>("/api/disputes/:id/confirm", async req => bank.confirmDispute(req.params.id, req.body));
 
-  app.post("/api/webauthn/register/options", async () => bank.webauthn.registerOptions());
-  app.post("/api/webauthn/register/verify", async req => bank.webauthn.registerVerify(req.body));
+  app.post("/api/webauthn/register/options", async req => bank.webauthn.registerOptions(sessionOf(req)));
+  app.post("/api/webauthn/register/verify", async req => bank.webauthn.registerVerify(sessionOf(req), req.body));
   app.post("/api/webauthn/sign/options", async req => bank.webauthn.signOptions(req.body));
+
+  // Sign-in. A new sign-in ends this browser's previous session; sign-out ends it and clears the cookie.
+  app.get("/api/session", async req => bank.account.status(sessionOf(req)));
+  app.post("/api/session/demo", async (req, reply) => {
+    bank.account.signOut(tokenOf(req));
+    const { token, session } = bank.account.demoSignIn();
+    reply.header("set-cookie", cookie(token, SESSION_TTL_MS / 1000));
+    return bank.account.status(session);
+  });
+  app.post("/api/webauthn/login/options", async () => bank.account.passkeyOptions());
+  app.post("/api/webauthn/login/verify", async (req, reply) => {
+    const { token, session } = await bank.account.passkeySignIn(req.body);
+    bank.account.signOut(tokenOf(req));
+    reply.header("set-cookie", cookie(token, SESSION_TTL_MS / 1000));
+    return bank.account.status(session);
+  });
+  app.post("/api/session/signout", async (req, reply) => {
+    reply.header("set-cookie", cookie("", 0));
+    return bank.account.signOut(tokenOf(req));
+  });
 
   app.post("/shop-events", async req => bank.shopEvent(req.body));
 
