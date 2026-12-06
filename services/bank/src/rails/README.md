@@ -82,9 +82,8 @@ hold and a hold recovered by reconciliation notify the shop via `placeOrder`.
 For manual reconciliation, [reconcileChecked](../bank.ts) requires a provider
 payment ID, fetches its details and calls `judgeHold`. Missing records, an
 unavailable provider or a conflicting verdict leave the reservation in place.
-There is one trust boundary: when the provider omits our payment reference,
-the manual route uses the analyst's association with the local payment.
-The automatic callback requires the provider to echo that reference.
+Both the manual route and the automatic callback require the provider to echo our
+payment reference. A matching amount alone leaves the payment unresolved.
 
 ## Rehearse the saved-card demo
 
