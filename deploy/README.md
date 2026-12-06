@@ -18,7 +18,7 @@ The gateway is the backend's only public port. A request passes only if:
 3. **The page is one of the demo's sites** (`QEDI_PUBLIC_ORIGINS`). The bank then sees its usual local origin, so its own check keeps working. The host's `x-forwarded-host` can't be used for this: Railway's edge replaces it.
 4. **The visitor is signed in** to the demo, except for signing in itself, `GET /api/demo` and the simulator's request counters.
 5. **Operator and simulator controls carry the operator token** (`x-qedi-operator-token`): reconcile, unflag, dispute confirm, the simulator's failure switch and its evidence lookup. Without `QEDI_OPERATOR_TOKEN` set they are closed.
-6. **Routes that call Claude are within the limits**: the agent chat, rule drafting and dispute filing. The defaults are 15 calls per visitor per hour and 60 a day for everyone, and the day's count survives restarts.
+6. **Routes that call Claude are within the limits**: the agent chat, rule drafting and dispute filing. The defaults are 15 calls per visitor per hour and 60 a day for everyone, and the day's count survives restarts. A visitor is told apart by the address Vercel forwards, which a visitor can sometimes forge, so only the daily limit is firm.
 
 Passkeys are bound to `http://localhost:5173` (AGENTS.md §5), so the hosted demo confirms rules and approvals with the app's labeled demo button (`QEDI_DEMO_CONFIRMATION=1`, set by `server.mts`).
 

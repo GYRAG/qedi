@@ -125,6 +125,8 @@ export function originAllowed(headers: Record<string, string | string[] | undefi
 /**
  * The visitor's IP, for the per-visitor limit. Vercel sends it as x-vercel-forwarded-for. On the way to the
  * backend x-forwarded-for starts with Vercel's own outgoing address instead, shared by many visitors.
+ * Vercel doesn't always replace a value the visitor sent in that header, so the per-visitor limit only keeps
+ * honest visitors from crowding each other out; the daily limit is what caps the spend.
  */
 export function visitorOf(headers: Record<string, string | string[] | undefined>, socketAddress = "unknown"): string {
   const firstEntry = (h: string) => first(headers[h])?.split(",")[0]?.trim();
