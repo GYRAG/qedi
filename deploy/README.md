@@ -15,7 +15,7 @@ The gateway is the backend's only public port. A request passes only if:
 
 1. **It came through Vercel.** Vercel sets the `x-qedi-proxy-secret` header on every forwarded request (`vercel.json`); a visitor can't set or override it. Anything else gets 403.
 2. **Its route is listed** in `gateway.ts`. `/mcp`, `/shop-events`, `/tbc/callback` and the shops' and simulator's `/admin` routes stay on `127.0.0.1`.
-3. **The page is the site the visitor opened.** The `Origin` must equal the protocol and host Vercel forwarded. The bank then sees its usual local origin, so its own check keeps working.
+3. **The page is one of the demo's sites** (`QEDI_PUBLIC_ORIGINS`). The bank then sees its usual local origin, so its own check keeps working. The host's `x-forwarded-host` can't be used for this: Railway's edge replaces it.
 4. **The visitor is signed in** to the demo, except for signing in itself, `GET /api/demo` and the simulator's request counters.
 5. **Operator and simulator controls carry the operator token** (`x-qedi-operator-token`): reconcile, unflag, dispute confirm, the simulator's failure switch and its evidence lookup. Without `QEDI_OPERATOR_TOKEN` set they are closed.
 6. **Routes that call Claude are within the limits**: the agent chat, rule drafting and dispute filing. The defaults are 15 calls per visitor per hour and 60 a day for everyone, and the day's count survives restarts.
@@ -29,6 +29,7 @@ On the backend host:
 | Variable | Value |
 |---|---|
 | `QEDI_PROXY_SECRET` | A long random value. Must equal the Vercel project's `QEDI_PROXY_SECRET`. |
+| `QEDI_PUBLIC_ORIGINS` | The demo's sites, comma-separated. A leading `*` covers one DNS label, for Vercel's preview addresses: `https://qedi.vercel.app,https://*-alex-0x1s-projects.vercel.app,https://qedi.llc.ge`. |
 | `ANTHROPIC_API_KEY` | For the live agent. Without it the demo starts on the labeled offline fixture, and `GET /api/demo` says `fixture`. |
 | `QEDI_OPERATOR_TOKEN` | Optional. Opens the operator routes to requests that carry it. |
 | `QEDI_MODEL_CALLS_PER_VISITOR_HOUR`, `QEDI_MODEL_CALLS_PER_DAY` | Optional. The limits above. |

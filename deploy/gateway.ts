@@ -3,7 +3,7 @@
 // if its route is listed below. It replaces Vite's local dev proxy and adds what a public site needs:
 //
 //   - only requests that came through Vercel (a shared secret header Vercel sets on every rewrite);
-//   - a page's Origin must be the site the visitor opened; the bank then sees its usual local origin;
+//   - a page's Origin must be one of the demo's sites; the bank then sees its usual local origin;
 //   - every route needs the demo customer's session, except signing in;
 //   - operator and simulator controls need the operator token, so a visitor can't use them;
 //   - routes that call Claude have a per-visitor and a daily limit.
@@ -99,17 +99,27 @@ export function secretMatches(presented: string | string[] | undefined, expected
 }
 
 /**
- * A page may call the bank only from the site the visitor opened: its Origin must equal the protocol and
- * host Vercel forwarded, or one of the listed public origins. No Origin (a plain GET) is fine.
+ * The demo's own sites, from a comma-separated list such as
+ * `https://qedi.vercel.app,https://*-team.vercel.app`. A `*` stands for one DNS label's leading part,
+ * so `https://*-team.vercel.app` covers this project's Vercel preview addresses and nothing deeper.
  */
-export function originAllowed(headers: Record<string, string | string[] | undefined>, extra: string[] = []): boolean {
+export function parseOrigins(list: string | undefined): (string | RegExp)[] {
+  return (list ?? "").split(",").map(s => s.trim()).filter(Boolean).map(o => {
+    if (!o.includes("*")) return o;
+    if (!/^https:\/\/\*[a-z0-9.-]+$/.test(o)) throw new Error(`Unsupported origin pattern: ${o}`);
+    return new RegExp("^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?" + o.slice("https://*".length).replaceAll(".", "\\.") + "$");
+  });
+}
+
+/**
+ * A page may call the bank only from one of the demo's sites. No Origin (a plain GET) is fine. The host's
+ * own forwarding headers can't tell us the visitor's site: Railway's edge replaces x-forwarded-host.
+ */
+export function originAllowed(headers: Record<string, string | string[] | undefined>, allowed: (string | RegExp)[]): boolean {
   const origin = headers.origin;
   if (origin === undefined) return true;
   if (typeof origin !== "string") return false;
-  if (extra.includes(origin)) return true;
-  const host = first(headers["x-forwarded-host"]);
-  const proto = first(headers["x-forwarded-proto"]) ?? "https";
-  return !!host && origin === `${proto}://${host}`;
+  return allowed.some(a => (typeof a === "string" ? a === origin : a.test(origin)));
 }
 
 /** The visitor's IP as Vercel forwarded it (the first x-forwarded-for entry), for the per-visitor limit. */

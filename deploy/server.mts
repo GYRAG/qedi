@@ -11,7 +11,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSy
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PORTS, URLS } from "@qedi/shared/node";
-import { ModelBudget, matchRoute, originAllowed, secretMatches, visitorOf, type ModelBudgetState } from "./gateway.ts";
+import { ModelBudget, matchRoute, originAllowed, parseOrigins, secretMatches, visitorOf, type ModelBudgetState } from "./gateway.ts";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 
@@ -28,7 +28,11 @@ const PROXY_SECRET = process.env.QEDI_PROXY_SECRET || undefined;
 const OPERATOR_TOKEN = process.env.QEDI_OPERATOR_TOKEN || undefined;
 const ALLOW_DIRECT = process.env.QEDI_ALLOW_DIRECT === "1";   // local test only: no Vercel in front
 if (!PROXY_SECRET && !ALLOW_DIRECT) throw new Error("Set QEDI_PROXY_SECRET (the same value as in the Vercel project)");
-const PUBLIC_ORIGINS = (process.env.QEDI_PUBLIC_ORIGINS ?? "").split(",").map(s => s.trim()).filter(Boolean);
+// The demo's own sites (deploy/README.md). A page from anywhere else can't post to the bank.
+const PUBLIC_ORIGINS = parseOrigins(process.env.QEDI_PUBLIC_ORIGINS);
+if (!PUBLIC_ORIGINS.length && !ALLOW_DIRECT) throw new Error("Set QEDI_PUBLIC_ORIGINS to the demo's sites");
+// Temporary diagnostics: which forwarding headers reach the backend (never cookies or secrets).
+let logForwarding = process.env.QEDI_LOG_FORWARDING === "1" ? 20 : 0;
 const MAX_BODY = 256 * 1024;
 
 // The database, chat jobs and the signing keys live on the host's persistent volume, so a restart or a new
@@ -111,6 +115,12 @@ const server = createServer(async (req, res) => {
     if (method === "GET" && url === "/health") return send(res, 200, { ok: true, commit, agent_mode: process.env.AGENT_MODE, tbc_mode: process.env.TBC_MODE });
     if (!ALLOW_DIRECT && !secretMatches(req.headers["x-qedi-proxy-secret"], PROXY_SECRET))
       return fail(res, 403, "VIA_SITE_ONLY", "Open the Qedi demo site");
+    if (logForwarding > 0) {
+      logForwarding--;
+      const h = req.headers;
+      console.log(JSON.stringify({ forwarding: { method, path: url.split("?")[0], origin: h.origin, xff: h["x-forwarded-for"], xri: h["x-real-ip"],
+        xvff: h["x-vercel-forwarded-for"], xfh: h["x-forwarded-host"], visitor: visitorOf(h, req.socket.remoteAddress) } }));
+    }
     const match = matchRoute(method, url);
     if (!match) return fail(res, 404, "NOT_FOUND", "Unknown route");
     if (!originAllowed(req.headers, PUBLIC_ORIGINS)) return fail(res, 403, "ORIGIN_NOT_ALLOWED", "Requests come from the Qedi app only");

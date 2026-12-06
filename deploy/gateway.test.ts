@@ -2,7 +2,7 @@
 // which pages may call them, and the limits on routes that call Claude.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ModelBudget, ROUTES, matchRoute, originAllowed, secretMatches, visitorOf } from "./gateway.ts";
+import { ModelBudget, ROUTES, matchRoute, originAllowed, parseOrigins, secretMatches, visitorOf } from "./gateway.ts";
 
 test("only listed routes pass, with the agent's prefix removed and the query kept", () => {
   assert.deepEqual(matchRoute("GET", "/api/rules?x=1"), { route: ROUTES.find(r => r.path === "/api/rules" && r.method === "GET"), forwardPath: "/api/rules?x=1" });
@@ -46,16 +46,20 @@ test("secrets compare exactly, and an unset secret matches nothing", () => {
   assert.equal(secretMatches("anything", ""), false);
 });
 
-test("a page may call only from the site the visitor opened", () => {
-  const site = { "x-forwarded-host": "qedi.llc.ge", "x-forwarded-proto": "https" };
-  assert.equal(originAllowed({ ...site, origin: "https://qedi.llc.ge" }), true);
-  assert.equal(originAllowed({ ...site }), true, "no Origin: a plain GET");
-  assert.equal(originAllowed({ ...site, origin: "http://qedi.llc.ge" }), false);
-  assert.equal(originAllowed({ ...site, origin: "https://evil.example" }), false);
-  assert.equal(originAllowed({ ...site, origin: "https://qedi.llc.ge.evil.example" }), false);
-  assert.equal(originAllowed({ ...site, origin: "null" }), false);
-  assert.equal(originAllowed({ origin: "https://qedi.llc.ge" }), false, "no forwarded host");
-  assert.equal(originAllowed({ origin: "https://qedi.vercel.app" }, ["https://qedi.vercel.app"]), true);
+test("a page may call only from one of the demo's sites", () => {
+  const sites = parseOrigins("https://qedi.vercel.app, https://*-team-projects.vercel.app,https://qedi.llc.ge");
+  for (const origin of ["https://qedi.vercel.app", "https://qedi.llc.ge", "https://qedi-8wh5kr52j-team-projects.vercel.app",
+    "https://qedi-git-aleksandre-hosted-demo-team-projects.vercel.app"])
+    assert.equal(originAllowed({ origin }, sites), true, origin);
+  assert.equal(originAllowed({}, sites), true, "no Origin: a plain GET");
+  for (const origin of ["http://qedi.vercel.app", "https://evil.example", "https://qedi.vercel.app.evil.example", "null",
+    "https://a.b-team-projects.vercel.app", "https://-team-projects.vercel.app", "https://qedi-x-team-projectsXvercel.app",
+    "https://qedi.llc.ge:8443", "https://QEDI.vercel.app", "https://x-team-projects.vercel.app.evil.example"])
+    assert.equal(originAllowed({ origin }, sites), false, origin);
+  assert.equal(originAllowed({ origin: ["https://qedi.vercel.app"] as unknown as string }, sites), false);
+  assert.equal(originAllowed({ origin: "https://qedi.vercel.app" }, []), false, "no sites listed: no page may post");
+  assert.throws(() => parseOrigins("https://qedi.*.app"), /Unsupported/);
+  assert.throws(() => parseOrigins("http://*-team.vercel.app"), /Unsupported/);
 });
 
 test("the visitor is the first forwarded address", () => {
