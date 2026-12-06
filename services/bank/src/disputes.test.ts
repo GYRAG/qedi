@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hashOf, sign, type DeliveryEvent } from "@qedi/shared/node";
-import { recommend, type DisputeFacts } from "./disputes";
+import { recommend, type DisputeCase, type DisputeFacts, type ExplainDispute } from "./disputes";
 import { T0, fakeChain, item, setup } from "./test-helpers";
 
 type Setup = ReturnType<typeof setup>;
@@ -149,4 +149,34 @@ test("an unreadable seal, a receipt removed from a sealed batch or an edited rec
   const d = await buy(s, "failed"); // not sealed yet, so only the bank's signature can catch the edit
   s.deps.db.prepare(`UPDATE receipts SET signed = replace(signed, '"at":"2026', '"at":"2025') WHERE payment_id = ?`).run(d);
   assert.equal((await s.bank.fileDispute({ payment_id: d, text: "x" })).outcome, "human_review");
+});
+
+test("the dispute agent writes the reasoning from the bank's reads; the table keeps the outcome, and a failure keeps the table's words", async () => {
+  let asked: DisputeCase | undefined;
+  let read: unknown;
+  // MOCK: the Claude dispute agent (#40). Real: explainDispute() in src/ai/dispute-agent.ts.
+  const agent: ExplainDispute = async (c, reads) => {
+    asked = c;
+    read = {
+      rule: (await reads.rule()).id, cart: (await reads.cart()).id,
+      last_receipt: (await reads.receipts()).at(-1)?.state, deliveries: (await reads.deliveries()).map(d => d.event.kind),
+      seal: (await reads.verifySeal(c.evidence.find(e => e.startsWith("rcpt_"))!)).seal,
+    };
+    return { reasoning: "  მაღაზიამ შეკვეთა ვერ მიიტანა.  ", by: "model" };
+  };
+  const s = setup({ explainDispute: agent });
+  const payment_id = await buy(s, "failed");
+  const d = await s.bank.fileDispute({ payment_id, text: "Never delivered" });
+  assert.equal(d.outcome, "shop_refunds");
+  assert.deepEqual([asked!.payment_id, asked!.complaint, asked!.outcome, asked!.evidence], [payment_id, "Never delivered", "shop_refunds", d.evidence]);
+  assert.match(asked!.why, /delivery failed/);
+  assert.deepEqual(read, { rule: d.evidence[0], cart: d.evidence[2], last_receipt: "held", deliveries: ["failed"], seal: "pending" });
+  assert.equal(d.reasoning, "მაღაზიამ შეკვეთა ვერ მიიტანა. The receipts aren't sealed on Solana yet, so only the bank's signatures vouch for them.");
+  assert.equal(s.bank.recentEvents().find(e => e.kind === "dispute.recommended")?.data?.reasoning_by, "model");
+
+  const t = setup({ explainDispute: async () => { throw new Error("refusal"); } });
+  const failed = await t.bank.fileDispute({ payment_id: await buy(t, "failed"), text: "Never delivered" });
+  assert.equal(failed.outcome, "shop_refunds");
+  assert.match(failed.reasoning, /^The shop reported the delivery failed, so the shop refunds\./);
+  assert.equal(t.bank.recentEvents().find(e => e.kind === "dispute.recommended")?.data?.reasoning_by, "code");
 });
